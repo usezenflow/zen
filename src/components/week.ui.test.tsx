@@ -33,13 +33,13 @@ const show = async (over: Partial<Parameters<typeof Week>[0]> = {}, width = 350)
 };
 /** Positioned blocks in the overlay (tasks and rule windows), by column left. */
 const blocks = () => all(root(), (x) => flat(x).position === "absolute" && flat(x).borderRadius === 9 && flat(x).overflow === "hidden"); // the +n chip is not clipped
-const pill = (n: string) => screen.getByText(n).parent as unknown as El;
+const pill = (n: string) => screen.getAllByText(n)[0].parent as unknown as El;
 const dashed = () => all(root(), (x) => flat(x).borderStyle === "dashed");
 
 it("renders 7 day pills Monday first; today is filled, the selected day ringed", async () => {
   await show({ selected: TODAY + DAY });
   short.forEach((d) => expect(screen.getByText(d)).toBeTruthy());
-  ["16", "17", "18", "19", "20", "21", "22"].forEach((n) => expect(screen.getByText(n)).toBeTruthy());
+  ["16", "17", "18", "19", "20", "21", "22"].forEach((n) => expect(screen.getAllByText(n).length).toBeGreaterThan(0));
   expect(flat(pill("17")).backgroundColor).toBeTruthy();
   expect(flat(pill("18")).borderColor).toBe(flat(pill("17")).borderColor); // ring in ink, like today's fill
   expect(flat(pill("19")).borderColor).not.toBe(flat(pill("18")).borderColor);
@@ -47,7 +47,7 @@ it("renders 7 day pills Monday first; today is filled, the selected day ringed",
 
 it("pressing a day selects it", async () => {
   const p = await show();
-  await fireEvent.press(screen.getByText("20"));
+  await fireEvent.press(screen.getAllByText("20")[0]);
   expect(p.onSelect).toHaveBeenCalledWith(MON + 4 * DAY);
 });
 
@@ -105,7 +105,7 @@ it("a holiday column is striped with its label and draws no blocks", async () =>
   expect(dashed()).toHaveLength(0); // the week is not empty
 });
 
-it.each([[10, 24], [60, 27], [180, 52]])("a %i-minute task is %ipx tall (clamped 24–52)", async (mins, h) => {
+it.each([[10, 10], [60, 15], [180, 51]])("a %i-minute task is %ipx tall (18pt an hour minus 3, at least 10)", async (mins, h) => {
   await show({ tasks: [task({ start: TODAY + 9 * HOUR, end: TODAY + 9 * HOUR + mins * MIN })] });
   expect(flat(blocks()[0]).height).toBe(h);
 });
@@ -116,18 +116,10 @@ it("a prep block is drawn in its own palette, not the exam's or the plan's", asy
   expect(flat(fill).backgroundColor).toBe(mix(HUE.light.exam_prep, "#f4f3ef", 0.22)); // exam_prep's hue, 22% into the light ground
 });
 
-it("more than eight blocks in a day keep seven and a +n chip", async () => {
-  const tasks = Array.from({ length: 9 }, (_, i) => task({ start: TODAY + (8 + i) * HOUR, end: TODAY + (9 + i) * HOUR }));
-  await show({ tasks });
-  expect(screen.getByText("+2")).toBeTruthy();
-  expect(blocks()).toHaveLength(7);
-});
-
-it("eight blocks fit without a chip, compressed into the column", async () => {
-  const tasks = Array.from({ length: 8 }, (_, i) => task({ start: TODAY + (8 + i) * HOUR, end: TODAY + (9 + i) * HOUR }));
-  await show({ tasks });
-  expect(screen.queryByText(/^\+\d/)).toBeNull();
-  expect(blocks().every((b) => (flat(b).height as number) >= 16)).toBe(true);
+it("blocks sit on the hour scale from 07:00, 18pt an hour, with a line and label at 9, 12, 15, 18, 21", async () => {
+  await show({ tasks: [task({ start: TODAY + 9 * HOUR, end: TODAY + 10 * HOUR })] });
+  expect(flat(blocks()[0]).top).toBe(36);
+  ["9", "12", "15", "18", "21"].forEach((h) => expect(screen.getAllByText(h).length).toBeGreaterThan(0));
 });
 
 it("a kept-free rule window is a striped block labelled with the rule, in time order with the tasks", async () => {

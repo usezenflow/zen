@@ -98,16 +98,11 @@ export function Swipe({ onStep, stepKey, children, slideIn = true }: { onStep: (
   );
 }
 
-const AREA = 150, GAP = 3, MINH = 16, GRID = 4, GUT = 30; // GUT: the 30pt gutter before the seven days (.wk .days)
-// Fixed-height column (fit() in views.html): blocks compress proportionally; past the minimum height a "+n" chip takes the rest.
-function fit(hs: number[]) {
-  const cap = Math.floor((AREA + GAP) / (MINH + GAP));
-  let more = 0, list = hs;
-  if (hs.reduce((a, h) => a + h, 0) + GAP * (hs.length - 1) > AREA && hs.length > cap) { more = hs.length - (cap - 1); list = hs.slice(0, cap - 1); }
-  const avail = AREA - GAP * (list.length - 1 + (more ? 1 : 0)) - (more ? MINH : 0);
-  const sc = Math.min(1, avail / (list.reduce((a, h) => a + h, 0) || 1));
-  return { hs: list.map((h) => Math.max(MINH, Math.floor(h * sc))), more };
-}
+const H0 = 7, H1 = 23, HR = 18, AREA = (H1 - H0) * HR, GRID = 4, GUT = 30; // the mockup's scale: 07 to 23, 18px an hour; GUT: the 30pt gutter before the seven days (.wk .days)
+const HOURS = [9, 12, 15, 18, 21];
+/** A block's top and height on the hour scale, clamped to 07-23 and never under 10pt. */
+const span = (from: number, to: number) => { const a = Math.max(H0, Math.min(H1, from)), b = Math.max(a, Math.min(H1, to)); return { top: (a - H0) * HR, height: Math.max(10, (b - a) * HR - 3) }; };
+const hourOf = (ts: number) => { const d = new Date(ts); return d.getHours() + d.getMinutes() / 60; };
 
 export function Week({ tasks, hols, monday, selected, now, onSelect, onStep, rules = [], gridRef, hover, moves = [], brief = [], onMoves, onDismiss, onRebalance }: {
   tasks: Task[]; hols: Hols; monday: number; selected: number; now: number; onSelect: (day: number) => void; onStep: (d: -1 | 1) => void; rules?: Rule[];
@@ -140,13 +135,11 @@ export function Week({ tasks, hols, monday, selected, now, onSelect, onStep, rul
           // Tasks and kept-free rule windows in time order; a rule block is striped and sized like a task of its length.
           const xs: (Task | Rule)[] = hol ? [] : [...onDay(tasks, day), ...keptOn(rules, day)]
             .sort((a, b) => ("text" in a ? day + a.from * 60_000 : a.start!) - ("text" in b ? day + b.from * 60_000 : b.start!));
-          const f = fit(xs.map((x) => Math.max(24, Math.min(52, Math.round(("text" in x ? x.to - x.from : (x.end! - x.start!) / 60000) * 0.45)))));
           if (!nil && !hol) {
-            let top = 0;
-            f.hs.forEach((h, j) => {
-              const x = xs[j], pos = { left: GUT + i * (cw + GRID) + 2, top, width: cw - 4, height: h }, c = "text" in x ? th.line : th.hue[artOf(x)]; // blocks inset 2
-              top += h + GAP;
-              over.push("text" in x ? (
+            xs.forEach((x, j) => {
+              const isRule = "text" in x, { top, height } = isRule ? span(x.from / 60, x.to / 60) : span(hourOf(x.start!), hourOf(x.end ?? x.start! + 3_600_000));
+              const pos = { left: GUT + i * (cw + GRID) + 2, top, width: cw - 4, height }, c = isRule ? th.line : th.hue[artOf(x)]; // blocks inset 2
+              over.push(isRule ? (
                 <Animated.View key={`r${x.id}${i}`} style={[s.b, pos, { borderWidth: 1, borderColor: th.line }]} accessibilityLabel={x.text}>
                   <Stripes color={th.line} />
                 </Animated.View>
@@ -157,8 +150,8 @@ export function Week({ tasks, hols, monday, selected, now, onSelect, onStep, rul
                   {moves.includes(x.id) && <View style={[s.mvRing, { backgroundColor: th.bg }]}><View style={[s.mvDot, { backgroundColor: th.seal }]} /></View>}
                 </Animated.View>
               ));
+              void j;
             });
-            if (f.more > 0) over.push(<Animated.View key={`m${i}`} style={[s.more, { left: GUT + i * (cw + GRID), top, width: cw, backgroundColor: th.chip }]}><Text style={[s.mt, { color: th.muted }]}>+{f.more}</Text></Animated.View>);
           }
           return (
             <Tap key={day} style={s.c} scale={0.97} onPress={() => onSelect(day)}>
@@ -177,7 +170,18 @@ export function Week({ tasks, hols, monday, selected, now, onSelect, onStep, rul
           );
         })}
         </View>
-        {gw > 0 && <View pointerEvents="none" style={s.ov}>{over}</View>}
+        {gw > 0 && (
+          <View pointerEvents="none" style={s.ov}>
+            {HOURS.map((h) => (
+              <View key={h} style={[s.hr, { top: (h - H0) * HR }]}>
+                <Text style={[s.hlab, { color: th.muted }]}>{h}</Text>
+                <View style={[s.hline, { backgroundColor: th.line }]} />
+              </View>
+            ))}
+            {over}
+            {hourOf(now) >= H0 && hourOf(now) <= H1 && <View style={[s.nowL, { top: (hourOf(now) - H0) * HR, backgroundColor: th.seal }]}><View style={[s.nowD, { backgroundColor: th.seal }]} /></View>}
+          </View>
+        )}
       </View>
     </Swipe>
     </View>
@@ -192,11 +196,14 @@ const s = StyleSheet.create({
   d: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: "center", justifyContent: "center", marginTop: 4, marginBottom: 4 }, // .wk .days b
   dl: { fontSize: 13, lineHeight: 16, height: 16, textAlign: "center", fontFamily: ff("400") },
   dn: { fontSize: 16, fontFamily: ff("500"), fontVariant: ["tabular-nums"] },
-  bs: { height: AREA, gap: GAP },
+  bs: { height: AREA },
   ov: { position: "absolute", left: 0, right: 0, top: 54, height: AREA }, // 54 = weekday 16 + date 30, 4 above and below
   b: { position: "absolute", borderRadius: 9, overflow: "hidden" },
-  more: { position: "absolute", height: MINH, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-  mt: { fontSize: 12, fontFamily: ff("600") },
+  hr: { position: "absolute", left: 0, right: 0, height: 1 }, // .wk .hr / .hl
+  hlab: { position: "absolute", left: 0, width: 26, top: -8, fontSize: 12, lineHeight: 16, textAlign: "right", fontFamily: ff("400"), fontVariant: ["tabular-nums"] },
+  hline: { position: "absolute", left: GUT, right: 0, height: 1 },
+  nowD: { position: "absolute", left: -4, top: -3, width: 8, height: 8, borderRadius: 4 },
+  nowL: { position: "absolute", left: GUT, right: 0, height: 2 }, // .wk .now
   nil: { height: AREA, borderRadius: 10, borderWidth: 1, borderStyle: "dashed" },
   hb: { height: AREA, borderRadius: 10, borderWidth: 1, overflow: "hidden", alignItems: "center", justifyContent: "center", padding: 2 },
   hl: { fontSize: 12, fontFamily: ff("600"), textAlign: "center", lineHeight: 15.6 },

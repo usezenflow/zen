@@ -6,7 +6,7 @@ import { Current } from "@/components/current";
 import { Icon } from "@/components/art";
 import type { IconName } from "@/components/icons";
 import { Meter } from "@/components/meter";
-import { SwipeDelete } from "@/components/row";
+import { Tap } from "@/components/tap";
 import { fadeIn } from "@/components/tap";
 import { t } from "@/lib/i18n";
 import { useTheme, ff, fd } from "@/lib/theme";
@@ -127,22 +127,20 @@ export function Rhythm({ i, rules, m, hour, onForget, onForgetWhen }: { i: Insig
       <Grid i={seen ? i : { ...i, grid: Array.from({ length: 7 }, () => [0.1, 0.1, 0.1, 0.1]), when: undefined }} />
       {!rows.length && !rules.length && <Text style={[s.calm, { color: th.ink }]}>{t("learnedCold")}</Text>}
       {rows.length > 0 && <Group label={t("learnedTitle")} rows={rows.map((x) => (
-        <SwipeDelete key={x.id} enabled={!!x.forget} onDelete={x.forget ?? (() => {})}>
-          <View style={s.rw}>
-            <Text style={[s.lbl, { color: th.ink }]} numberOfLines={2}>{x.text}</Text>
-            {x.v !== undefined && <Meter v={x.v} guess={x.guess} width={44} />}
-          </View>
-        </SwipeDelete>
+        <View key={x.id} style={s.rw}>
+          <Text style={[s.lbl, { color: th.ink }]} numberOfLines={2}>{x.text}</Text>
+          {x.v !== undefined && <Meter v={x.v} guess={x.guess} width={44} />}
+          {x.forget && <Tap onPress={x.forget} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${t("forget")}: ${x.text}`}><Text style={[s.v, { color: th.muted }]}>{t("forget")}</Text></Tap>}
+        </View>
       ))} />}
       {rules.length > 0 && <Group label={t("learnedSaid")} rows={rules.map((r) => (
-        <SwipeDelete key={r.id} onDelete={() => onForget(r)}>
-          <View style={s.rw}>
-            <View style={s.tx}>
-              <Text style={[s.lbl, { color: th.ink }]} numberOfLines={2}>{r.text}</Text>
-              <Text style={[s.small, { color: th.muted }]}>{ruleSub(r)}</Text>
-            </View>
+        <View key={r.id} style={s.rw}>
+          <View style={s.tx}>
+            <Text style={[s.lbl, { color: th.ink }]} numberOfLines={2}>{r.text}</Text>
+            <Text style={[s.small, { color: th.muted }]}>{ruleSub(r)}</Text>
           </View>
-        </SwipeDelete>
+          <Tap onPress={() => onForget(r)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${t("dropRule")}: ${r.text}`}><Text style={[s.v, { color: th.muted }]}>{t("dropRule")}</Text></Tap>
+        </View>
       ))} />}
       {/* the charts under the lists: the day slider and the kind-by-part grid */}
       {m && <Atlas key={hour ?? -1} m={m} hour={hour} />}
@@ -169,6 +167,7 @@ const s = StyleSheet.create({
   sep: { position: "absolute", top: 0, left: 16, right: 0, height: 1 },
   rw: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingVertical: 10, paddingHorizontal: 16 },
   tx: { flex: 1, minWidth: 0 },
+  v: { fontSize: 17, lineHeight: 22, fontFamily: ff("400") }, // .rw .v
   lbl: { flex: 1, minWidth: 0, fontSize: 17, lineHeight: 22, fontFamily: ff("400") },
   small: { marginTop: 1, fontSize: 14, lineHeight: 19, fontFamily: ff("400") },
   find: { marginTop: 12, borderWidth: 1, borderRadius: 22, paddingVertical: 16, paddingHorizontal: 18, gap: 10 }, // calm.html .find: a bordered card per finding

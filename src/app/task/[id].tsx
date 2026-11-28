@@ -304,7 +304,7 @@ export default function Detail() {
   );
   else if (task.location && !editable) lines.push(<Meta key="l" icon="pin" text={task.location} />);
   if (task.fixed === "lecture" && task.teacher) lines.push(<Meta key="g" icon="person" text={t("teacherIs", { n: task.teacher })} />);
-  if (task.fixed === "exam") lines.push(<Meta key="k" icon="lock" text="Giờ thi theo lịch của trường" sub="zen không dời việc này" />); // an exam's time is the school's; the copy is set here until i18n gets its key
+  if (task.fixed === "exam") lines.push(<Meta key="k" icon="lock" text={t("examLock")} sub={t("examLockSub")} />); // an exam's time is the school's; the copy is set here until i18n gets its key
   if (task.course && !exam) lines.push(<Meta key="c" icon="book" tone="link" text={task.course} />); // .dmeta: ink, with the chevron
   if (exam) lines.push(<Meta key="e" icon="book" tone="link" text={exam.title} onPress={() => router.push(`/task/${exam.id}`)} />);
   const before = task.after?.[0] ? pool.find((y) => y.id === task.after![0] && !y.deletedAt) : undefined; // an order: this waits for that
@@ -345,6 +345,13 @@ export default function Detail() {
     setFlash({ text: r.toast, r });
     router.back();
   });
+  // The solid check: every open sitting done (or the task itself), then back.
+  const finishAll = once(async () => {
+    await saveFirst();
+    const r: Result = await apply((open.length ? open : [task]).map((k) => ({ op: "done" as const, target: k.id })));
+    setFlash({ text: r.toast, sub: r.sub, r });
+    router.back();
+  });
   const undoMore = async () => { const r = added; setAdded(undefined); await r?.undo(); void load(); };
   const me = split ? tt?.id : task.id;
   // "Cũng hợp" only for a real other time: one the planner found, not the current one, not already gone
@@ -377,7 +384,7 @@ export default function Detail() {
     <SafeAreaView style={{ flex: 1, backgroundColor: th.bg }}>
       {/* iOS insets follow the keyboard curve and drag-to-dismiss; KeyboardAvoidingView jumped instead. */}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "android" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={{ padding: space.gutter, paddingTop: 0, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
+      <ScrollView contentContainerStyle={{ padding: space.gutter, paddingTop: 0, paddingBottom: 120 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
         <Animated.View entering={fadeIn}>
           <View style={s.bar}>
             <Tap onPress={goBack} accessibilityLabel={t("back")} style={[s.o, { borderColor: th.line, backgroundColor: th.dark ? "rgba(255,255,255,0.02)" : "transparent" }]}><Icon name="back" size={20} color={th.ink} /></Tap>
@@ -403,7 +410,6 @@ export default function Detail() {
             </View>
           </View>
           {noTitle && <Text accessibilityLiveRegion="polite" style={[s.hint, { color: th.seal }]}>{t("noTitleHint")}</Text>}
-          <QuickBar onSay={quickSay} onMsg={setQuickMsg} />
           {quickMsg && <Text accessibilityLiveRegion="polite" style={[s.hint, { color: th.muted }]}>{quickMsg}</Text>}
           {/* magic.html 7d/7e: what the time just set did, in place: a clash with a class asks, the moves tell their story with Undo */}
           {told && (
@@ -451,6 +457,8 @@ export default function Detail() {
             style={[s.note, { color: th.ink, backgroundColor: th.raise, borderColor: th.line }]} />
         </Animated.View>
       </ScrollView>
+      {/* views.html .quick: pinned to the bottom; the solid check finishes the whole task */}
+      {editable && <QuickBar onSay={quickSay} onMsg={setQuickMsg} onFinish={finishAll} />}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -542,7 +550,7 @@ const s = StyleSheet.create({
   undoT: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 21, fontFamily: ff("500") },
   whyb: { marginTop: 20, paddingVertical: 16, paddingHorizontal: 18, borderRadius: 24, borderWidth: 1 }, // .whyb: a hairline card
   also: { marginTop: 14, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }, // .also: label and times in one row
-  quick: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12 }, // .quick: the input and the mic, 52 high
+  quick: { position: "absolute", left: 16, right: 16, bottom: 30, flexDirection: "row", alignItems: "center", gap: 10 }, // .quick: the input and the mic, 52 high
   quickIn: { flex: 1, minWidth: 0, height: 52, borderRadius: 99, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 18 }, // .quick .in2
   quickT: { flex: 1, minWidth: 0, fontSize: 16, lineHeight: 22 },
   quickMic: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center" }, // a solid ink button
@@ -562,7 +570,7 @@ const s = StyleSheet.create({
 });
 
 /** The one-line "Sửa nhanh" field under the title: typed, or said (tap the mic to listen, tap again to finish). */
-function QuickBar({ onSay, onMsg }: { onSay(text: string): unknown; onMsg(msg: string): void }) {
+function QuickBar({ onSay, onMsg, onFinish }: { onSay(text: string): unknown; onMsg(msg: string): void; onFinish(): unknown }) {
   const th = useTheme();
   const [v, setV] = useState("");
   const [on, setOn] = useState(false);
@@ -590,9 +598,10 @@ function QuickBar({ onSay, onMsg }: { onSay(text: string): unknown; onMsg(msg: s
         <Icon name="edit" size={18} color={th.muted} />
         <TextInput value={v} onChangeText={setV} onSubmitEditing={submit} returnKeyType="done" placeholder={t("quickPh")} placeholderTextColor={th.muted}
           accessibilityLabel={t("quickPh")} style={[s.quickT, { color: th.ink, fontFamily: ff(v ? "500" : "400") }]} />
+        <Tap onPress={mic} accessibilityRole="button" accessibilityLabel={on ? t("quickMicStop") : t("quickMic")} hitSlop={8}><Icon name="mic" size={18} color={on ? th.seal : th.muted} /></Tap>
       </View>
-      <Tap onPress={mic} accessibilityRole="button" accessibilityLabel={on ? t("quickMicStop") : t("quickMic")} style={[s.quickMic, { backgroundColor: on ? th.seal : th.ink }]}>
-        <Icon name="mic" size={20} color={th.bg} />
+      <Tap onPress={onFinish} accessibilityRole="button" accessibilityLabel={t("finishAll")} style={[s.quickMic, { backgroundColor: th.ink }]}>
+        <Icon name="check" size={20} color={th.bg} />
       </Tap>
     </View>
   );

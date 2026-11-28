@@ -273,7 +273,7 @@ export default function Settings() {
   const [areas, setAreas] = useState<Area[]>(DEFAULT_AREAS); // kv "areas"
   const [tasks, setTasks] = useState<Task[]>([]); // the week's shares and matches for the areas
   const [zen, setZen] = useState<Record<ZenRule, ZenMode>>({ rest: "auto", early: "auto", night: "auto", balance: "auto" }); // kv "zen.rules"
-  const [openAreas, setOpenAreas] = useState(false), [openZen, setOpenZen] = useState(false);
+  const [page, setPage] = useState<"areas" | "rules" | "school" | null>(null); // a level down, as the mockup's own pages
   useEffect(() => { void loadAreas().then(setAreas); void loadZenModes().then(setZen); }, []);
   const saveAreasNow = (a: Area[]) => { setAreas(a); saveAreas(a).catch(() => setToast({ text: t("backupFail"), sub: "" })); };
   const setZenRule = (r: ZenRule, m: ZenMode) => { const next = { ...zen, [r]: m }; setZen(next); saveZenModes(next).catch(() => setToast({ text: t("backupFail"), sub: "" })); };
@@ -378,13 +378,16 @@ export default function Settings() {
       <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
         {/* .bar: Xong at the right closes the screen; the title is Lexend 200 */}
         <View style={s.bar}>
-          <View />
-          <Tap onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("markDone")} style={s.txt}>
+          {page ? <Tap onPress={() => setPage(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("back")}><Icon name="back" size={20} color={th.ink} /></Tap> : <View />}
+          {!page && <Tap onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("markDone")} style={s.txt}>
             <Text style={{ fontSize: 17, lineHeight: 22, fontFamily: ff("500"), color: th.ink }}>{t("markDone")}</Text>
-          </Tap>
+          </Tap>}
         </View>
-        <Text style={[s.h, { color: th.ink }]}>{t("settings")}</Text>
+        <Text style={[s.h, { color: th.ink }]}>{page === "areas" ? t("areasSec") : page === "rules" ? t("zenSec") : page === "school" ? t("campusCard") : t("settings")}</Text>
+        {page === "areas" && <Animated.View entering={fadeIn}><Areas areas={areas} tasks={tasks} now={now} onSave={saveAreasNow} /></Animated.View>}
+        {page === "rules" && <Animated.View entering={fadeIn}><ZenRules modes={zen} onSet={setZenRule} /></Animated.View>}
 
+        {!page && <>
         {/* A newer release (or the download behind it) is one tinted row at the top; it opens the update sheet */}
         {upRow && (
           <View style={{ marginTop: 14 }}>
@@ -400,27 +403,27 @@ export default function Settings() {
         {head(t("theme"))}
         <ThemeSeg mode={mode} onPick={pickMode} />
 
-        {/* How zen plans: the areas and the rules, each opening under its row */}
-        <View style={{ marginTop: 22 }}>
-          <Grp>
-            <Row icon="target" label={t("areasSec")} right={<Chevron open={openAreas} size={16} color={th.muted} />} onPress={() => setOpenAreas((v) => !v)} />
-            <Row icon="shield" label={t("zenSec")} right={<Chevron open={openZen} size={16} color={th.muted} />} onPress={() => setOpenZen((v) => !v)} />
-          </Grp>
-        </View>
-        {openAreas && <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide} style={{ marginTop: 10 }}><Areas areas={areas} tasks={tasks} now={now} onSave={saveAreasNow} /></Animated.View>}
-        {openZen && <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide} style={{ marginTop: 10 }}><ZenRules modes={zen} onSet={setZenRule} /></Animated.View>}
+        {/* How zen plans: each opens its own page */}
+        {head(t("planSec"))}
+        <Grp>
+          <Row icon="target" label={t("areasSec")} right={<><Val>{t("areasN", { n: areas.length })}</Val><Icon name="right" size={16} color={th.muted} /></>} onPress={() => setPage("areas")} />
+          <Row icon="shield" label={t("zenSec")} right={<><Val>{t("rulesOnN", { n: Object.values(zen).filter((m) => m !== "off").length })}</Val><Icon name="right" size={16} color={th.muted} /></>} onPress={() => setPage("rules")} />
+        </Grp>
+        {head(t("connectSec"))}
+        <Grp>
+          <Row icon="school" label={t("campusCard")} right={<><Val tone={bad ? "err" : on ? "ok" : undefined}>{bad ? t("campusNeedPw") : on ? t("connected") : t("campusOff")}</Val><Icon name="right" size={16} color={th.muted} /></>} onPress={() => setPage("school")} />
+        </Grp>
+        {!on && <Text style={[s.exp, { color: th.muted, marginTop: 8 }]}>{t("campusOptional")}</Text>}
+        </>}
+        {page === "school" && <Text style={[s.exp, { color: th.muted }]}>{t("campusLede")}</Text>}
 
         {/* Online (timetable, exams, marks) and LMS (assignments) are separate sections: each connects, syncs and disconnects on its own. */}
-        {!on && (
-          <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide} style={{ marginTop: 22 }}>
-            {head(t("campusCard"))}
-            <Grp>
-              <Row icon="school" label={t("campus")} right={<Chevron open={open === "all"} size={16} color={th.muted} />} onPress={() => setOpen(open === "all" ? null : "all")} />
-            </Grp>
-            {open === "all" && <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide}><ConnectForm initialId={id} onResult={done} onFirst={setFirst} /></Animated.View>}
+        {page === "school" && !on && (
+          <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide} style={{ marginTop: 16 }}>
+            {true && <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide}><ConnectForm initialId={id} onResult={done} onFirst={setFirst} /></Animated.View>}
           </Animated.View>
         )}
-        {on && (["portal", "lms"] as const).map((k) => {
+        {page === "school" && on && (["portal", "lms"] as const).map((k) => {
           const err = bad === k || bad === "both";
           const isOn = has[k] || err;
           const name = k === "portal" ? t("srcPortal") : t("srcLms");
@@ -464,11 +467,12 @@ export default function Settings() {
           );
         })}
 
+        {!page && <>
         <View style={{ marginTop: 22 }}>{head(t("dataSec"))}</View>
         <Grp>
           <Row icon="upload" label={t("exportData")} onPress={doExport} />
           <Row icon="download" label={t("importData")} onPress={doImport} />
-          {!on && !open && (
+          {(
             <Row icon="shield" label={t("stats")} right={<Switch value={share} onValueChange={(v) => { setShare(v); stats.setOptOut(kvStorage, !v); }} accessibilityLabel={t("stats")} trackColor={{ false: th.chip, true: th.ok }} />} />
           )}
           <Row icon="trash" danger color={th.err} label={t("resetData")} onPress={doReset} />
@@ -484,6 +488,7 @@ export default function Settings() {
             {dl ? t("downloadingPct", { n: dl.pct }) : up ? t("hasVersion", { version: up.version }) : `${installed} · ${buildHash}`}
           </Text>
         </Tap>
+        </>}
       </ScrollView>
       </KeyboardAvoidingView>
       {toast ? <Toast key={toast.text + toast.sub} text={toast.text} sub={toast.sub} ms={4000} onDismiss={() => setToast(undefined)} /> : null}

@@ -9,8 +9,6 @@ import { t } from "@/lib/i18n";
 export type AskOpt = { label: string; detail?: string; on?: boolean; run: () => void };
 export type AskQ = { ask?: string; sub?: string; row?: boolean; options: AskOpt[] };
 
-// mockup .sheet footer: a number answers too. Not in i18n yet: move it there with the i18n owner.
-const NUMBER_HINT = "Nói “cái 1” cũng được";
 
 /**
  * "Which one": a sheet on the bottom edge over the veil, so the thumb reaches it and the page stays in view.
@@ -65,7 +63,7 @@ export function AskSheet({ qs, onClose }: { qs: AskQ[]; onClose: () => void }) {
       </View>
       <View style={s.foot}>
         {many ? arrow(-1, i > 0) : <View style={s.ph} />}
-        {!q.row && <Text style={[s.hint, { color: th.muted }]}>{NUMBER_HINT}</Text>}
+        {!q.row && <Text style={[s.hint, { color: th.muted }]}>{t("numberHint")}</Text>}
         {many ? arrow(1, picks[i] !== undefined && !last) : <View style={s.ph} />}
       </View>
       <Pressable onPress={onClose} accessibilityRole="button"><Text style={[s.esc, { color: th.muted }]}>{t("askEsc")}</Text></Pressable>
