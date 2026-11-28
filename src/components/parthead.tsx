@@ -7,7 +7,7 @@ import { Icon } from "@/components/art";
 import { Tap } from "@/components/tap";
 import { t } from "@/lib/i18n";
 import { ask, onQueue, partStates, partTimes, type Part, type PartState } from "@/lib/sync";
-import { useTheme, font, ff, fd } from "@/lib/theme";
+import { useTheme, font, ff, fd, track } from "@/lib/theme";
 import { when } from "@/lib/when";
 
 /** A part's queue state and last fetch, following the queue; `onLand` runs when its job finishes. */
@@ -42,10 +42,11 @@ export function PartHead({ part, title, onLand }: { part: Part; title: string; o
   return (
     <>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <Tap onPress={() => router.back()} accessibilityLabel={t("back")} style={[s.o, { borderColor: th.line, backgroundColor: th.bg }]}>
+        {/* .o: a 44 round button on a hairline; night has the faint lift */}
+        <Tap onPress={() => router.back()} accessibilityLabel={t("back")} style={[s.o, { borderColor: th.line, backgroundColor: th.dark ? "rgba(255,255,255,.02)" : th.bg }]}>
           <Icon name="back" size={20} color={th.ink} />
         </Tap>
-        <Tap onPress={() => { Haptics.selectionAsync().catch(() => {}); void ask(part); }} accessibilityLabel={t("refresh")} style={[s.o, { borderColor: th.line, backgroundColor: th.bg }]}>
+        <Tap onPress={() => { Haptics.selectionAsync().catch(() => {}); void ask(part); }} accessibilityLabel={t("refresh")} style={[s.o, { borderColor: th.line, backgroundColor: th.dark ? "rgba(255,255,255,.02)" : th.bg }]}>
           {q.st === "run" ? <Spin color={th.ink} /> : <Icon name="sync" size={20} color={th.ink} />}
         </Tap>
       </View>
@@ -56,7 +57,7 @@ export function PartHead({ part, title, onLand }: { part: Part; title: string; o
 }
 
 const s = StyleSheet.create({
-  o: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  h: { fontSize: font.h, lineHeight: 40, fontFamily: fd("500"), letterSpacing: -0.75, marginTop: 18 },
-  sub: { marginTop: 4, fontSize: font.base, fontFamily: ff("400") },
+  o: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  h: { fontSize: font.h, lineHeight: 33, fontFamily: fd("200"), letterSpacing: track(font.h), marginTop: 14 }, // .h: Lexend 200 29
+  sub: { marginTop: 6, fontSize: 15, lineHeight: 20, fontFamily: ff("400") }, // .mt
 });

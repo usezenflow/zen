@@ -11,7 +11,7 @@ import { ff, useTheme } from "@/lib/theme";
 
 // views.html .dial: zen's round time dial dropped from its chip like a menu. Two rolling drums (hours, minutes in 5p stops), looping like iOS's.
 const PADX = 12, PADY = 10;
-const PRE = 44, PILL = 44, GAP = 8; // the preset row: views.html .pre, one tap picks and closes
+const PRE = 32, PILL = 32, GAP = 8; // the preset row: views.html .pre (a chip, 32 high), one tap picks and closes
 const TW = 208; // two presets to a line, each centred with room on both sides
 const FACE = 180; // the two drums: five rows of 36
 // A start's usual morning, afternoon, after class, evening; a due's before midnight and midnight.
@@ -173,7 +173,7 @@ export function TimeDial({ open, anchor, value, due, min, past, presets, side = 
   return <Clock anchor={anchor} height={TH(presets ? presets.length : (due ? DPRE : TPRE).length + REL)} side={side} value={value} due={due} min={min} past={past} presets={presets} onChange={onChange} onClose={onClose} />;
 }
 
-// views.html .cal: the month, Monday first, six weeks. Today vermilion, the picked day a filled vermilion circle, days before today or `min` greyed out.
+// views.html .cal: the month, Monday first, six weeks. The picked day is a filled ink circle (ink is the only action colour), days before today or `min` greyed out.
 const CW = 322, CELL = 44, CH = 14 + PRE + 10 + 44 + 22 + 6 * CELL + 10;
 /** A sitting's day chip: the four parts sit above the month in place of the day presets; a tap on one calls `onPick`. */
 export type Parts = { on: number; onPick: (i: number) => void };
@@ -197,8 +197,8 @@ function Month({ value, min, past, parts, onPick }: { value: Date; min?: Date; p
       <View style={s.mh}>
         <Text style={[s.mt, { color: th.ink }]}>{`Tháng ${m + 1} ${y}`}</Text>
         <View style={s.arrows}>
-          <Hit onPress={() => step(-1)} accessibilityLabel="‹" style={s.arrowB}><Text style={[s.arrow, { color: th.seal }]}>‹</Text></Hit>
-          <Hit onPress={() => step(1)} accessibilityLabel="›" style={s.arrowB}><Text style={[s.arrow, { color: th.seal }]}>›</Text></Hit>
+          <Hit onPress={() => step(-1)} accessibilityLabel="‹" style={s.arrowB}><Text style={[s.arrow, { color: th.ink }]}>‹</Text></Hit>
+          <Hit onPress={() => step(1)} accessibilityLabel="›" style={s.arrowB}><Text style={[s.arrow, { color: th.ink }]}>›</Text></Hit>
         </View>
       </View>
       <View style={s.gr}>
@@ -208,8 +208,8 @@ function Month({ value, min, past, parts, onPick }: { value: Date; min?: Date; p
           const on = ts === sel && !out;
           return (
             <Pressable key={i} disabled={off} onPress={() => onPick(d)} style={s.dc} accessibilityLabel={`${d.getDate()}/${d.getMonth() + 1}`} accessibilityState={{ disabled: off, selected: on }}>
-              <View style={[s.dot, on && { backgroundColor: th.seal }]}>
-                <Text style={[s.dn, { color: on ? "#fff" : out || off ? th.muted : ts === today ? th.seal : th.ink }, (out || off) && { opacity: 0.5 }, (on || ts === today) && { fontFamily: ff("500") }]}>{d.getDate()}</Text>
+              <View style={[s.dot, on && { backgroundColor: th.ink }]}>
+                <Text style={[s.dn, { color: on ? th.bg : out || off ? th.muted : th.ink }, (out || off) && { opacity: 0.5 }, (on || ts === today) && { fontFamily: ff("500") }]}>{d.getDate()}</Text>
               </View>
             </Pressable>
           );
@@ -255,5 +255,5 @@ const s = StyleSheet.create({
   dpill: { width: (TW - 2 * PADX - GAP) / 2, paddingHorizontal: 0 }, // two to a line, the time centred
   cpill: { flex: 1, minWidth: 0, paddingHorizontal: 4 },
   pill: { height: PILL, paddingHorizontal: 10, borderRadius: 99, alignItems: "center", justifyContent: "center" },
-  pt: { fontSize: 16, fontFamily: ff("500"), fontVariant: ["tabular-nums"] },
+  pt: { fontSize: 14, fontFamily: ff("500"), fontVariant: ["tabular-nums"] },
 });

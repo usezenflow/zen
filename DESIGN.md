@@ -4,7 +4,7 @@ description: A local-first personal planner. Hold to speak, and zen finds the ti
 colors:
   paper: "#ffffff"
   ink: "#0d0d0f"
-  mist: "#737a87"
+  mist: "#676d7a"
   hairline: "#e1e5ec"
   chip: "#f1f3f7"
   soft: "#f5f7fa"

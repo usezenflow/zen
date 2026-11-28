@@ -5,14 +5,14 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { Extrapolation, interpolate, interpolateColor, useAnimatedStyle, useSharedValue, withSequence, withTiming, ZoomIn, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { Icon, TypeArt, artOf, seedOf } from "@/components/art";
+import { Icon, artOf } from "@/components/art";
 import { hhmm, startOfDay } from "@/components/cal";
 import { glide, Hit, Tap, settle, EASE } from "@/components/tap";
 import { hits, type Query } from "@/lib/find";
 import { t } from "@/lib/i18n";
 import { reasonText } from "@/lib/reasons";
 import { day, when } from "@/lib/when";
-import { useTheme, font, space, ff, motion } from "@/lib/theme";
+import { useTheme, font, ff, motion } from "@/lib/theme";
 import type { Task } from "@/lib/types";
 import { typeOf } from "@/planner";
 
@@ -77,7 +77,7 @@ function Over({ n }: { n: number }) {
   return n ? <Text style={[s.sup, { color: th.seal }]}>{n > 0 ? `+${n}` : `${n}`}</Text> : null;
 }
 
-export function Row({ task, now, first, done, allDay, sub: subOver, lead, trail, ghost, tm, hl, lifted, onHold, onDelete, onSeries, onToggle, onTitle, onTime, onEnd, onOpen, drag, on }: {
+export function Row({ task, now, done, allDay, sub: subOver, lead, trail, ghost, tm, hl, lifted, onHold, onDelete, onSeries, onToggle, onTitle, onTime, onEnd, onOpen, drag, on }: {
   task: Task; now: number; first?: boolean; done?: boolean; allDay?: boolean; sub?: string; trail?: string; ghost?: boolean; tm?: string; hl?: Query; // hl: a search query, its matches tinted
   /** A step number in its own column, between the box and the title (an ordered outline). */
   lead?: string;
@@ -204,24 +204,47 @@ export function Row({ task, now, first, done, allDay, sub: subOver, lead, trail,
   );
   const body = (
     <Tap variant="row" onPress={picking ? undefined : onOpen} onLongPress={longPress} delayLongPress={350} style={[s.r, (ghost || unset) && { opacity: unset ? 0.55 : 0.45 }]}>
+      {/* views.html .r .tm: the start, and under it the end at the same size; each its own tap, each its own dial.
+          "Day, past midnight": a day over is a vermilion +1 on the end, and -1 on the next day's start. */}
+      <View style={s.tmBox}>
+        <View ref={timeBox} collapsable={false}>
+          <Pressable onPress={canTime ? () => openDial("start") : undefined} hitSlop={{ top: 8, bottom: 4, left: 8, right: 8 }} accessibilityRole={canTime ? "button" : undefined} style={s.tmLine}>
+            <Text style={[s.tm, dial === "start" && [s.chip, { backgroundColor: th.chip, borderColor: th.seal }], { color: dial === "start" ? th.ink : late ? th.seal : th.muted }]}>
+              {allDay ? t("allDay") : tm ?? (task.start !== undefined ? hhmm(task.start) : "")}
+            </Text>
+            {!allDay && !tm && <Over n={off(task.start)} />}
+          </Pressable>
+        </View>
+        {!allDay && !tm && task.start !== undefined && task.end !== undefined && (
+          <View ref={endBox} collapsable={false}>
+            <Pressable onPress={canTime ? () => openDial(onEnd ? "end" : "start") : undefined} hitSlop={{ top: 4, bottom: 8, left: 8, right: 8 }} accessibilityRole={canTime ? "button" : undefined} style={s.tmLine}>
+              <Text style={[s.tm, s.tmEnd, dial === "end" && [s.chip, { backgroundColor: th.chip, borderColor: th.seal }], { color: dial === "end" ? th.ink : th.muted }]}>{hhmm(task.end)}</Text>
+              <Over n={off(task.end)} />
+            </Pressable>
+          </View>
+        )}
+      </View>
+      <View style={s.slot}>
       {ghost ? (
         <View style={[s.ck, { borderColor: th.line, borderStyle: "dashed" }]} />
       ) : check ? (
         <Hit onPress={() => { if (!done) { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); onToggle(); } }} hitSlop={8} testID="ck">
           <Animated.View style={[s.ck, { borderColor: late ? th.seal : th.art[pal].b }, done && [{ borderWidth: 0 }, pop]]}>
             {done && <Animated.View entering={ZoomIn.duration(180).easing(EASE)}>
-              <Icon name="check" size={18} color={th.ink} w={2} />
-              <Animated.View style={[StyleSheet.absoluteFill, popInk]}><Icon name="check" size={18} color={th.bg} w={2} /></Animated.View>
+              <Icon name="check" size={14} color={th.ink} w={2} />
+              <Animated.View style={[StyleSheet.absoluteFill, popInk]}><Icon name="check" size={14} color={th.bg} w={2} /></Animated.View>
             </Animated.View>}
           </Animated.View>
         </Hit>
       ) : (
-        <View style={[s.ck, s.art, { opacity: type === "busy" ? 0.55 : 1 }, ring && { borderWidth: 2.5, borderColor: th.art[pal].b, shadowColor: th.art[pal].b, shadowOpacity: 0.6, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, overflow: "visible" }]}>
-          <View style={s.clip}><TypeArt type={unset ? "void" : pal} w={34} h={34} seed={seedOf(task.id)} /></View>
+        // mockups .it .dot: a 9 px kind dot on a 3 px ring of the page colour; night adds its glow. No time yet: the pale void dot.
+        <View style={[s.ring, { backgroundColor: th.bg, opacity: type === "busy" ? 0.55 : 1 }, ring && { borderWidth: 1.5, borderColor: th.hue[pal] }]}>
+          <View style={[s.kdot, { backgroundColor: unset ? th.hue.void : th.hue[pal] }, th.dark && { shadowColor: unset ? th.hue.void : th.hue[pal], shadowOpacity: 1, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } }]} />
         </View>
       )}
+      </View>
       {lead !== undefined && <Text style={[s.lead, { color: th.muted }]}>{lead}</Text>}
-      <Animated.View layout={glide} style={[s.tx, !first && { borderTopWidth: 1, borderTopColor: lifted ? "transparent" : th.line }]}>
+      <Animated.View layout={glide} style={s.tx}>
         {editing ? (
           <>
             <TextInput
@@ -242,26 +265,6 @@ export function Row({ task, now, first, done, allDay, sub: subOver, lead, trail,
           </Pressable>
         )}
       </Animated.View>
-      {/* views.html .r .tm: the start, and under it the end at the same size; each its own tap, each its own dial.
-          "Day, past midnight": a day over is a vermilion +1 on the end, and -1 on the next day's start. */}
-      <View style={s.tmBox}>
-        <View ref={timeBox} collapsable={false}>
-          <Pressable onPress={canTime ? () => openDial("start") : undefined} hitSlop={{ top: 8, bottom: 4, left: 8, right: 8 }} accessibilityRole={canTime ? "button" : undefined} style={s.tmLine}>
-            <Text style={[s.tm, dial === "start" && [s.chip, { backgroundColor: th.chip, borderColor: th.seal }], { color: dial === "start" ? th.ink : late ? th.seal : done ? th.muted : th.ink }]}>
-              {allDay ? t("allDay") : tm ?? (task.start !== undefined ? hhmm(task.start) : "")}
-            </Text>
-            {!allDay && !tm && <Over n={off(task.start)} />}
-          </Pressable>
-        </View>
-        {!allDay && !tm && task.start !== undefined && task.end !== undefined && (
-          <View ref={endBox} collapsable={false}>
-            <Pressable onPress={canTime ? () => openDial(onEnd ? "end" : "start") : undefined} hitSlop={{ top: 4, bottom: 8, left: 8, right: 8 }} accessibilityRole={canTime ? "button" : undefined} style={s.tmLine}>
-              <Text style={[s.tm, s.tmEnd, dial === "end" && [s.chip, { backgroundColor: th.chip, borderColor: th.seal }], { color: dial === "end" ? th.ink : th.muted }]}>{hhmm(task.end)}</Text>
-              <Over n={off(task.end)} />
-            </Pressable>
-          </View>
-        )}
-      </View>
       {task.start !== undefined && <TimeDial open={dial === "start"} anchor={anchor} value={new Date(task.start)} past onChange={onTime} onClose={() => setDial(undefined)} />}
       {task.start !== undefined && task.end !== undefined && onEnd && <TimeDial open={dial === "end"} anchor={anchor} value={new Date(task.end)} past onChange={onEnd} /* an end before the start rolls to the next day: +1 */ onClose={() => setDial(undefined)} />}
     </Tap>
@@ -278,16 +281,17 @@ export function Row({ task, now, first, done, allDay, sub: subOver, lead, trail,
 }
 
 const s = StyleSheet.create({
-  r: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: space.row },
-  ck: { width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  r: { flexDirection: "row", alignItems: "center", minHeight: 62 }, // .it: a 84 px grid, time then title, 62 high
+  slot: { width: 22, alignSelf: "stretch", alignItems: "center", justifyContent: "center" }, // the dot's column: centred at 11, on the day's trail
+  ring: { width: 15, height: 15, borderRadius: 7.5, alignItems: "center", justifyContent: "center" }, // the dot's 3 px ring of the page colour
+  kdot: { width: 9, height: 9, borderRadius: 4.5 },
+  ck: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
   lead: { width: 18, textAlign: "center", fontSize: font.sub, fontFamily: ff("400"), fontVariant: ["tabular-nums"] }, // an ordered step's number (calm.html importOrd)
-  art: { borderWidth: 0 },
-  clip: { width: "100%", height: "100%", borderRadius: 17, overflow: "hidden" },
-  tx: { flex: 1, minWidth: 0, paddingVertical: space.row + 2, marginVertical: -space.row },
+  tx: { flex: 1, minWidth: 0 },
   mark: { backgroundColor: "rgba(217,67,43,0.18)" }, // as capture.tsx s.mark
   chip: { overflow: "hidden", borderWidth: 1.5, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 5, marginVertical: -6.5 }, // views.html .pk.on
-  title: { fontSize: font.base, lineHeight: 23.8, fontFamily: ff("500") }, // .r line-height 1.4
-  small: { fontSize: font.sub, lineHeight: 21, fontFamily: ff("400") }, // ui.css .r small: regular, muted
+  title: { fontSize: font.base, lineHeight: 23.8, fontFamily: ff("500") }, // .tt: 17, 500
+  small: { fontSize: 15, lineHeight: 20, fontFamily: ff("400") }, // .ts: 15, regular, muted
   bleed: { marginHorizontal: -10, borderRadius: 16 },
   clipRow: { borderRadius: 16, overflow: "hidden" },
   pad10: { paddingHorizontal: 10 },
@@ -296,8 +300,8 @@ const s = StyleSheet.create({
   slt: { flex: 1 },
   dot: { width: 6, height: 6, borderRadius: 3, marginTop: 2 },
   pick: { width: 96, height: 34 },
-  tm: { fontSize: font.sub, fontFamily: ff("500"), fontVariant: ["tabular-nums"] }, // .r .tm 15/600
-  tmBox: { alignItems: "flex-end", gap: 6 }, // apart enough to tap each
+  tm: { fontSize: 15, lineHeight: 20, fontFamily: ff("400"), fontVariant: ["tabular-nums"] }, // .tm: 15, muted, tabular
+  tmBox: { width: 62, paddingLeft: 4, alignItems: "flex-start", gap: 6 }, // the time at 26 px from the edge, its column 84 wide with the title
   tmLine: { flexDirection: "row", alignItems: "flex-start" },
   sup: { position: "absolute", left: "100%", top: -3, marginLeft: 1, fontSize: 10, lineHeight: 12, fontFamily: ff("600"), fontVariant: ["tabular-nums"] }, // ui.css .r .tm sup: hangs past the column, so the times stay aligned
   tmEnd: { fontFamily: ff("400") }, // the same size as the start, regular and muted: less weight, not less size

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Zen currents: settings</title>
+<link rel="stylesheet" href="currents.css" />
+<style>
+.acct { height: 112px; margin-top: 18px; border-radius: 26px; }
+.acct .in { padding: 18px 20px; }
+.area { padding: 16px; }
+.area + .area { border-top: 1px solid var(--line); }
+.area .top2 { display: flex; align-items: center; gap: 10px; }
+.area .nm { flex: 1; font-size: 17px; font-weight: 500; }
+.step { display: inline-flex; align-items: center; gap: 2px; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--line); height: 36px; }
+.step b { width: 36px; height: 36px; display: grid; place-items: center; color: var(--mute); font-weight: 400; }
+.step span { min-width: 38px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+.share { position: relative; height: 8px; border-radius: 99px; background: var(--chip); margin-top: 14px; }
+.share i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--k); }
+.night .share i { box-shadow: 0 0 10px var(--k); }
+.share u { position: absolute; top: -4px; width: 2px; height: 16px; border-radius: 1px; background: var(--ink); }
+.share-l { display: flex; justify-content: space-between; margin-top: 6px; font-size: 14px; color: var(--mute); font-variant-numeric: tabular-nums; }
+.share-l .over { color: var(--warn); font-weight: 500; }
+.rule { padding: 16px; }
+.rule + .rule { border-top: 1px solid var(--line); }
+.rule .d { font-size: 15px; color: var(--mute); margin: 2px 0 12px; }
+.seg .on.auto { color: var(--accent); }
+.seg .on.hard { color: var(--warn); }
+.alert { position: absolute; z-index: 21; left: 34px; right: 34px; top: 260px; border-radius: 26px; padding: 22px 20px 16px; background: var(--raise); text-align: center; }
+.ink .alert { box-shadow: 0 30px 60px -30px rgba(19,33,58,.5); }
+.night .alert { box-shadow: inset 0 0 0 1px #1e2a40; }
+.alert .q { font-family: var(--disp); font-weight: 300; font-size: 22px; }
+.alert p { font-size: 15px; line-height: 1.5; color: var(--mute); margin-top: 8px; }
+.alert .pill { width: 100%; margin-top: 10px; }
+.notes { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; max-height: 300px; overflow: hidden; font-size: 16px; line-height: 1.45; }
+.notes li { display: grid; grid-template-columns: 14px 1fr; }
+.notes li::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--mute); margin-top: 9px; }
+.dlring { width: 46px; height: 46px; flex: none; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Settings</h1>
+  <p class="lede">One list, grouped the way an iPhone groups it. The school is an optional integration a level down, not the first thing you see. Every feature of today's settings is kept: theme, areas, rules, the school's two accounts with per-part refresh and the queue, backup, restore, reset, anonymous stats and updates.</p>
+  <div class="nav"><a href="currents.html">Marks, type, home</a><a href="currents-views.html">Views and detail</a><a class="on" href="currents-settings.html">Settings</a></div>
+  <div class="switch"><button data-w="ink">Ink water</button><button data-w="night">Night current</button></div>
+  <div class="row" id="g"></div>
+</div>
+<script src="currents.js"></script>
+<script>
+const head = (t, back = "Cài đặt", right = "") => `<div class="pad"><div class="bar">${back ? `<span class="txt"><span data-i="back" data-s="22"></span>${back}</span>` : `<span></span>`}${right}</div><div class="h" style="margin-top:8px">${t}</div></div>`;
+const rw = (ico, lbl, v = "", o = {}) => `<div class="rw ${o.cls || ""}">${ico ? `<span class="ic" data-i="${ico}" data-s="20"></span>` : ""}<span class="lbl">${lbl}</span>${v}${o.chev === false ? "" : `<span class="chev" data-i="chev" data-s="18"></span>`}</div>`;
+const v = (t, c = "") => `<span class="v ${c}">${t}</span>`;
+const grp = (h, rows, foot = "") => `${h ? `<div class="grp-h">${h}</div>` : `<div style="height:22px"></div>`}<div class="grp">${rows}</div>${foot ? `<div class="foot-n">${foot}</div>` : ""}`;
+const theme = (on = "Hệ thống") => `<div class="grp-h">Giao diện</div><div class="seg">${[["sys", "Hệ thống"], ["sun", "Sáng"], ["moon", "Tối"]].map(([i, t]) => `<span class="${t === on ? "on" : ""}"><span data-i="${i}" data-s="16"></span>${t}</span>`).join("")}</div>`;
+
+// Main: theme, how zen plans, the school (optional), data, version.
+const main = ({ school = "off", update = "", theme: th, dl } = {}) => `${SB}${head("Cài đặt", "", `<span class="txt">Xong</span>`)}<div class="pad">
+  ${update ? `<div class="grp" style="margin-top:14px">${rw("dl", dl ? `Đang tải ${update}` : `Có bản ${update}`, dl ? v(`${dl}%`) : "", { cls: "hl", chev: !dl })}</div>` : ""}
+  ${theme(th)}
+  ${grp("Cách zen xếp lịch", rw("scale", "Cân bằng việc", v("3 mảng")) + rw("rule", "Quy tắc", v("2 đang bật")))}
+  ${grp("Kết nối", rw("school", "Trường", school === "on" ? v("Đã kết nối", "ok") : school === "err" ? v("Cần mật khẩu", "err") : v("Chưa kết nối")), school === "off" ? "Không bắt buộc. Đại học Đà Lạt: lịch, bài tập, điểm tự về máy." : "")}
+  ${grp("Dữ liệu", rw("up", "Sao lưu", "", { chev: false }) + rw("dl", "Khôi phục từ tệp", "", { chev: false }) + `<div class="rw"><span class="ic" data-i="shield" data-s="20"></span><span class="lbl">Chia sẻ số liệu ẩn danh</span><span class="tg on"></span></div>` + rw("trash", "Xoá dữ liệu", "", { chev: false, cls: "red" }))}
+  <div class="foot-n" style="text-align:center;margin-top:10px">zen 26.1.7 · 3bf9b96</div>
+</div>`;
+
+// The school: first connect asks the ID and both passwords together. A blank password is simply not connected.
+const connect = ({ err, slow } = {}) => `${SB}${head("Trường")}<div class="pad">
+  <div class="foot-n" style="margin:6px 0 0;font-size:15px">Kết nối cổng Online và LMS của Đại học Đà Lạt. Mật khẩu chỉ nằm trên máy này.</div>
+  <div class="fld"><span>Mã sinh viên</span><b style="letter-spacing:0">2112345</b></div>
+  <div class="fld ${err ? "err" : ""}"><span>Mật khẩu Online</span><b>••••••••</b></div>
+  ${err ? `<div class="fld-e"><span data-i="alert" data-s="16"></span>Sai mật khẩu Online</div>` : ""}
+  ${slow ? `<div class="fld-e" style="color:var(--mute)"><span data-i="clock" data-s="16"></span>Online đang chậm, zen sẽ tự thử lại</div>` : ""}
+  <div class="fld"><span>Mật khẩu LMS · không bắt buộc</span><b>••••••</b></div>
+  <span class="pill solid wide" style="margin-top:22px">${err || slow ? "Thử lại" : "Kết nối"}</span>
+</div>`;
+
+// Connected: each account a card; under it one row per part. The circle asks again; a running part turns, a waiting one says so.
+const ring = (st) => st === "run" ? `<span class="ring"><span class="spin" data-i="sync" data-s="14"></span></span>` : `<span class="ring" data-i="sync" data-s="14"></span>`;
+const part = (ico, lbl, val, st, o = {}) => `<div class="rw"><span class="ic" data-i="${ico}" data-s="20"></span><span class="lbl">${lbl}</span>${v(st === "run" ? (o.n ? `Tuần ${o.n}` : "Đang cập nhật…") : st === "wait" ? "Đang chờ" : st === "retry" ? `Thử lại lúc ${o.at}` : val, st ? "" : o.c || "")}${o.go ? `<span class="chev" data-i="chev" data-s="18"></span>` : ""}${ring(st)}</div>`;
+const acct = (name, sub, err) => `<div class="art acct"><canvas data-art="head" data-kind="${err ? "exam" : name === "Online" ? "lecture" : "assignment"}" data-seed="${name.length}"></canvas><div class="in"><div class="mt" style="margin:0">2112345</div><div class="t" style="font-size:24px;margin-top:2px">${err ? `Mật khẩu ${name} đã đổi` : name}</div><div class="mt" style="margin-top:2px">${err ? "Chạm để nhập lại" : sub}</div></div></div>`;
+const school = ({ p = {}, n = "", at = "", fee = "1.590.000 đ", err } = {}) => `${SB}${head("Trường")}<div class="pad">
+  ${acct("Online", "Lịch học, lịch thi, điểm, học phí", err)}
+  ${err ? "" : `<div class="grp" style="margin-top:10px">${part("cal", "Lịch học", "T2 9/11", p.tt, { n })}${part("cal", "Lịch thi", "Hôm qua", p.ex, { at })}${part("chart", "Điểm", "3,42", p.mk, { c: "strong", go: 1 })}${part("wallet", "Học phí", fee || "Đã đóng đủ", p.fe, { c: fee ? "err" : "", go: 1 })}</div>`}
+  <div style="height:8px"></div>${acct("LMS", "Bài tập")}
+  <div class="grp" style="margin-top:10px">${part("book", "Bài tập", "7:09", p.as, { at })}</div>
+  <div style="display:flex;justify-content:space-between;margin:16px 6px 0;font-size:15px;font-weight:500"><span style="color:var(--mute)">Đổi mật khẩu</span><span style="color:var(--err)">Ngắt kết nối</span></div>
+</div>`;
+
+// Areas: a target per area and this week's share, keywords as chips.
+const AREAS = [["Học tập", "plan", 25, 31, ["bài tập", "ôn thi", "kiểm tra", "lab"]], ["Công việc", "night", 25, 22, ["báo cáo", "họp", "dự án"], 1], ["Sức khoẻ", "lecture", 15, 4, ["gym", "chạy bộ", "bơi"]]];
+const areas = `${SB}${head("Cân bằng việc")}<div class="pad">
+  <div class="foot-n" style="margin:6px 0 0;font-size:15px">Việc chứa từ khoá tính vào mảng đó. zen ưu tiên xếp cho mảng đang thiếu.</div>
+  <div class="grp" style="margin-top:16px">${AREAS.map(([n, k, tg, sh, ws, dup]) => `<div class="area" style="--k:var(--k-${k})"><div class="top2"><span class="kind"></span><span class="nm">${n}</span><span class="step"><b data-i="minus" data-s="16"></b><span>${tg}%</span><b data-i="plus" data-s="16"></b></span></div>
+    <div class="share"><i style="width:${Math.min(sh, 60) * 1.6}%"></i><u style="left:${tg * 1.6}%"></u></div>
+    <div class="share-l"><span class="${sh > tg ? "over" : ""}">${sh > tg ? `Tuần này ${sh}%, vượt mức` : sh < tg / 2 ? `Tuần này ${sh}%, đang thiếu` : `Tuần này ${sh}%`}</span><span>mục tiêu ${tg}%</span></div>
+    <div class="chips">${ws.map((w) => `<span class="chip">${w}<span data-i="x" data-s="13" data-w="2"></span></span>`).join("")}${dup ? `<span class="chip dup">gym<span data-i="x" data-s="13" data-w="2"></span></span>` : ""}<span class="chip add"><span data-i="plus" data-s="13" data-w="2"></span>Thêm</span></div>
+    ${dup ? `<div class="fld-e" style="color:var(--warn)"><span data-i="alert" data-s="16"></span>“gym” đã thuộc Sức khoẻ</div>` : ""}</div>`).join("")}</div>
+</div>`;
+
+// Rules: one line each, then off / automatic / always.
+const RULES = [["Nghỉ cuối tuần", "Tránh xếp việc vào thứ 7 và chủ nhật.", 1], ["Xong sớm trước hạn", "Xong trước hạn ít nhất một ngày rưỡi.", 2], ["Không làm khuya", "Không xếp việc sau 22:00.", 0], ["Cân bằng mảng việc", "Theo mục tiêu ở Cân bằng việc.", 1]];
+const rules = `${SB}${head("Quy tắc")}<div class="pad">
+  <div class="foot-n" style="margin:6px 0 0;font-size:15px">Tự động: zen chỉ giữ quy tắc khi bỏ nó bạn làm xong ít hơn. Luôn: luôn theo.</div>
+  <div class="grp" style="margin-top:16px">${RULES.map(([q, d, on]) => `<div class="rule"><div class="tt">${q}</div><div class="d">${d}</div><div class="seg">${["Tắt", "Tự động", "Luôn"].map((x, i) => `<span class="${i === on ? `on ${["", "auto", "hard"][i]}` : ""}">${x}</span>`).join("")}</div></div>`).join("")}</div>
+</div>`;
+
+// Reset: the system alert, over the list.
+const reset = `${main()}<div class="scrim"></div><div class="alert"><div class="q">Xoá dữ liệu?</div><p>Việc, lịch sử, những gì zen đã học và cài đặt trên máy này sẽ mất. Tài khoản trường giữ nguyên.</p>
+  <span class="pill solid" style="margin-top:16px;background:var(--err);color:#fff">Xoá</span><span class="pill">Sao lưu trước</span><span class="pill" style="border:0;background:none;color:var(--mute)">Huỷ</span></div>`;
+
+// Updates: a sheet with the notes. iPhone installs through SideStore or AltStore; Android downloads behind a toast.
+const NOTES = ["Câu hỏi “Ý bạn là việc nào?” là bảng trượt từ cạnh dưới, có số để nói “cái 1”", "Hỏi nhiều câu liên tiếp trong một bảng, có quay lại và tiếp theo", "“In báo cáo” là việc in ngắn, không còn bị tính là viết báo cáo", "Các buổi của việc có hạn rải ra nhiều ngày", "Còn ít ngày thì ít buổi hơn nhưng mỗi buổi dài hơn"];
+const update = `${main({ update: "26.1.8" })}<div class="scrim"></div><div class="sheet"><div class="grab"></div>
+  <div class="mt" style="margin:0"><span data-mark="serpent" data-s="20"></span>Bản mới</div><div class="q" style="margin-top:4px">zen 26.1.8</div>
+  <ul class="notes">${NOTES.map((n) => `<li>${n}</li>`).join("")}</ul>
+  <span class="pill solid wide" style="margin-top:20px">Cài qua SideStore</span><span class="pill wide" style="margin-top:10px">Cài qua AltStore</span>
+  <div style="text-align:center;margin-top:14px;font-size:16px;color:var(--mute)">Để sau</div></div>`;
+const dl = (p, fail) => { const r = 19, c = 2 * Math.PI * r; return `<svg class="dlring" viewBox="0 0 46 46"><circle cx="23" cy="23" r="${r}" fill="none" stroke="var(--line)" stroke-width="3"/><circle cx="23" cy="23" r="${r}" fill="none" stroke="${fail ? "var(--err)" : "var(--ink)"}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${c} ${c}" stroke-dashoffset="${c * (1 - p / 100)}" transform="rotate(-90 23 23)"/></svg>`; };
+const downloading = `${main({ update: "26.1.8", dl: 42 })}<div class="toast">${dl(42)}<span class="tx"><b>Đang tải bản 26.1.8</b><span>42% · tải xong là cài được ngay</span></span></div>`;
+
+gallery(document.getElementById("g"), [
+  { html: main(), label: "<b>Settings.</b> Theme, how zen plans, the school (optional, one row), data; the version is the footnote. Xong closes." },
+  { html: main({ school: "on", update: "26.1.8" }), label: "<b>Connected, update waiting.</b> The school row turns green. A newer release sits at the top as one tinted row that opens the sheet." },
+  { html: connect(), label: "<b>Connect the school.</b> ID and both passwords at once; the LMS one can stay blank and be added later." },
+  { html: connect({ err: 1 }), label: "<b>Wrong password.</b> Only that field turns red with its own line. Slow campus: a neutral line and Thử lại, nothing blamed." },
+  { html: school({ p: { tt: "run", mk: "wait" }, n: "5/22", at: "14:35" }), label: "<b>Connected.</b> One row per part with its last value; the circle asks again. Running turns, queued says Đang chờ, the timetable counts weeks. Điểm and Học phí open their screens." },
+  { html: school({ p: { ex: "retry", as: "retry" }, at: "14:35", fee: "" }), label: "<b>Waiting to retry.</b> A part the campus did not answer says when it tries again; the rest goes on. Fees paid: Đã đóng đủ." },
+  { html: school({ err: 1 }), label: "<b>Password changed.</b> Only that account's card says so and asks again; its jobs pause so it is never locked out." },
+  { html: areas, label: "<b>Cân bằng việc.</b> A target per area, this week's share against a tick, keywords as chips. A taken word turns amber." },
+  { html: rules, label: "<b>Quy tắc.</b> Each rule in a line, then Tắt, Tự động or Luôn." },
+  { html: reset, label: "<b>Xoá dữ liệu.</b> The system alert: what goes, that the school stays, and Sao lưu trước. Restore and backup use the share sheet." },
+  { html: update, label: "<b>Update, iPhone.</b> The notes ship with the release; SideStore or AltStore re-signs it. After updating, the same sheet says Có gì mới once." },
+  { html: downloading, label: "<b>Update, Android.</b> Cập nhật closes the sheet and the APK comes down behind a toast; if it fails the ring stops red and the release page opens." },
+]);
+</script>
+</body>
+</html>

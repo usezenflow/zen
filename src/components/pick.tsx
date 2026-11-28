@@ -2,7 +2,7 @@ import { useRef, useState, type ComponentRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Tap } from "@/components/tap";
 import { day } from "@/lib/when";
-import { font, ff, useTheme } from "@/lib/theme";
+import { ff, useTheme } from "@/lib/theme";
 import { hhmm } from "./cal";
 import { DateDrop, TimeDial, type Anchor, type Parts, type Preset } from "./dial";
 
@@ -18,7 +18,7 @@ function Chip({ label, on, onPress, box, width }: { width?: number; label: strin
   const th = useTheme();
   return (
     <View ref={box} collapsable={false} style={width ? { width } : s.fit}>
-      <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[s.chip, { backgroundColor: th.chip, borderColor: on ? th.seal : "transparent" }]}>
+      <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[s.chip, { backgroundColor: th.chip, borderColor: on ? th.ink : "transparent" }]}>
         <Text style={[s.t, { color: th.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
       </Tap>
     </View>
@@ -49,6 +49,6 @@ export function DateChip({ width, value, label, min, past, parts, side = "left",
 
 const s = StyleSheet.create({
   fit: { flexShrink: 1, minWidth: 0 },
-  chip: { height: 48, minWidth: 56, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  t: { fontFamily: ff("500"), fontSize: font.sub, fontVariant: ["tabular-nums"] },
+  chip: { height: 32, minWidth: 56, paddingHorizontal: 12, borderRadius: 99, borderWidth: 1.5, alignItems: "center", justifyContent: "center" }, // .pk: a chip, ringed while open
+  t: { fontFamily: ff("500"), fontSize: 14, fontVariant: ["tabular-nums"] },
 });

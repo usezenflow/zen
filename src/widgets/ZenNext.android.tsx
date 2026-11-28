@@ -11,9 +11,11 @@ function ZenNext(p0: WidgetData, env: WidgetEnvironment) {
   const base = p0 ?? ({ short: "", home: "zen:///", tomorrow: "" } as WidgetData);
   const now = Date.now(), due = (base.tl ?? []).reduce<NonNullable<WidgetData["tl"]>[number] | undefined>((a, x) => (x.at <= now ? x : a), undefined);
   const p: WidgetData = due ? { ...base, ...due.p } : base;
-  const c = env.colorScheme === "dark"
-    ? { bg: "#0d0d0f", ink: "#f2f3f5", muted: "#8a8d94" }
-    : { bg: "#ffffff", ink: "#0d0d0f", muted: "#737a87" };
+  const dark = env.colorScheme === "dark";
+  // currents.css tokens (.ink light, .night dark); copied because the widget bundle cannot import theme.ts.
+  const c = dark
+    ? { bg: "#04070d", ink: "#e9eef7", muted: "#8f9bb0", line: "#1a2232", chip: "#0b111c", card: "#070c15", ok: "#35e0b0" }
+    : { bg: "#f4f3ef", ink: "#13213a", muted: "#5f6675", line: "#dedcd4", chip: "#ebe9e2", card: "#f8f7f3", ok: "#2f6f5e" };
   const mid: Record<string, string> = {
     plan: "#0b2f8f", lecture: "#0f8f6a", exam: "#ff4f2a",
     assignment: "#5c1450", night: "#1e2a8a", clay: "#6e2a16", busy: "#434952",
@@ -23,13 +25,13 @@ function ZenNext(p0: WidgetData, env: WidgetEnvironment) {
     const h = Math.min(39.4, 43.2 * Math.max(0, Math.min(1, fill)));
     return (
       <Row verticalAlignment="center">
-        <Box contentAlignment="bottomCenter" modifiers={[size(15.7, 47.2), cornerRadius(9.2), background("#ffffff40"), padding(3.9, 3.9, 3.9, 3.9)]}>
-          {h > 0 ? <Box modifiers={[fillMaxWidth(), height(Math.max(h, 6)), cornerRadius(6.55), background("#ffffff")]} /> : null}
+        <Box contentAlignment="bottomCenter" modifiers={[size(15.7, 47.2), cornerRadius(9.2), background(c.line), padding(3.9, 3.9, 3.9, 3.9)]}>
+          {h > 0 ? <Box modifiers={[fillMaxWidth(), height(Math.max(h, 6)), cornerRadius(6.55), background(c.ink)]} /> : null}
         </Box>
         <Spacer modifiers={[width(10)]} />
         <Column>
-          <Text color="#ffffff" maxLines={1} style={{ fontSize: 26, fontWeight: "bold" }}>{big}</Text>
-          <Text color="#ffffffeb" maxLines={1} style={{ fontSize: 14.5 }}>{small}</Text>
+          <Text color={c.ink} maxLines={1} style={{ fontSize: 26, fontWeight: "bold" }}>{big}</Text>
+          <Text color={c.muted} maxLines={1} style={{ fontSize: 14.5 }}>{small}</Text>
         </Column>
       </Row>
     );
@@ -41,7 +43,7 @@ function ZenNext(p0: WidgetData, env: WidgetEnvironment) {
       <Button {...tap(p.home || "zen:///")} modifiers={[fillMaxSize()]}>
         <Box modifiers={[fillMaxSize(), cornerRadius(28), background(c.bg), padding(18, 17, 18, 17)]}>
           <Row verticalAlignment="center" modifiers={[fillMaxWidth()]}>
-            <Image source={{ uri: "zen_logo" }} contentScale="fit" contentDescription={null} modifiers={[size(24, 24)]} />
+            <Image source={{ uri: dark ? "zen_logo_dark" : "zen_logo" }} contentScale="fit" contentDescription={null} modifiers={[size(24, 24)]} />
             <Box contentAlignment="centerEnd" modifiers={[fillMaxWidth()]}>
               <Text color={c.muted} maxLines={1} style={{ fontSize: 14 }}>{p.short ?? ""}</Text>
             </Box>
@@ -60,11 +62,11 @@ function ZenNext(p0: WidgetData, env: WidgetEnvironment) {
   return (
     <Button {...tap(n.url)} modifiers={[fillMaxSize()]}>
       <Box modifiers={[fillMaxSize(), cornerRadius(28), background(mid[type])]}>
-        <Image source={{ uri: `zen_art_${type}` }} contentScale="crop" contentDescription={null} modifiers={[fillMaxSize()]} />
+        <Image source={{ uri: `zen_art_${type}${dark ? "_dark" : ""}` }} contentScale="crop" contentDescription={null} modifiers={[fillMaxSize()]} />
         <Box modifiers={[fillMaxSize(), padding(18, 17, 18, 17)]}>
           <Column>
-            <Text color="#ffffffe6" maxLines={1} style={{ fontSize: 12 }}>{n.label.toUpperCase()}</Text>
-            <Text color="#ffffff" maxLines={2} modifiers={[padding(0, 3, 0, 0)]} style={{ fontSize: 21, fontWeight: "bold" }}>{n.title}</Text>
+            <Text color={c.muted} maxLines={1} style={{ fontSize: 12 }}>{n.label.toUpperCase()}</Text>
+            <Text color={c.ink} maxLines={2} modifiers={[padding(0, 3, 0, 0)]} style={{ fontSize: 21, fontWeight: "bold" }}>{n.title}</Text>
           </Column>
           <Box contentAlignment="bottomStart" modifiers={[fillMaxSize()]}>
             {meter(n.fill, n.big, n.small)}

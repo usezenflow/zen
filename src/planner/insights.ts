@@ -15,7 +15,7 @@ export interface Insights {
   pairs: { before: Kind; w: number }[]; // "after" weights worth saying, strongest first
   slip: { kind: Kind; rate: number }[]; // kinds pushed later often, highest first
   unsure?: { from: number; to: number }; // waking hours the model knows least about
-  learned: { text: string; hour?: number; part?: number; kind?: Kind; v?: number; guess?: boolean; icon?: "moon" | "sun" | "clock" | "minus" | "undo" | "search" }[]; // icon: the glyph its row wears (kind rows wear their kind's); v: how sure (0..1); guess: still exploring, drawn dashed // the rules the planner applies now, in plain words (Nhịp): hour or part = what Bỏ forgets, when it has one
+  learned: { text: string; hour?: number; part?: number; kind?: Kind; v?: number; guess?: boolean; icon?: "moon" | "sun" | "clock" | "minus" | "undo" | "search" }[]; // icon: the glyph its row wears (kind rows wear their kind's); v: how sure (0..1); guess: still exploring, drawn dashed // the rules the planner applies now, in plain words (Mặt hồ): hour or part = what Bỏ forgets, when it has one
   byKind: { kind: Kind; from: number; to: number; sure: number }[]; // best 3-hour window per kind, only when clearly better than its average
   keep?: { pct: number; delta: number }; // the Sunday card's keep line: this week's share of Zen's placements kept, and the change from last week (points)
   seen: number; // done or moved tasks in the last two weeks: the first days show these, never a bare "still learning"
@@ -101,7 +101,7 @@ export function insights(m: Model, now: number): Insights {
     if (counted && counted >= (out.golden?.sure ?? 0)) out.golden = { ...out.early!, sure: counted };
     if (out.golden) out.early = undefined;
   };
-  // The rules Nhịp lists, from what the planner applies now: a rest that differs from the default, the hours you dragged work away from, the part a kind settled into.
+  // The rules Mặt hồ lists, from what the planner applies now: a rest that differs from the default, the hours you dragged work away from, the part a kind settled into.
   // Run on the early exit too: drags and rests are counted evidence, they show before any arm has moved off its prior.
   const rules = () => {
     const nap = afterBuffer(m);

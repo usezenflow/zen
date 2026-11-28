@@ -8,7 +8,7 @@ import { startOfDay } from "@/components/cal";
 import { Row } from "@/components/row";
 import { previewCreates } from "@/lib/apply";
 import type { Kind, Task } from "@/lib/types";
-import { ff, fd, useTheme } from "@/lib/theme";
+import { ff, fd, track, useTheme } from "@/lib/theme";
 import { day, hm } from "@/lib/when";
 
 const dur = (m: number) => (m >= 60 ? (m % 60 ? `${Math.floor(m / 60)} giờ ${m % 60}` : `${m / 60} giờ`) : `${m}p`);
@@ -108,13 +108,13 @@ export function OutlinePreview({ groups, from, onSave, onClose }: { groups: Grou
 }
 
 const s = StyleSheet.create({
-  back: { marginLeft: 24, width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  h: { fontFamily: fd("500"), fontSize: 30, marginTop: 18, marginHorizontal: 24 }, // ui.css .h: display 500, 30px
+  back: { marginLeft: 24, width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" }, // currents .o: 1pt line
+  h: { fontFamily: fd("200"), fontSize: 29, letterSpacing: track(29), marginTop: 18, marginHorizontal: 24 }, // currents .h: Lexend 200, 29
   sub: { fontFamily: ff("400"), fontSize: 17, marginTop: 6, marginHorizontal: 24, marginBottom: 8 },
   grp: { marginTop: 20 },
   gh: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 12 },
   gt: { flex: 1, fontFamily: ff("500"), fontSize: 15 },
   gb: { fontFamily: ff("500"), fontSize: 15 },
-  btn: { position: "absolute", left: 24, right: 24, height: 56, borderRadius: 99, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },
-  btnT: { fontFamily: ff("600"), fontSize: 17 },
+  btn: { position: "absolute", left: 24, right: 24, height: 52, borderRadius: 99, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" }, // .pill.solid
+  btnT: { fontFamily: ff("500"), fontSize: 16 },
 });

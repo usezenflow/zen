@@ -93,7 +93,7 @@ body { background: var(--page); }
 
 /* States: each has its own hue, a tint for fills and a deep tone for text. Red is only for errors and destructive things. */
 /* Informational grey, ok moss, warn koi orange (fills) with a deep ink for text, err clay red. The "-ink" tones are the text colours on tints. */
-:root { --ok: #0f8f6a; --ok-ink: #0a6b4f; --ok-t: rgba(15, 143, 106, .13); --info: #737a87; --info-ink: #737a87; --info-t: rgba(115, 122, 135, .12); --warn: #e8743b; --warn-ink: #8a3a1a; --warn-t: rgba(255, 138, 92, .18); --err: #d2492f; --err-ink: #b93a24; --err-t: rgba(210, 73, 47, .12); }
+:root { --ok: #0f8f6a; --ok-ink: #0a6b4f; --ok-t: rgba(15, 143, 106, .13); --info: #676d7a; --info-ink: #676d7a; --info-t: rgba(115, 122, 135, .12); --warn: #e8743b; --warn-ink: #8a3a1a; --warn-t: rgba(255, 138, 92, .18); --err: #d2492f; --err-ink: #b93a24; --err-t: rgba(210, 73, 47, .12); }
 .device.dark { --ok: #3fe0b0; --ok-ink: #3fe0b0; --ok-t: rgba(63, 224, 176, .14); --info: #a9adb5; --info-ink: #a9adb5; --info-t: rgba(169, 173, 181, .14); --warn: #ff9a73; --warn-ink: #ffb899; --warn-t: rgba(255, 138, 92, .16); --err: #ff7a62; --err-ink: #ff8f78; --err-t: rgba(255, 122, 98, .16); }
 .st { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 99px; font-size: 13.5px; font-weight: 500; white-space: nowrap; }
 .st i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }

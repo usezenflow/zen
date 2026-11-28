@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Zen currents: views</title>
+<link rel="stylesheet" href="currents.css" />
+<style>
+.wk { position: relative; margin-top: 14px; }
+.wk .days { display: grid; grid-template-columns: 30px repeat(7, 1fr); text-align: center; font-size: 13px; color: var(--mute); }
+.wk .days b { display: block; margin: 4px auto 0; width: 30px; height: 30px; line-height: 30px; border-radius: 50%; font-weight: 500; font-size: 16px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.wk .days .today b { background: var(--ink); color: var(--on); }
+.night .wk .days .today b { background: var(--accent); color: #04070d; box-shadow: var(--glow); }
+.wk .grid { position: relative; display: grid; grid-template-columns: 30px repeat(7, 1fr); height: 288px; margin-top: 10px; }
+.wk .hr { position: absolute; left: 30px; right: 0; height: 1px; background: var(--line); }
+.wk .hl { position: absolute; left: 0; width: 26px; font-size: 12px; color: var(--mute); text-align: right; transform: translateY(-50%); font-variant-numeric: tabular-nums; }
+.wk .col { position: relative; }
+.wk .col.today { background: var(--tint); border-radius: 12px; }
+.wk .b { position: absolute; left: 2px; right: 2px; border-radius: 9px; background: color-mix(in srgb, var(--k) 22%, var(--bg)); }
+.night .wk .b { background: color-mix(in srgb, var(--k) 30%, #04070d); box-shadow: 0 0 14px color-mix(in srgb, var(--k) 30%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent); }
+.wk .b.fixed { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--k) 22%, var(--bg)) 0 5px, color-mix(in srgb, var(--k) 12%, var(--bg)) 5px 10px); }
+.wk .now { position: absolute; margin: 0; left: 30px; right: 0; height: 2px; background: var(--koi); }
+.wk .now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--koi); }
+.mo { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 14px; row-gap: 4px; text-align: center; }
+.mo .dw { font-size: 13px; color: var(--mute); padding-bottom: 6px; }
+.mo .d { height: 54px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 16px; font-variant-numeric: tabular-nums; }
+.mo .d b { width: 34px; height: 34px; line-height: 34px; border-radius: 50%; font-weight: 400; }
+.mo .d.out { color: var(--mute); opacity: .5; }
+.mo .d.today b { background: var(--ink); color: var(--on); font-weight: 600; }
+.night .mo .d.today b { background: var(--accent); color: #04070d; box-shadow: var(--glow); }
+.mo .d.sel b { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.mo .dots { display: flex; gap: 3px; height: 5px; }
+.mo .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--k); }
+.night .mo .dots i { box-shadow: 0 0 6px var(--k); }
+.head { height: 210px; margin-top: 12px; }
+.chk { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--ok); flex: none; }
+.chk.on { background: var(--ok); color: var(--bg); box-shadow: none; }
+.quick { position: absolute; left: 16px; right: 16px; bottom: 30px; display: flex; gap: 10px; align-items: center; }
+.quick .in2 { flex: 1; height: 52px; border-radius: 99px; display: flex; align-items: center; gap: 10px; padding: 0 18px; font-size: 16px; color: var(--mute); background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); }
+.bars { display: grid; grid-template-columns: repeat(18, 1fr); align-items: end; gap: 4px; height: 84px; margin-top: 16px; }
+.bars i { border-radius: 4px; background: color-mix(in srgb, var(--k) 70%, transparent); }
+.night .bars i { box-shadow: 0 0 10px color-mix(in srgb, var(--k) 50%, transparent); }
+.axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--mute); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.mv { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 14px 0; }
+.mv + .mv { border-top: 1px solid var(--line); }
+.mv .when { font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.mv .when s { color: var(--mute); margin-right: 6px; }
+.mv .why { grid-column: 1 / -1; font-size: 15px; color: var(--mute); }
+.gpa { height: 170px; margin-top: 18px; }
+.sc { font-family: var(--disp); font-weight: 200; font-size: 22px; font-variant-numeric: tabular-nums; width: 44px; text-align: right; }
+.lt { width: 36px; height: 30px; border-radius: 10px; display: grid; place-items: center; font-size: 14px; font-weight: 600; background: var(--chip); }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Views and detail</h1>
+  <p class="lede">The rest of the app in the new worlds: week and month, a task in detail, Nhịp, what zen moved, the "which one" sheet, marks and fees. Same rules as home: paper or deep sea, ink as the only action colour, colour only for kinds of task.</p>
+  <div class="nav"><a href="currents.html">Marks, type, home</a><a class="on" href="currents-views.html">Views and detail</a><a href="currents-settings.html">Settings</a></div>
+  <div class="switch"><button data-w="ink">Ink water</button><button data-w="night">Night current</button></div>
+  <div class="row" id="g"></div>
+</div>
+<script src="currents.js"></script>
+<script>
+const hdr = (hi, h, right = `<span class="o" data-i="search"></span><span class="o" data-i="gear"></span>`) => `<div class="top"><div><div class="hi">${hi}</div><div class="h">${h}</div></div><div class="btns">${right}</div></div>`;
+const tabs = (on) => `<div class="tabs"><div class="tl">${["Ngày", "Tuần", "Tháng"].map((t) => `<span class="${t === on ? "on" : ""}">${t}</span>`).join("")}</div><span class="mind" style="${on === "" ? "background:var(--ink);color:var(--on);border-color:transparent" : ""}"><span data-mark="serpent" data-c="current" data-s="18"></span>Nhịp</span></div>`;
+const bar = (right = "") => `<div class="bar"><span class="o" data-i="back" aria-label="Quay lại"></span><span class="btns">${right}</span></div>`;
+const it = (k, tm, tt, ts) => `<div class="it" style="--k:var(--k-${k})"><span class="dot"></span><span class="tm">${tm}</span><div><div class="tt">${tt}</div><div class="ts">${ts}</div></div></div>`;
+const hold = `<div class="fade"></div><div class="hold"><span class="mic" data-i="mic" data-s="28"></span><span class="hl">Giữ để nói</span></div>`;
+
+// Week: blocks only, tinted by kind; hatched = from the timetable (fixed). 07 to 23, 28px an hour.
+const H = 18, B = (d, s, e, k, fixed) => ({ d, s, e, k, fixed });
+const WEEK = [B(0, 7, 9.5, "lecture", 1), B(0, 14, 15.5, "assignment"), B(0, 19.5, 20.5, "plan"), B(1, 9.5, 11, "lecture", 1), B(1, 15, 17, "assignment"), B(2, 7, 9.5, "lecture", 1), B(2, 13, 14, "prep"), B(2, 17.5, 18.2, "clay"), B(3, 9.5, 12, "lecture", 1), B(3, 20, 21.5, "assignment"),
+  B(4, 7, 9, "exam", 1), B(4, 14, 15, "prep"), B(5, 8, 9.5, "lecture", 1), B(5, 14, 15, "lecture"), B(5, 15.5, 17, "assignment"), B(5, 17.5, 18.2, "clay"), B(5, 19.5, 20.3, "plan"), B(6, 9, 10.5, "clay"), B(6, 16, 17.5, "prep")];
+const week = `${SB}<div class="pad">${hdr("23 – 29 tháng 11", "Tuần 48")}${tabs("Tuần")}
+  <div class="wk"><div class="days"><span></span>${["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((d, i) => `<span class="${i === 5 ? "today" : ""}">${d}<b>${23 + i}</b></span>`).join("")}</div>
+    <div class="grid"><span></span>${[0, 1, 2, 3, 4, 5, 6].map((i) => `<div class="col ${i === 5 ? "today" : ""}">${WEEK.filter((b) => b.d === i).map((b) => `<span class="b ${b.fixed ? "fixed" : ""}" style="--k:var(--k-${b.k});top:${(b.s - 7) * H}px;height:${(b.e - b.s) * H - 3}px"></span>`).join("")}</div>`).join("")}
+      ${[9, 12, 15, 18, 21].map((h) => `<span class="hr" style="top:${(h - 7) * H}px"></span><span class="hl" style="top:${(h - 7) * H}px">${h}</span>`).join("")}
+      <span class="now" style="top:${(13.3 - 7) * H}px"></span></div></div>
+  <div class="sec" style="margin-top:18px">Thứ Bảy, 28/11</div>
+  <div class="path"><svg class="trail"></svg>${it("lecture", "08:00", "Lớp Giải tích", "Lịch học · phòng A2.03")}${it("lecture", "14:00", "Ôn chương 3", "Ôn thi · 1 giờ")}${it("assignment", "15:30", "Viết báo cáo nhóm", "Bài tập · 1 giờ 30")}</div></div>${hold}`;
+
+// Month: today filled, the selected day ringed, up to three kind dots a day; the chosen day's path below.
+const DOTS = { 2: ["lecture"], 4: ["lecture", "plan"], 9: ["lecture", "assignment"], 11: ["clay"], 13: ["exam"], 16: ["lecture", "assignment", "plan"], 18: ["prep"], 20: ["lecture", "clay"], 23: ["lecture", "assignment"], 24: ["lecture"], 25: ["lecture", "prep", "clay"], 26: ["lecture", "assignment"], 27: ["exam", "prep"], 28: ["lecture", "assignment", "clay"], 30: ["assignment", "plan"] };
+const month = `${SB}<div class="pad">${hdr("2026", "Tháng 11")}${tabs("Tháng")}
+  <div class="mo">${["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((d) => `<span class="dw">${d}</span>`).join("")}
+    ${Array.from({ length: 35 }, (_, i) => { const n = i - 5 + 1, out = n < 1 || n > 30, day = out ? (n < 1 ? 26 + i : n - 30) : n; return `<span class="d ${out ? "out" : ""} ${n === 28 ? "today" : ""} ${n === 30 ? "sel" : ""}"><b>${day}</b><span class="dots">${(out ? [] : DOTS[n] || []).map((k) => `<i style="--k:var(--k-${k})"></i>`).join("")}</span></span>`; }).join("")}</div>
+  <div class="sec" style="margin-top:14px">Thứ Hai, 30/11</div>
+  <div class="path"><svg class="trail"></svg>${it("assignment", "09:00", "Bài tập Giải tích chương 5", "Bài tập · 1 giờ")}${it("plan", "19:30", "Học tiếng Anh", "Kế hoạch · 45 phút")}</div></div>${hold}`;
+
+// Detail: an LMS assignment split into sittings.
+const detail = `${SB}<div class="pad">${bar(`<span class="o" data-i="more" aria-label="Thêm"></span>`)}
+  <div class="art head"><canvas data-art="stat" data-kind="assignment" data-seed="8"></canvas>
+    <div class="in"><div class="t">Báo cáo nhóm<br>Mạng máy tính</div><div class="mt"><span class="kind" style="--k:var(--k-assignment)">Bài tập</span><span>·</span><span>Hạn T6 4/12, 23:59</span></div>
+      <div class="foot"><div class="big">3<small>buổi · 4 giờ 30</small></div></div></div></div>
+  <div class="grp-h">Các buổi</div>
+  <div class="grp">
+    <div class="rw noico"><span class="chk on" data-i="check" data-s="16" data-w="2.4"></span><span class="lbl" style="color:var(--mute)">T5 26/11<small>20:00 – 21:30</small></span><span class="v">Xong</span></div>
+    <div class="rw noico"><span class="chk"></span><span class="lbl">Hôm nay<small>15:30 – 17:00</small></span><span class="v strong">Sắp tới</span></div>
+    <div class="rw noico"><span class="chk"></span><span class="lbl">T2 30/11<small>14:00 – 15:30 · trước hạn 1 ngày</small></span></div>
+    <div class="rw noico" style="color:var(--mute)"><span data-i="plus" data-s="20"></span><span class="lbl">Thêm buổi</span></div>
+  </div>
+  <div class="grp" style="margin-top:12px">
+    <div class="rw"><span class="ic" data-i="pin" data-s="20"></span><span class="lbl">Thư viện, tầng 3</span></div>
+    <div class="rw"><span class="ic" data-i="link" data-s="20"></span><span class="lbl">Mở trên LMS</span><span class="chev" data-i="chev" data-s="18"></span></div>
+  </div></div>
+  <div class="quick"><span class="in2"><span data-i="edit" data-s="18"></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Sửa nhanh: “dời sang tối”</span></span><span class="pill solid" style="width:52px;padding:0" data-i="check" aria-label="Xong cả việc"></span></div>`;
+
+// Detail: an exam from the timetable. Its time is fixed; zen plans the prep around it.
+const exam = `${SB}<div class="pad">${bar(`<span class="o" data-i="more"></span>`)}
+  <div class="art head"><canvas data-art="stat" data-kind="exam" data-seed="4"></canvas>
+    <div class="in"><div class="t">Thi Cấu trúc<br>dữ liệu</div><div class="mt"><span class="kind" style="--k:var(--k-exam)">Lịch thi</span><span>·</span><span>T6 4/12, 07:30</span></div>
+      <div class="foot"><div class="big">6<small>ngày nữa</small></div></div></div></div>
+  <div class="grp" style="margin-top:14px">
+    <div class="rw"><span class="ic" data-i="pin" data-s="20"></span><span class="lbl">Phòng B2.04<small>Số báo danh 2112345</small></span></div>
+    <div class="rw"><span class="ic" data-i="lock" data-s="20"></span><span class="lbl">Giờ thi theo lịch của trường<small>zen không dời việc này</small></span></div>
+  </div>
+  <div class="grp-h">Ôn thi · 3 buổi, buổi cuối nhẹ nhất</div>
+  <div class="path"><svg class="trail"></svg>${it("prep", "T7 28", "Ôn chương 3", "14:00 · 1 giờ")}${it("prep", "T2 30", "Ôn chương 4 và 5", "16:00 · 1 giờ 30")}${it("prep", "T4 2", "Làm đề cũ", "19:30 · 45 phút")}</div></div>`;
+
+// Nhịp: who you are by the clock, what zen learned, what you told it.
+const owl = `<svg width="52" height="52" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"><circle cx="36" cy="46" r="13"/><circle cx="64" cy="46" r="13"/><path d="M44 66 L50 76 L56 66"/><path d="M22 28 L36 34 M78 28 L64 34"/><circle cx="36" cy="46" r="3" fill="var(--koi)" stroke="none"/><circle cx="64" cy="46" r="3" fill="var(--koi)" stroke="none"/></svg>`;
+const BARS = [1, 2, 2, 3, 4, 3, 2, 3, 4, 5, 4, 5, 7, 9, 10, 8, 6, 3];
+const rhythm = `${SB}<div class="pad">${hdr("Tuần này", "Nhịp", `<span class="o" data-i="gear"></span>`)}${tabs("")}
+  <div class="art" style="margin-top:18px;height:236px"><canvas data-art="band" data-kind="night" data-seed="6"></canvas>
+    <div class="in"><div style="display:flex;align-items:center;gap:14px"><span style="color:var(--ink)">${owl}</span><div><div class="t" style="font-size:26px">Bạn là cú đêm</div><div class="mt" style="margin-top:2px">Xong nhiều nhất sau 20:00</div></div></div>
+      <div class="bars" style="--k:var(--k-night)">${BARS.map((v) => `<i style="height:${v * 10}%"></i>`).join("")}</div><div class="axis"><span>6</span><span>12</span><span>18</span><span>23</span></div></div></div>
+  <div class="grp-h">zen đã học</div>
+  <div class="grp">
+    <div class="rw noico"><span class="lbl">“CTDL” là Cấu trúc dữ liệu<small>Bạn sửa hai lần</small></span><span class="v">Quên</span></div>
+    <div class="rw noico"><span class="lbl">Viết báo cáo: 1 giờ 30<small>Từ 6 lần gần đây</small></span><span class="v">Quên</span></div>
+  </div>
+  <div class="grp-h">Bạn đã dặn</div>
+  <div class="grp"><div class="rw noico"><span class="lbl">Không xếp việc sau 22:00</span><span class="v">Bỏ</span></div></div></div>`;
+
+// What zen moved: the story replaces the card, each line from → to with the reason, then keep or undo.
+const moves = `${SB}<div class="pad">${hdr("Chào bạn", "Thứ Bảy, 28/11")}${tabs("Ngày")}
+  <div class="art" style="margin-top:18px;padding:20px 22px 18px">
+    <div class="t" style="font-size:26px">zen đã dời 3 việc</div><div class="mt" style="margin-top:4px">Buổi học kéo dài đến 15:10</div>
+    <div style="margin-top:8px">
+      <div class="mv"><span class="tt">Viết báo cáo nhóm</span><span class="when"><s>15:00</s>15:30</span><span class="why">Vẫn còn một ngày trước hạn</span></div>
+      <div class="mv"><span class="tt">Chạy bộ quanh hồ</span><span class="when"><s>17:00</s>17:30</span><span class="why">Giữ thói quen chạy trước 18:00</span></div>
+      <div class="mv"><span class="tt">Học tiếng Anh</span><span class="when"><s>Hôm nay</s>Mai 9:00</span><span class="why">Tối nay đã đủ việc</span></div>
+    </div>
+    <div class="acts" style="margin-top:10px"><span class="pill solid" style="flex:1">Giữ như vậy</span><span class="pill" style="flex:1"><span data-i="undo" data-s="18"></span>Hoàn tác</span></div>
+  </div></div>${hold}`;
+
+// "Which one": a bottom sheet over the page, numbered options (say "cái 1"), back and next for several questions.
+const ask = `${SB}<div class="pad">${hdr("Chào bạn", "Thứ Bảy, 28/11")}${tabs("Ngày")}
+  <div class="art now"><canvas data-art="now" data-kind="lecture" data-seed="3"></canvas><div class="in"><div class="t">Ôn chương 3</div></div></div></div>
+  <div class="scrim"></div>
+  <div class="sheet"><div class="grab"></div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><div class="q">Ý bạn là việc nào?</div><span style="font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums">1 / 2</span></div>
+    <div class="mt" style="margin-top:6px">“dời bài tập sang tối mai”</div>
+    <div style="margin-top:10px">
+      <div class="opt"><span class="num">1</span><div><div class="tt">Viết báo cáo nhóm</div><div class="ts">Hôm nay, 15:30</div></div></div>
+      <div class="opt"><span class="num">2</span><div><div class="tt">Bài tập Giải tích chương 5</div><div class="ts">T2 30/11, 09:00</div></div></div>
+      <div class="opt"><span class="num">3</span><div><div class="tt">Bài tập lớn Mạng máy tính</div><div class="ts">Hạn T6 4/12</div></div></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><span class="pill icon-only" data-i="arrowL" style="opacity:.4"></span><span style="font-size:14px;color:var(--mute)">Nói “cái 1” cũng được</span><span class="pill icon-only" data-i="arrowR"></span></div>
+  </div>`;
+
+// Marks and fees: the same art card carries the one number that matters.
+const mrow = (n, tc, s, l) => `<div class="rw noico"><span class="lbl">${n}<small>${tc} tín chỉ</small></span><span class="sc">${s}</span><span class="lt">${l}</span></div>`;
+const marks = `${SB}<div class="pad">${bar(`<span class="o" data-i="sync" aria-label="Cập nhật"></span>`)}
+  <div class="h" style="margin-top:14px">Điểm</div><div class="hi" style="margin-top:2px">Cập nhật hôm qua</div>
+  <div class="art gpa"><canvas data-art="stat" data-kind="plan" data-seed="9"></canvas><div class="in"><div class="mt" style="margin:0">Trung bình tích luỹ</div><div style="margin-top:auto"><div class="big" style="font-size:64px;height:auto;line-height:1">3,42</div><div class="mt" style="margin-top:6px">98 tín chỉ</div></div></div></div>
+  <div class="grp-h">HK1, 2026 – 2027 · 3,51</div>
+  <div class="grp">${mrow("Cấu trúc dữ liệu", 3, "8,7", "A")}${mrow("Mạng máy tính", 3, "7,9", "B+")}${mrow("Giải tích 2", 4, "8,2", "B+")}${mrow("Tiếng Anh 3", 2, "9,1", "A")}</div>
+  <div class="grp-h">HK2, 2025 – 2026 · 3,38</div>
+  <div class="grp">${mrow("Lập trình HĐT", 3, "8,0", "B+")}</div></div>`;
+
+const frow = (n, tc, amt, left) => `<div class="rw noico"><span class="lbl">${n}<small style="${left ? "color:var(--err)" : ""}">${tc ? `${tc} tín chỉ · ` : ""}${left ? `Còn ${left}` : "Đã đóng"}</small></span><span class="v strong" style="font-variant-numeric:tabular-nums">${amt}</span></div>`;
+const fees = `${SB}<div class="pad">${bar(`<span class="o" data-i="sync"></span>`)}
+  <div class="h" style="margin-top:14px">Học phí</div><div class="hi" style="margin-top:2px">Cập nhật 15/11</div>
+  <div class="art gpa"><canvas data-art="stat" data-kind="exam" data-seed="3"></canvas><div class="in"><div class="mt" style="margin:0">Còn phải đóng · hạn 15/12</div>
+    <div class="foot"><div class="big" style="font-size:34px;height:auto;line-height:1">1.590.000 đ</div></div></div></div>
+  <span class="pill solid wide" style="margin-top:12px">Thanh toán</span>
+  <div class="grp-h">HK1, 2026 – 2027 · 3.863.100 đ</div>
+  <div class="grp">${frow("Cấu trúc dữ liệu", 3, "795.000 đ", "795.000 đ")}${frow("Mạng máy tính", 3, "795.000 đ", "795.000 đ")}${frow("Giải tích 2", 4, "1.060.000 đ")}${frow("Bảo hiểm y tế", 0, "1.213.100 đ")}</div>
+  <div class="grp-h">HK2, 2025 – 2026 · 4.770.000 đ</div>
+  <div class="grp">${frow("Học phí học kỳ", 18, "4.770.000 đ")}</div></div>`;
+
+// A task just made: the toast names what landed and where, with undo.
+const created = `${SB}<div class="toast"><canvas data-art="toast" data-kind="prep" data-seed="2"></canvas><span class="tx" style="padding-left:6px"><b>Ôn chương 4</b><span>Mai, 15:00 · 1 giờ</span></span><span class="act">Hoàn tác</span></div>
+  <div class="pad">${hdr("Chào bạn", "Thứ Bảy, 28/11")}${tabs("Ngày")}
+  <div class="art now"><canvas data-art="now" data-kind="lecture" data-seed="3"></canvas>
+    <div class="in"><div class="t">Ôn chương 3<br>Cấu trúc dữ liệu</div><div class="mt"><span class="kind" style="--k:var(--k-lecture)">Ôn thi</span><span>·</span><span>14:00 đến 15:00</span></div>
+      <div class="foot"><div class="big">42<small>phút</small></div><div class="acts"><span class="pill icon-only" data-i="clock"></span><span class="pill solid"><span data-i="play" data-s="18"></span>Bắt đầu</span></div></div></div></div></div>${hold}`;
+
+// States in place: the day's last task done (Swallow) and marks loading (Coil).
+const allDone = `${SB}<div class="pad">${hdr("Chào bạn", "Thứ Bảy, 28/11")}${tabs("Ngày")}
+  <div class="art now" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center"><span data-mark="swallow" data-s="92"></span>
+    <div class="t" style="font-size:26px">Xong hết rồi</div><div class="mt" style="margin:0;justify-content:center">5 việc hôm nay · mai bắt đầu lúc 8:00</div></div>
+  <div class="sec">Đã xong</div>
+  <div class="path"><svg class="trail"></svg>${it("plan", "19:30", "<s style='color:var(--mute)'>Học tiếng Anh</s>", "Xong lúc 20:10")}${it("clay", "17:30", "<s style='color:var(--mute)'>Chạy bộ quanh hồ</s>", "Xong lúc 18:05")}</div></div>${hold}`;
+const loading = `${SB}<div class="pad">${bar(`<span class="o"><span class="spin" data-i="sync"></span></span>`)}
+  <div class="h" style="margin-top:14px">Điểm</div><div class="hi" style="margin-top:2px">Đang cập nhật…</div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:150px;text-align:center"><span data-mark="coil" data-s="96"></span><div class="tt" style="font-weight:400">Đang lấy điểm từ Online</div><div class="ts" style="max-width:26ch">Lần đầu có thể mất một phút. Bạn cứ dùng zen, xong sẽ tự hiện.</div></div></div>`;
+
+gallery(document.getElementById("g"), [
+  { html: week, label: "<b>Week.</b> Blocks tinted by kind; hatched ones come from the timetable and stay put; the koi line is now. The chosen day previews below, blurring into the mic." },
+  { html: month, label: "<b>Month.</b> Today filled, the chosen day ringed, up to three kind dots a day; that day's path below." },
+  { html: detail, label: "<b>Detail, assignment in sittings.</b> Each sitting ticks off on its own; Sửa nhanh takes a sentence." },
+  { html: exam, label: "<b>Detail, exam.</b> The time is the school's and locked; zen plans lighter prep toward the day." },
+  { html: rhythm, label: "<b>Nhịp.</b> Who you are by the clock, what zen learned (each can be forgotten), and what you told it." },
+  { html: moves, label: "<b>What zen moved.</b> The story replaces the card: old time struck, new time, one reason each." },
+  { html: ask, label: "<b>Which one.</b> A sheet at thumb height; numbered, so “cái 1” works by voice. 1 / 2 means another question follows." },
+  { html: created, label: "<b>Created.</b> A glass toast says what landed and when; the task's current runs faintly through it. Hoàn tác takes it back." },
+  { html: marks, label: "<b>Marks.</b> One number on the card, then each term with its average. The circle refreshes from the school." },
+  { html: allDone, label: "<b>All done.</b> The card becomes the Swallow, lifting once; the day's done tasks sit below." },
+  { html: loading, label: "<b>Loading.</b> The first fetch of marks: the Coil turns slowly while the school answers." },
+  { html: fees, label: "<b>Fees, owed.</b> What is left and by when, a pay button, then every term's lines. Paid in full, the card says so." },
+]);
+</script>
+</body>
+</html>

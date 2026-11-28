@@ -1,6 +1,6 @@
 import { createContext, useContext, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { Easing, useAnimatedProps, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { Easing, useAnimatedProps, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Circle, Defs, Image, Mask, Rect } from "react-native-svg";
 import { captureRef } from "react-native-view-shot";
 import { scheduleOnRN } from "react-native-worklets";
@@ -19,9 +19,10 @@ export function Sweep({ children, style }: { children: ReactNode; style?: StyleP
   const [shot, setShot] = useState<{ uri: string; x: number; y: number; apply: () => void }>();
   const r = useSharedValue(0);
   const hole = useAnimatedProps(() => ({ r: r.get() }));
+  const reduce = useReducedMotion();
 
   const run: Run = (pageX, pageY, apply) => {
-    if (shot || !root.current) return apply();
+    if (reduce || shot || !root.current) return apply(); // Reduce Motion: switch in place, no full-screen sweep (and no snapshot)
     root.current.measureInWindow(async (ox: number, oy: number) => {
       try {
         const uri = await captureRef(root as never, { format: "png", result: "tmpfile" });

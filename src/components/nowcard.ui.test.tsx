@@ -138,7 +138,7 @@ describe("NowCard Thử 10p", () => {
 });
 
 describe("Live", () => {
-  const words = () => nodes(screen.toJSON()).filter((n) => n.type === "Text").map((n) => ({ w: (n.children ?? []).join("").trim(), o: styleOf(n).opacity }));
+  const words = () => nodes(screen.toJSON()).filter((n) => n.type === "Text" && n.props.testID !== "listen-status").map((n) => ({ w: (n.children ?? []).join("").trim(), o: styleOf(n).opacity }));
   it("dims the word still being heard while listening", async () => {
     await render(<Live state="listening" words="học nhóm chiều" />);
     expect(words()).toEqual([{ w: "học", o: undefined }, { w: "nhóm", o: undefined }, { w: "chiều", o: 0.35 }]);
@@ -242,13 +242,13 @@ it("Weekly opens on press", async () => {
 });
 
 describe("Steps", () => {
-  it("the newest line is in ink with a spinner; earlier ones are muted with a check", async () => {
+  it("the newest line is in ink with the wake mark; earlier ones are muted with a check", async () => {
     await render(<Steps lines={["Đọc lịch", "Xếp việc"]} />);
     const [old, cur] = [screen.getByText("Đọc lịch"), screen.getByText("Xếp việc")];
     expect(styleOf(old).color).not.toBe(styleOf(cur).color);
     const rows = nodes(screen.toJSON()).filter((n) => n.children?.some((c) => (c as J).type === "Text"));
     expect((rows[0].children![0] as J).type).toBe("RNSVGSvgView"); // the check icon
-    expect((rows[1].children![0] as J).type).toBe("View"); // the spinner ring
+    expect((rows[1].children![0] as J).props.accessibilityLabel).toBe("zen"); // the wake mark (Mark)
   });
   it("no lines, no rows", async () => {
     await render(<Steps lines={[]} />);

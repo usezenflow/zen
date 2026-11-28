@@ -2,7 +2,7 @@ import { StyleSheet } from "react-native";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { Month } from "./month";
 import { short } from "./cal";
-import { ff } from "@/lib/theme";
+import { ff, HUE } from "@/lib/theme";
 import { at, lecture, NOW, task, TODAY, DAY } from "../../test/factories";
 
 // The pan is driven by calling its config: the gesture hook needs native code (and `isSharedValue` the reanimated mock lacks).
@@ -26,8 +26,8 @@ const cell = (n: string, i = 0) => circle(n, i).parent!;
 type El = { type: unknown; props: { style: unknown }; children: (El | string)[] };
 const all = (e: El, ok: (x: El) => boolean): El[] => [...(ok(e) ? [e] : []), ...e.children.flatMap((c) => (typeof c === "string" ? [] : all(c, ok)))];
 const find = (n: string, ok: (x: El) => boolean, i = 0) => all(cell(n, i) as unknown as El, ok);
-/** Type dots under a cell: 8×8 views (a three-colour gradient needs the room). */
-const dots = (n: string, i = 0) => find(n, (x) => flat(x)?.width === 8 && flat(x)?.height === 8, i);
+/** Type dots under a cell: flat 5×5 views (.dots). */
+const dots = (n: string, i = 0) => find(n, (x) => flat(x)?.width === 5 && flat(x)?.height === 5, i);
 const stripes = (n: string) => find(n, (x) => String(x.type).includes("Pattern"));
 
 it("shows weekday headers and tapping a day selects its local midnight", async () => {
@@ -56,14 +56,14 @@ it.each([
 it("days outside the month are muted; the grid starts on the Monday before the 1st", async () => {
   await show();
   expect(cells()[0].props.children).toBe(26); // Mon 26 Oct
-  expect(flat(screen.getAllByText("26")[0]).opacity).toBe(0.45);
+  expect(flat(screen.getAllByText("26")[0]).opacity).toBe(0.5);
   expect(flat(screen.getAllByText("26")[1]).opacity).toBe(1); // 26 Nov
 });
 
 it("today is filled and bold; another selected day gets a ring, today does not", async () => {
   await show({ selected: local(2026, 11, 20) });
   expect(flat(circle("17")).backgroundColor).toBeTruthy();
-  expect(flat(screen.getByText("17")).fontFamily).toBe(ff("800"));
+  expect(flat(screen.getByText("17")).fontFamily).toBe(ff("600"));
   expect(flat(circle("17")).borderWidth).toBeUndefined();
   expect(flat(circle("20")).borderWidth).toBe(1.5);
   await show({ selected: TODAY });
@@ -93,10 +93,10 @@ it("at most three type dots, one per type", async () => {
   expect(dots("19")).toHaveLength(1);
 });
 
-it.each([["dlu:portal:exam:9", "#e68a00"], ["dlu:lms:a1", "#4f6bed"]])("a prep dot takes its own palette (forId %s)", async (forId, amber) => {
+it.each([["dlu:portal:exam:9", HUE.light.exam_prep], ["dlu:lms:a1", HUE.light.assignment_prep]])("a prep dot takes its own hue (forId %s)", async (forId, hue) => {
   const d = local(2026, 11, 19);
   await show({ tasks: [task({ start: d + 8 * 3600_000, end: d + 9 * 3600_000, forId })] });
-  expect(String(flat(dots("19")[0]).backgroundImage)).toContain(amber);
+  expect(flat(dots("19")[0]).backgroundColor).toBe(hue);
 });
 
 it("done, deleted and unplaced tasks draw no dot", async () => {

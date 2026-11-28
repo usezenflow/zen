@@ -67,16 +67,16 @@
       "mist": {
         "role": "neutral",
         "displayName": "Slate Mist",
-        "canonical": "#737a87",
+        "canonical": "#676d7a",
         "tonalRamp": [
-          "#222528",
-          "#3a3d44",
-          "#50555e",
-          "#656b77",
-          "#969ba5",
-          "#b9bcc3",
-          "#dcdee1",
-          "#f1f2f3"
+          "#1f2125",
+          "#34363d",
+          "#484c55",
+          "#5b606b",
+          "#8d929b",
+          "#b3b6bc",
+          "#d9dade",
+          "#f0f0f2"
         ]
       },
       "hairline": {

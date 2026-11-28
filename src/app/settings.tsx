@@ -1,10 +1,11 @@
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { Children, cloneElement, isValidElement, useCallback, useEffect, useState, type ReactElement, type ReactNode } from "react";
 import * as Haptics from "expo-haptics";
-import { Alert, Appearance, Dimensions, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Appearance, Dimensions, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
-import { Icon, TypeArt, type IconName } from "@/components/art";
+import { Icon, type IconName } from "@/components/art";
+import { Current } from "@/components/current";
 import { Chevron } from "@/components/day";
 import { fadeIn, fadeOut, glide, Tap } from "@/components/tap";
 import { ConnectForm, type Res } from "@/components/settings-connect";
@@ -22,7 +23,7 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { ask, disconnect, getFeeRows, getMarks, kvStorage, loginError, onQueue, partStates, partTimes, syncNow, syncStatus, vnd, type Login, type Part, type PartState } from "@/lib/sync";
 import { hasLms, hasPortal } from "@/lib/dlu/creds";
-import { useTheme, font, space, ff, fd } from "@/lib/theme";
+import { useTheme, font, space, ff, fd, track } from "@/lib/theme";
 import { Sweep, useSweep } from "@/components/sweep";
 import { when } from "@/lib/when";
 import { LogoState } from "@/components/logostate";
@@ -33,42 +34,66 @@ import type { Update } from "@/lib/update-version";
 type Mode = "system" | "light" | "dark";
 type Src = "portal" | "lms";
 
-// `sweep`: the change (theme) is revealed by a circle growing from the top-right corner toward the bottom-left.
-const Pill = ({ label, on, onPress, sweep, icon }: { label: string; on: boolean; onPress: () => void; sweep?: boolean; icon: IconName }) => {
+// Grouped lists (.grp): a raised card on a hairline; rows get a hairline between them (`sep`), not around them.
+function Grp({ children }: { children: ReactNode }) {
   const th = useTheme();
-  const run = useSweep();
-  const c = on ? th.onAccent : th.ink;
+  const rows = Children.toArray(children).map((r, i) => (isValidElement(r) ? cloneElement(r as ReactElement<{ sep?: boolean }>, { sep: i > 0 }) : r));
+  return <View style={[s.grp, { backgroundColor: th.raise, borderColor: th.line }]}>{rows}</View>;
+}
+
+/** .rw: a row in a group. Taps press with a soft fade; the hairline starts after the icon column. */
+function Row({ label, right, onPress, sep, icon, color, danger, hl }: { label: string; right?: ReactNode; onPress?: () => void; sep?: boolean; icon?: IconName; color?: string; danger?: boolean; hl?: boolean }) {
+  const th = useTheme();
   return (
-    <Tap onPress={(e) => (sweep && !on ? run(Dimensions.get("window").width, 0, onPress) : onPress())} style={[s.pill, on ? { backgroundColor: th.accent, borderColor: th.accent } : { borderColor: th.line }]}>
-      <Icon name={icon} size={16} color={c} w={1.8} />
-      <Text style={{ fontSize: font.sub, fontFamily: ff(on ? "600" : "500"), color: c }}>{label}</Text>
+    <Tap variant="fade" onPress={onPress} disabled={!onPress} style={[s.rw, hl && { backgroundColor: th.tint }]}>
+      {sep && <View style={[s.sep, { left: icon ? 50 : 16, backgroundColor: th.line }]} />}
+      {icon && <View style={s.ic}><Icon name={icon} size={20} color={danger ? th.err : th.muted} w={1.8} /></View>}
+      <Text numberOfLines={1} style={[s.lbl, { color: color ?? th.ink }]}>{label}</Text>
+      {right ? <View style={s.right}>{right}</View> : null}
     </Tap>
   );
-};
+}
+
+/** .v: a row's trailing value. ok = a green dot before it, err = the problem, strong = the figure that matters. */
+function Val({ children, tone }: { children: string; tone?: "ok" | "err" | "strong" }) {
+  const th = useTheme();
+  return (
+    <View style={s.val}>
+      {tone === "ok" && <View style={[s.okDot, { backgroundColor: th.ok }, th.dark && { shadowColor: th.ok, shadowOpacity: 1, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } }]} />}
+      <Text style={{ fontSize: font.sub, lineHeight: 22, fontFamily: ff(tone === "err" || tone === "strong" ? "500" : "400"), color: tone === "err" ? th.err : tone === "strong" ? th.ink : th.muted }}>{children}</Text>
+    </View>
+  );
+}
 
 // The sync glyph turns while its part is being fetched.
 const Spin = ({ color }: { color: string }) => {
   const r = useSharedValue(0);
   useEffect(() => { r.set(withRepeat(withTiming(360, { duration: 900, easing: Easing.linear }), -1)); }, [r]);
   const st = useAnimatedStyle(() => ({ transform: [{ rotate: `${r.get().toFixed(2)}deg` }] }));
-  return <Animated.View style={st}><Icon name="refresh" size={14} color={color} /></Animated.View>;
+  return <Animated.View style={st}><Icon name="sync" size={14} color={color} /></Animated.View>;
 };
 
-function Row({ label, right, onPress, flat, line = !flat, dense, color, icon, danger }: { color?: string; label: string; right?: React.ReactNode; onPress?: () => void; flat?: boolean; line?: boolean; dense?: boolean; icon?: IconName; danger?: boolean }) {
+/** Theme: the .seg with system, sun and moon. The change is revealed by a sweep from the corner. */
+function ThemeSeg({ mode, onPick }: { mode: Mode; onPick: (m: Mode) => void }) {
   const th = useTheme();
+  const run = useSweep();
+  const opts: [Mode, IconName, string][] = [["system", "gear", t("themeSystem")], ["light", "sun", t("themeLight")], ["dark", "moon", t("themeDark")]];
   return (
-    // The press highlight bleeds 14px past the text; the hairline stays on the text column.
-    <Tap variant="fade" onPress={onPress} disabled={!onPress} style={[s.row, dense && { paddingVertical: 13 }, flat && { paddingBottom: 4 }]}>
-      {icon && <View style={[s.tile, { backgroundColor: th.chip }]}><Icon name={icon} size={18} color={danger ? th.seal : th.ink} w={2} /></View>}
-      <Text style={{ fontSize: dense ? font.meta : font.base, fontFamily: ff("500"), color: color ?? th.ink }}>{label}</Text>
-      <View style={s.right}>{right}</View>
-      {line && <View style={[s.hair, { backgroundColor: th.line }]} />}
-    </Tap>
+    <View style={[s.seg, { backgroundColor: th.chip }]}>
+      {opts.map(([m, icon, label]) => {
+        const on = mode === m;
+        return (
+          <Tap key={m} variant="fade" accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={label}
+            onPress={() => (on ? onPick(m) : run(Dimensions.get("window").width, 0, () => onPick(m)))}
+            style={[s.segI, on && { backgroundColor: th.dark ? "#16203a" : th.raise, borderColor: th.dark ? "#2a3a5c" : th.line }]}>
+            <Icon name={icon} size={16} color={on ? th.ink : th.muted} w={1.8} />
+            <Text style={{ fontSize: 15, lineHeight: 20, fontFamily: ff(on ? "500" : "400"), color: on ? th.ink : th.muted }}>{label}</Text>
+          </Tap>
+        );
+      })}
+    </View>
   );
 }
-
-// Area dots, by list position: the core six keep the same colour while nothing before them is deleted.
-const DOTS = ["#c21f86", "#0f8f6a", "#ff4f2a", "#8a5cc4", "#c98a12", "#5f7d95"]; // settings.html AREAS first three; no blue dot
 
 /** −/+ target stepper: 0..100 in steps of 5. */
 function Step({ value, onChange }: { value: number; onChange: (v: number) => void }) {
@@ -87,7 +112,7 @@ function Step({ value, onChange }: { value: number; onChange: (v: number) => voi
   );
 }
 
-/** Keyword chips: a comma, Enter or leaving the field commits the typed word; ✕ removes a chip. A word another area owns is amber. */
+/** Keyword chips: a comma, Enter or leaving the field commits the typed word; ✕ removes a chip. */
 function Keywords({ area, areas, onChange }: { area: Area; areas: Area[]; onChange: (w: string[]) => void }) {
   const th = useTheme();
   const [draft, setDraft] = useState("");
@@ -108,18 +133,19 @@ function Keywords({ area, areas, onChange }: { area: Area; areas: Area[]; onChan
     <View style={s.kw}>
       {area.words.map((w, i) => {
         const owner = ownerOf(w, areas, area.id);
+        // .chip.dup: a word another area owns keeps its chip and gets a warn ring
         return (
-          <View key={`${i}-${w}`} style={[s.chip, { borderColor: th.line, backgroundColor: owner ? th.warnT : "transparent" }]}>
-            <Text style={{ fontSize: font.sub, lineHeight: 22, fontFamily: ff("500"), color: owner ? th.warnInk : th.ink }}>{w}</Text>
+          <View key={`${i}-${w}`} style={[s.chip, { backgroundColor: th.chip }, owner && { borderWidth: 1.5, borderColor: th.warn }]}>
+            <Text style={{ fontSize: 14, lineHeight: 20, fontFamily: ff("400"), color: th.ink }}>{w}</Text>
             <Tap onPress={() => onChange(area.words.filter((_, j) => j !== i))} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("areaRemoveWord", { w })}>
-              <View style={{ opacity: 0.55 }}><Icon name="x" size={14} color={th.ink} w={2} /></View>
+              <View style={{ opacity: 0.55 }}><Icon name="x" size={13} color={th.ink} w={2} /></View>
             </Tap>
           </View>
         );
       })}
       {area.words.length < WORDS_MAX && (
         <View style={[s.chip, s.chipAdd, { borderColor: th.line }]}>
-          <Icon name="plus" size={14} color={th.muted} w={2} />
+          <Icon name="plus" size={13} color={th.muted} w={2} />
           <Text style={[s.chipIn, { opacity: 0 }]} numberOfLines={1} importantForAccessibility="no-hide-descendants">{draft || t("areaAddWord")}</Text>
           <TextInput value={draft} onChangeText={onText} onSubmitEditing={() => commit(draft)} onBlur={() => commit(draft)} blurOnSubmit={false}
             placeholder={t("areaAddWord")} placeholderTextColor={th.muted} accessibilityLabel={t("areaAddWord")} returnKeyType="done"
@@ -130,7 +156,10 @@ function Keywords({ area, areas, onChange }: { area: Area; areas: Area[]; onChan
   );
 }
 
-/** Mảng việc cân bằng: each area is a card with a name, a target stepper, this week's share against the target, keyword chips and a hint. Saves on every change. */
+// Area dots, by list position: the kinds of task the currents already colour by (no blue dot).
+const DOT_HUE = ["plan", "night", "lecture", "exam", "assignment", "clay"] as const;
+
+/** Cân bằng việc: each area a row in one group: a name and target stepper, this week's share on a bar with the target tick, keyword chips. Saves on every change. */
 function Areas({ areas, tasks, now, onSave }: { areas: Area[]; tasks: Task[]; now: number; onSave: (a: Area[]) => void }) {
   const th = useTheme();
   const [name, setName] = useState("");
@@ -150,88 +179,80 @@ function Areas({ areas, tasks, now, onSave }: { areas: Area[]; tasks: Task[]; no
   return (
     <View>
       <Text style={[s.exp, { color: th.muted }]}>{t("areaExp")}</Text>
-      {areas.map((a, i) => {
-        const target = a.targetPct ?? 0, sh = share[a.id] ?? 0, dot = DOTS[i % DOTS.length];
-        const over = sh > 0 && sh * 100 > target;
-        // A word another area owns is the one thing to say; else over target, else the matches (or none) this week.
-        const taken = a.words.find((w) => ownerOf(w, areas, a.id));
-        const owner = taken ? ownerOf(taken, areas, a.id) : undefined;
-        // The status is a tinted pill: warn (alert) for a clash or over target, ok (check) for matches, info (info) for none.
-        const [hint, ink, tint, icon] = owner ? [t("areaHintOwned", { w: taken!, a: owner.name }), th.warnInk, th.warnT, "alert" as const]
-          : over ? [t("areaHintOver"), th.warnInk, th.warnT, "alert" as const]
-          : count[a.id] ? [t("areaHintOk", { n: count[a.id] }), th.ok, th.okT, "checkCircle" as const]
-          : [t("areaHintNone"), th.info, th.infoT, "info" as const];
-        return (
-          <View key={a.id} style={[s.area, { borderColor: th.line }]}>
-            <View style={s.top}>
-              <View style={[s.dot, { backgroundColor: dot }]} />
-              <TextInput defaultValue={a.name} accessibilityLabel={t("areaNew")} returnKeyType="done" maxLength={40}
-                onEndEditing={(e) => { const v = e.nativeEvent.text.trim(); if (v && v !== a.name) put(a.id, { name: v }); }}
-                style={[s.name, { color: th.ink }]} />
-              <Step value={target} onChange={(v) => put(a.id, { targetPct: v })} />
-            </View>
-            {/* The bar is full at 50% of the week, so a 25% target sits mid-bar; the tick marks the target. */}
-            <View style={s.share}>
-              <View style={[s.track, { backgroundColor: th.line }]}>
-                <View style={[s.fill, { width: `${Math.min(100, sh * 200)}%`, backgroundColor: over ? th.warn : dot }]} />
+      <View style={[s.grp, { backgroundColor: th.raise, borderColor: th.line }]}>
+        {areas.map((a, i) => {
+          const target = a.targetPct ?? 0, sh = share[a.id] ?? 0, dot = th.hue[DOT_HUE[i % DOT_HUE.length]];
+          const over = sh > 0 && sh * 100 > target;
+          // A word another area owns is the one thing to say; else over target, else the matches (or none) this week.
+          const taken = a.words.find((w) => ownerOf(w, areas, a.id));
+          const owner = taken ? ownerOf(taken, areas, a.id) : undefined;
+          const [status, warn]: [string, boolean] = over && !owner ? [t("areaHintOver"), true] : count[a.id] ? [t("areaHintOk", { n: count[a.id] }), false] : [t("areaHintNone"), false];
+          return (
+            <View key={a.id} style={[s.area, i > 0 && { borderTopWidth: 1, borderTopColor: th.line }]}>
+              <View style={s.top}>
+                <View style={[s.kindDot, { backgroundColor: dot }, th.dark && { shadowColor: dot, shadowOpacity: 1, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } }]} />
+                <TextInput defaultValue={a.name} accessibilityLabel={t("areaNew")} returnKeyType="done" maxLength={40}
+                  onEndEditing={(e) => { const v = e.nativeEvent.text.trim(); if (v && v !== a.name) put(a.id, { name: v }); }}
+                  style={[s.name, { color: th.ink }]} />
+                <Step value={target} onChange={(v) => put(a.id, { targetPct: v })} />
+              </View>
+              {/* The bar is full at 50% of the week, so a 25% target sits mid-bar; the 2x16 tick marks the target. */}
+              <View style={[s.share, { backgroundColor: th.chip }]}>
+                <View style={[s.fill, { width: `${Math.min(100, sh * 200)}%`, backgroundColor: over ? th.warn : dot }, th.dark && { shadowColor: over ? th.warn : dot, shadowOpacity: 1, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } }]} />
                 <View style={[s.tick, { left: `${Math.min(100, target * 2)}%`, backgroundColor: th.ink }]} />
               </View>
-              <Text style={[s.shareV, { color: th.muted }]}>{Math.round(sh * 100)}%</Text>
+              <View style={s.shareL}>
+                <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, fontFamily: ff(warn ? "500" : "400"), color: warn ? th.warn : th.muted }}>{status}</Text>
+                <Text style={{ fontSize: 14, lineHeight: 20, fontFamily: ff("400"), color: th.muted, fontVariant: ["tabular-nums"] }}>{`${Math.round(sh * 100)}%`}</Text>
+              </View>
+              <Keywords area={a} areas={areas} onChange={(words) => put(a.id, { words })} />
+              {owner && <View style={s.fldE}><Icon name="alert" size={16} color={th.warn} w={2} /><Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, fontFamily: ff("500"), color: th.warn }}>{t("areaHintOwned", { w: taken!, a: owner.name })}</Text></View>}
+              {!isCore(a.id) && <Tap onPress={() => remove(a)} hitSlop={8} accessibilityRole="button" style={s.del}><Text style={{ fontSize: font.sub, lineHeight: 22, fontFamily: ff("500"), color: th.err }}>{t("areaDelete")}</Text></Tap>}
             </View>
-            <Keywords area={a} areas={areas} onChange={(words) => put(a.id, { words })} />
-            <View style={[s.hint, { backgroundColor: tint }]} accessibilityRole="text">
-              <View style={{ marginTop: 2 }}><Icon name={icon} size={18} color={ink} w={2} /></View>
-              <Text style={{ flexShrink: 1, fontSize: font.sub, lineHeight: 22, color: ink, fontFamily: ff(owner || over ? "500" : "500") }}>{hint}</Text>
-            </View>
-            {!isCore(a.id) && <Tap onPress={() => remove(a)} hitSlop={8} accessibilityRole="button" style={s.del}><Text style={{ fontSize: font.sub, lineHeight: 22, fontFamily: ff("500"), color: th.seal }}>{t("areaDelete")}</Text></Tap>}
-          </View>
-        );
-      })}
-      <View style={[s.area, { borderColor: th.line }]}>
-        <TextInput value={name} onChangeText={setName} placeholder={t("areaNew")} placeholderTextColor={th.muted} accessibilityLabel={t("areaNew")} returnKeyType="done" onSubmitEditing={add} maxLength={40}
-          style={[s.field, { color: th.ink, borderColor: th.line }]} />
-        <Tap onPress={add} disabled={!name.trim()} accessibilityRole="button" style={[s.addB, { borderColor: th.line, opacity: name.trim() ? 1 : 0.4 }]}>
-          <Text style={{ fontSize: font.sub, lineHeight: 22, fontFamily: ff("500"), color: th.ink }}>{t("areaAdd")}</Text>
-        </Tap>
+          );
+        })}
+        <View style={[s.area, areas.length > 0 && { borderTopWidth: 1, borderTopColor: th.line }]}>
+          <TextInput value={name} onChangeText={setName} placeholder={t("areaNew")} placeholderTextColor={th.muted} accessibilityLabel={t("areaNew")} returnKeyType="done" onSubmitEditing={add} maxLength={40}
+            style={[s.field, { color: th.ink, backgroundColor: th.raise, borderColor: th.line }]} />
+          <Tap onPress={add} disabled={!name.trim()} accessibilityRole="button" style={[s.addB, { borderColor: th.line, opacity: name.trim() ? 1 : 0.4 }]}>
+            <Text style={{ fontSize: 15, lineHeight: 20, fontFamily: ff("500"), color: th.ink }}>{t("areaAdd")}</Text>
+          </Tap>
+        </View>
       </View>
     </View>
   );
 }
 
-const RULE_ICON: Record<ZenRule, IconName> = { rest: "leaf", early: "sun", night: "moon", balance: "target" };
-
-/** Quy tắc của Zen: four cards, each with its name, one line on what it does, and a Tắt / Tự động / Giữ chặt segmented control. */
+/** Quy tắc của Zen: one group, each rule its name, one line on what it does, then Tắt / Tự động / Luôn. */
 function ZenRules({ modes, onSet }: { modes: Record<ZenRule, ZenMode>; onSet: (r: ZenRule, m: ZenMode) => void }) {
   const th = useTheme();
   const label: Record<ZenRule, string> = { rest: t("zenRest"), early: t("zenEarly"), night: t("zenNight"), balance: t("zenBalance") };
   const desc: Record<ZenRule, string> = { rest: t("zenRestD"), early: t("zenEarlyD"), night: t("zenNightD"), balance: t("zenBalanceD") };
   const opts: [ZenMode, string][] = [["off", t("zenOff")], ["auto", t("zenAuto")], ["strict", t("zenStrict")]];
-  // Selected: Tắt is an outlined ink pill; Tự động and Giữ chặt take the brand fill.
-  const look = (m: ZenMode, on: boolean) => {
-    if (!on) return { bg: "transparent", border: th.line, text: th.muted };
-    if (m === "off") return { bg: "transparent", border: th.ink, text: th.ink };
-    return { bg: th.accent, border: th.accent, text: th.onAccent };
-  };
+  // .seg .on: Tự động lights in the glow (ink in day), Luôn in warn; Tắt keeps ink.
+  const onColor = (m: ZenMode) => (m === "off" ? th.ink : m === "auto" ? th.glow ?? th.ink : th.warn);
   return (
     <View>
       <Text style={[s.exp, { color: th.muted }]}>{t("zenExp")}</Text>
-      {ZEN_RULES.map((r) => (
-        <View key={r} style={[s.rc, { borderColor: th.line }]}>
-          <View style={s.qRow}><View style={[s.tile, { backgroundColor: th.chip }]}><Icon name={RULE_ICON[r]} size={18} color={th.ink} w={2} /></View><Text style={[s.q, { color: th.ink }]}>{label[r]}</Text></View>
-          <Text style={[s.d, { color: th.muted }]}>{desc[r]}</Text>
-          <View style={s.sg}>
-            {opts.map(([m, text]) => {
-              const on = modes[r] === m, c = look(m, on);
-              return (
-                <Tap key={m} variant="fade" accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${label[r]}: ${text}`} onPress={() => onSet(r, m)}
-                  style={[s.segI, { borderColor: c.border, backgroundColor: c.bg }]}>
-                  <Text numberOfLines={1} style={{ fontSize: font.sub, lineHeight: 22, fontFamily: ff(on ? "600" : "500"), color: c.text }}>{text}</Text>
-                </Tap>
-              );
-            })}
+      <View style={[s.grp, { backgroundColor: th.raise, borderColor: th.line }]}>
+        {ZEN_RULES.map((r, i) => (
+          <View key={r} style={[s.rule, i > 0 && { borderTopWidth: 1, borderTopColor: th.line }]}>
+            <Text style={[s.q, { color: th.ink }]}>{label[r]}</Text>
+            <Text style={[s.d, { color: th.muted }]}>{desc[r]}</Text>
+            <View style={[s.seg, { backgroundColor: th.chip }]}>
+              {opts.map(([m, text]) => {
+                const on = modes[r] === m;
+                return (
+                  <Tap key={m} variant="fade" accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${label[r]}: ${text}`} onPress={() => onSet(r, m)}
+                    style={[s.segI, on && { backgroundColor: th.dark ? "#16203a" : th.raise, borderColor: th.dark ? "#2a3a5c" : th.line }]}>
+                    <Text numberOfLines={1} style={{ fontSize: 15, lineHeight: 20, fontFamily: ff(on ? "500" : "400"), color: on ? onColor(m) : th.muted }}>{text}</Text>
+                  </Tap>
+                );
+              })}
+            </View>
           </View>
-        </View>
-      ))}
+        ))}
+      </View>
     </View>
   );
 }
@@ -307,6 +328,7 @@ export default function Settings() {
     } },
   ]);
 
+  // Xoá dữ liệu stays the native alert (the app uses Alert.alert for every destructive choice; iOS HIG).
   const doReset = () => Alert.alert(t("resetData"), t("resetAsk"), [
     { text: t("cancel"), style: "cancel" },
     { text: t("backupFirst"), onPress: doExport },
@@ -327,20 +349,26 @@ export default function Settings() {
   };
   // The circle queues the part (asking for one already queued adds nothing); marks and fees rows open their screen.
   const pull = (p: Part) => { Haptics.selectionAsync().catch(() => {}); void ask(p); };
-  const part = (p: Part, label: string, o: { value?: string; tone?: "ink" | "seal"; go?: () => void; line?: boolean; icon: IconName }) => {
+  const part = (p: Part, label: string, o: { value?: string; tone?: "ink" | "seal"; go?: () => void; icon: IconName }) => {
     const q = states[p] ?? { st: "" };
     const text = q.st === "run" ? (q.total ? t("updatingN", { n: `${q.done}/${q.total}` }) : t("updating")) : q.st === "wait" ? t("waiting")
       : q.st === "retry" ? t("retryAt", { time: when(q.at!, now) }) : o.value ?? (times[p] ? when(times[p]!, now) : t("neverSynced"));
-    const color = !q.st && o.tone ? th[o.tone] : th.muted;
+    const tone = !q.st && o.tone ? (o.tone === "seal" ? "err" : "strong") : undefined;
     return (
-      <Row key={p} dense line={o.line ?? true} label={label} icon={o.icon} onPress={o.go ?? (() => pull(p))} right={<>
-        <Text style={{ fontSize: font.sub, fontFamily: ff(!q.st && o.tone ? "500" : "500"), color }}>{text}</Text>
-        <Tap onPress={() => pull(p)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("refresh")} style={[s.chevO, { borderColor: th.line, backgroundColor: th.bg }]}>
-          {q.st === "run" ? <Spin color={th.ink} /> : <Icon name="refresh" size={14} color={th.ink} />}
+      <Row key={p} label={label} icon={o.icon} onPress={o.go ?? (() => pull(p))} right={<>
+        <Val tone={tone}>{text}</Val>
+        {o.go && <View style={{ opacity: 0.7 }}><Icon name="right" size={18} color={th.muted} /></View>}
+        {/* .ring: the circle asks the school again; a running part turns */}
+        <Tap onPress={() => pull(p)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("refresh")} style={[s.ring, { borderColor: th.line }]}>
+          {q.st === "run" ? <Spin color={th.muted} /> : <Icon name="sync" size={14} color={th.muted} w={2} />}
         </Tap>
       </>} />
     );
   };
+
+  // A grouped section's header (.grp-h)
+  const head = (text: string) => <Text style={[s.grpH, { color: th.muted }]}>{text}</Text>;
+  const upRow = up || dl;
 
   return (
     <Sweep>
@@ -348,83 +376,114 @@ export default function Settings() {
       {/* iOS: insets follow the keyboard. Android (edge-to-edge, no adjustResize): pad the view by the keyboard. */}
       <KeyboardAvoidingView style={s.root} behavior={Platform.OS === "android" ? "padding" : undefined}>
       <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
-        <Tap onPress={() => router.back()} hitSlop={8} style={[s.o, { borderColor: th.line }]} accessibilityRole="button" accessibilityLabel={t("back")}>
-          <Icon name="x" size={20} color={th.ink} />
-        </Tap>
+        {/* .bar: Xong at the right closes the screen; the title is Lexend 200 */}
+        <View style={s.bar}>
+          <View />
+          <Tap onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("markDone")} style={s.txt}>
+            <Text style={{ fontSize: 17, lineHeight: 22, fontFamily: ff("500"), color: th.ink }}>{t("markDone")}</Text>
+          </Tap>
+        </View>
         <Text style={[s.h, { color: th.ink }]}>{t("settings")}</Text>
 
-        <View style={[s.labRow, { marginTop: 28 }]}><Icon name="sun" size={16} color={th.muted} w={2} /><Text style={[s.lab, { color: th.muted }]}>{t("theme")}</Text></View>
-        <View style={s.pills}>
-          {(["system", "light", "dark"] as Mode[]).map((m) => (
-            <Pill key={m} sweep on={mode === m} icon={m === "system" ? "gear" : m === "light" ? "sun" : "moon"} onPress={() => pickMode(m)} label={t(m === "system" ? "themeSystem" : m === "light" ? "themeLight" : "themeDark")} />
-          ))}
+        {/* A newer release (or the download behind it) is one tinted row at the top; it opens the update sheet */}
+        {upRow && (
+          <View style={{ marginTop: 14 }}>
+            <Grp>
+              {dl
+                ? <Row hl icon="download" label={t("updDownloading", { version: dl.version })} right={<Val>{`${dl.pct}%`}</Val>} />
+                : <Row hl icon="download" label={t("hasVersion", { version: up!.version })} right={<View style={{ opacity: 0.7 }}><Icon name="right" size={18} color={th.muted} /></View>}
+                    onPress={() => (!autoOn ? undefined : setDlg({ kind: "update", update: up! }))} />}
+            </Grp>
+          </View>
+        )}
+
+        {head(t("theme"))}
+        <ThemeSeg mode={mode} onPick={pickMode} />
+
+        {/* How zen plans: the areas and the rules, each opening under its row */}
+        <View style={{ marginTop: 22 }}>
+          <Grp>
+            <Row icon="target" label={t("areasSec")} right={<Chevron open={openAreas} size={16} color={th.muted} />} onPress={() => setOpenAreas((v) => !v)} />
+            <Row icon="shield" label={t("zenSec")} right={<Chevron open={openZen} size={16} color={th.muted} />} onPress={() => setOpenZen((v) => !v)} />
+          </Grp>
         </View>
+        {openAreas && <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide} style={{ marginTop: 10 }}><Areas areas={areas} tasks={tasks} now={now} onSave={saveAreasNow} /></Animated.View>}
+        {openZen && <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide} style={{ marginTop: 10 }}><ZenRules modes={zen} onSet={setZenRule} /></Animated.View>}
 
         {/* Online (timetable, exams, marks) and LMS (assignments) are separate sections: each connects, syncs and disconnects on its own. */}
         {!on && (
-          <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide}>
-            <Text style={[s.lab, { color: th.muted, marginTop: 26 }]}>{t("campusCard")}</Text>
-            <Row flat={open === "all"} icon="school" label={t("campus")} right={<Chevron open={open === "all"} size={16} color={th.muted} />} onPress={() => setOpen(open === "all" ? null : "all")} />
+          <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide} style={{ marginTop: 22 }}>
+            {head(t("campusCard"))}
+            <Grp>
+              <Row icon="school" label={t("campus")} right={<Chevron open={open === "all"} size={16} color={th.muted} />} onPress={() => setOpen(open === "all" ? null : "all")} />
+            </Grp>
             {open === "all" && <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide}><ConnectForm initialId={id} onResult={done} onFirst={setFirst} /></Animated.View>}
           </Animated.View>
         )}
         {on && (["portal", "lms"] as const).map((k) => {
           const err = bad === k || bad === "both";
           const isOn = has[k] || err;
+          const name = k === "portal" ? t("srcPortal") : t("srcLms");
           return (
-            <Animated.View key={k} layout={glide}>
-              <View style={[s.labRow, { marginTop: 26 }]}><Icon name={k === "portal" ? "school" : "book"} size={16} color={th.muted} w={2} /><Text style={[s.lab, { color: th.muted }]}>{t(k === "portal" ? "secPortal" : "secLms")}</Text></View>
+            <Animated.View key={k} layout={glide} style={{ marginTop: 22 }}>
+              {head(t(k === "portal" ? "secPortal" : "secLms"))}
               {isOn && open !== k ? (
                 <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide}>
-                  {/* Online is the green lecture art, LMS the purple assignment art; a changed password turns only that card red. */}
-                  {/* The card is the account only; the rows under it refresh. */}
-                  <Tap onPress={err ? () => setOpen(k) : undefined} disabled={!err} scale={0.98} style={s.art}>
-                    <View style={StyleSheet.absoluteFill}><TypeArt type={err ? "exam" : k === "portal" ? "lecture" : "assignment"} seed={k === "portal" ? 5 : 2} w={264} h={104} drift /></View>
-                    <Text style={[s.lab, s.artLab]}>{id}</Text>
-                    <Text style={[s.artId, err ? { fontSize: 17 } : null]} numberOfLines={2}>{err ? t(k === "portal" ? "changedPortal" : "changedLms") : t(k === "portal" ? "srcPortal" : "srcLms")}</Text>
-                    <Text style={s.artSub}>{err ? t("tapRetype") : t("connected")}</Text>
-                    {err && <View style={s.glass}><Icon name="alert" size={18} color="#fff" /></View>}
+                  {/* .art.acct: Online is the lecture current, LMS the assignment one; a changed password turns only that card to the exam current. */}
+                  <Tap onPress={err ? () => setOpen(k) : undefined} disabled={!err} scale={0.98} style={[s.acct, { borderColor: th.dark ? th.artLine : th.line, backgroundColor: th.well }]}>
+                    <Current mode="head" kind={err ? "exam" : k === "portal" ? "lecture" : "assignment"} seed={k === "portal" ? 5 : 2} />
+                    <View style={s.acctIn}>
+                      <Text style={[s.mt, { color: th.muted }]}>{id}</Text>
+                      <Text style={[s.acctT, { color: th.ink }]} numberOfLines={2}>{err ? t(k === "portal" ? "changedPortal" : "changedLms") : name}</Text>
+                      <Text style={[s.mt, { color: th.muted }]}>{err ? t("tapRetype") : t(k === "portal" ? "secPortal" : "secLms")}</Text>
+                    </View>
                   </Tap>
-                  {!err && k === "lms" && part("lms", t("partLms"), { line: false, icon: "book" })}
-                  {!err && k === "portal" && <>
-                    {part("tt", t("partTt"), { icon: "calendar" })}
-                    {part("ex", t("partEx"), { icon: "examCheck" })}
-                    {part("marks", t("marks"), { icon: "chart", value: gpa != null ? gpa.toFixed(2).replace(".", ",") : undefined, tone: "ink", go: () => router.push("/marks") })}
-                    {part("fees", t("fees"), { icon: "finance", value: fees === null ? undefined : fees > 0 ? t("feesLeft", { amount: vnd(fees) }) : t("paidAll"), tone: fees ? "seal" : undefined, go: () => router.push("/fees"), line: false })}
-                  </>}
+                  {!err && (k === "lms"
+                    ? <View style={{ marginTop: 10 }}><Grp>{part("lms", t("partLms"), { icon: "book" })}</Grp></View>
+                    : <View style={{ marginTop: 10 }}><Grp>
+                        {part("tt", t("partTt"), { icon: "calendar" })}
+                        {part("ex", t("partEx"), { icon: "examCheck" })}
+                        {part("marks", t("marks"), { icon: "chart", value: gpa != null ? gpa.toFixed(2).replace(".", ",") : undefined, tone: "ink", go: () => router.push("/marks") })}
+                        {part("fees", t("fees"), { icon: "finance", value: fees === null ? undefined : fees > 0 ? t("feesLeft", { amount: vnd(fees) }) : t("paidAll"), tone: fees ? "seal" : undefined, go: () => router.push("/fees") })}
+                      </Grp></View>)}
+                  {/* the links under the group: change the password muted, disconnect in err */}
                   <View style={s.off}>
-                    <Tap onPress={() => setOpen(k)} hitSlop={8} accessibilityRole="button"><Text style={{ fontSize: 14, fontFamily: ff("500"), color: th.muted }}>{t("changePw")}</Text></Tap>
-                    <Tap onPress={() => off(k)} hitSlop={8} accessibilityRole="button"><Text style={{ fontSize: 14, fontFamily: ff("500"), color: th.seal }}>{t(k === "portal" ? "offPortal" : "offLms")}</Text></Tap>
+                    <Tap onPress={() => setOpen(k)} hitSlop={8} accessibilityRole="button"><Text style={{ fontSize: 15, lineHeight: 20, fontFamily: ff("500"), color: th.muted }}>{t("changePw")}</Text></Tap>
+                    <Tap onPress={() => off(k)} hitSlop={8} accessibilityRole="button"><Text style={{ fontSize: 15, lineHeight: 20, fontFamily: ff("500"), color: th.err }}>{t(k === "portal" ? "offPortal" : "offLms")}</Text></Tap>
                   </View>
                 </Animated.View>
               ) : (
                 <>
-                  <Row flat={open === k} icon={isOn ? "shield" : "upload"} label={t(isOn ? "changePw" : k === "portal" ? "addPortal" : "addLms")} right={<Chevron open={open === k} size={16} color={th.muted} />} onPress={() => setOpen(open === k ? null : k)} />
+                  <Grp>
+                    <Row icon={isOn ? "shield" : "upload"} label={t(isOn ? "changePw" : k === "portal" ? "addPortal" : "addLms")} right={<Chevron open={open === k} size={16} color={th.muted} />} onPress={() => setOpen(open === k ? null : k)} />
+                  </Grp>
                   {open === k && <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide}><ConnectForm key={k} initialId={id} hideId={on} only={k} focus={k} onResult={done} onFirst={setFirst} /></Animated.View>}
                 </>
               )}
             </Animated.View>
           );
         })}
-        {!on && !open && (
-          <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide}>
-            <Row icon="chart" label={t("stats")} right={<Tap onPress={() => { setShare(!share); stats.setOptOut(kvStorage, share); }} accessibilityRole="switch" accessibilityState={{ checked: share }} accessibilityLabel={t("stats")} style={[s.tog, { backgroundColor: share ? th.accent : th.line, alignItems: share ? "flex-end" : "flex-start" }]}><View style={[s.knob, { backgroundColor: share ? th.bg : th.muted }]} /></Tap>} />
-          </Animated.View>
-        )}
-        <Row flat={openAreas} icon="target" label={t("areasSec")} right={<Chevron open={openAreas} size={16} color={th.muted} />} onPress={() => setOpenAreas((v) => !v)} />
-        {openAreas && <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide}><Areas areas={areas} tasks={tasks} now={now} onSave={saveAreasNow} /></Animated.View>}
-        <Row flat={openZen} icon="shield" label={t("zenSec")} right={<Chevron open={openZen} size={16} color={th.muted} />} onPress={() => setOpenZen((v) => !v)} />
-        {openZen && <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide}><ZenRules modes={zen} onSet={setZenRule} /></Animated.View>}
-        <Text style={[s.lab, { color: th.muted, marginTop: 26 }]}>{t("dataSec")}</Text>
-        <Row icon="upload" label={t("exportData")} onPress={doExport} />
-        <Row icon="download" label={t("importData")} onPress={doImport} />
-        <Row icon="trash" danger label={t("resetData")} color={th.seal} onPress={doReset} />
-        {/* settings.html Version: a newer release turns it vermilion and opens the update dialog; the switch only controls the look at launch. */}
-        <Text style={[s.lab, { color: th.muted, marginTop: 26 }]}>{t("appSec")}</Text>
-        <Row icon="info" label={t("version")}
-          right={<Text style={{ fontSize: font.sub, fontFamily: ff(up ? "500" : "500"), color: up ? th.seal : th.muted }}>{dl ? t("downloadingPct", { n: dl.pct }) : up ? t("hasVersion", { version: up.version }) : `${installed} · ${buildHash}`}</Text>}
-          onPress={() => (dl || !autoOn ? undefined : up ? setDlg({ kind: "update", update: up }) : setDlg({ kind: "new", version: installed, notes }))} />
-        <Row icon="download" label={t("autoUpdate")} right={<Tap onPress={() => { const n = !autoOn; setAutoOn(n); if (!n) setUp(null); void kvSet("update.auto", n ? "on" : "off"); }} accessibilityRole="switch" accessibilityState={{ checked: autoOn }} accessibilityLabel={t("autoUpdate")} style={[s.tog, { backgroundColor: autoOn ? th.accent : th.line, alignItems: autoOn ? "flex-end" : "flex-start" }]}><View style={[s.knob, { backgroundColor: autoOn ? th.bg : th.muted }]} /></Tap>} />
+
+        <View style={{ marginTop: 22 }}>{head(t("dataSec"))}</View>
+        <Grp>
+          <Row icon="upload" label={t("exportData")} onPress={doExport} />
+          <Row icon="download" label={t("importData")} onPress={doImport} />
+          {!on && !open && (
+            <Row icon="shield" label={t("stats")} right={<Switch value={share} onValueChange={(v) => { setShare(v); stats.setOptOut(kvStorage, !v); }} accessibilityLabel={t("stats")} trackColor={{ false: th.chip, true: th.ok }} />} />
+          )}
+          <Row icon="trash" danger color={th.err} label={t("resetData")} onPress={doReset} />
+        </Grp>
+
+        <View style={{ marginTop: 22 }}>{head(t("appSec"))}</View>
+        <Grp>
+          <Row icon="download" label={t("autoUpdate")} right={<Switch value={autoOn} onValueChange={(n) => { setAutoOn(n); if (!n) setUp(null); void kvSet("update.auto", n ? "on" : "off"); }} accessibilityLabel={t("autoUpdate")} trackColor={{ false: th.chip, true: th.ok }} />} />
+        </Grp>
+        {/* settings.html Version: a newer release turns it vermilion and opens the update sheet; the switch only controls the look at launch. */}
+        <Tap variant="fade" disabled={!!dl || !autoOn} onPress={() => (dl || !autoOn ? undefined : up ? setDlg({ kind: "update", update: up }) : setDlg({ kind: "new", version: installed, notes }))} style={s.foot}>
+          <Text style={{ fontSize: 14, lineHeight: 21, fontFamily: ff("400"), color: up && !dl ? th.err : th.muted, textAlign: "center" }}>
+            {dl ? t("downloadingPct", { n: dl.pct }) : up ? t("hasVersion", { version: up.version }) : `${installed} · ${buildHash}`}
+          </Text>
+        </Tap>
       </ScrollView>
       </KeyboardAvoidingView>
       {toast ? <Toast key={toast.text + toast.sub} text={toast.text} sub={toast.sub} ms={4000} onDismiss={() => setToast(undefined)} /> : null}
@@ -437,53 +496,50 @@ export default function Settings() {
 }
 
 const s = StyleSheet.create({
-  tog: { width: 48, height: 28, borderRadius: 14, padding: 3, justifyContent: "center" }, // ui.css .tog
-  knob: { width: 22, height: 22, borderRadius: 11 },
   root: { flex: 1 },
   body: { padding: space.gutter, paddingBottom: 40 },
-  o: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  h: { fontSize: font.h, lineHeight: 40, fontFamily: fd("700"), letterSpacing: -1.05, marginTop: 18 },
-  // ui.css/v2.css .lab: an eyebrow, 12.5px light capitals with a little tracking
-  lab: { fontSize: 12.5, lineHeight: 16, fontFamily: ff("400"), letterSpacing: 1.1, textTransform: "uppercase" },
-  labRow: { flexDirection: "row", alignItems: "center", gap: 7 },
-  pills: { flexDirection: "row", gap: 8, marginTop: 10 },
-  pill: { height: 40, paddingHorizontal: 16, borderRadius: 99, borderWidth: 1, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center" }, // ui.css .pill: icon beside the label
-  row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 17, paddingHorizontal: 14, marginHorizontal: -14, borderRadius: 14 },
-  hair: { position: "absolute", left: 14, right: 14, bottom: 0, height: 1 },
-  right: { marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: 8 },
-  art: { marginTop: 10, height: 104, borderRadius: 34, overflow: "hidden", padding: 14, paddingHorizontal: 18 },
-  artLab: { color: "#fff", opacity: 0.85, fontFamily: ff("500"), textShadowColor: "rgba(0,0,0,.35)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 8 },
-  artId: { color: "#fff", fontSize: 20, fontFamily: ff("500"), marginTop: 4, paddingRight: 50, textShadowColor: "rgba(0,0,0,.35)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 8 },
-  artSub: { color: "#fff", opacity: 0.92, fontFamily: ff("500"), fontSize: 14, marginTop: 3, paddingRight: 50, textShadowColor: "rgba(0,0,0,.35)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 8 },
-  chevO: { width: 30, height: 30, borderRadius: 20, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  off: { paddingTop: 14, paddingBottom: 17, flexDirection: "row", gap: 22 },
-  exp: { marginTop: 10, fontSize: 15, lineHeight: 22, fontFamily: ff("400") },
-  area: { marginTop: 10, padding: 16, paddingBottom: 14, borderRadius: 26, borderWidth: 1 }, // one hairline card per area or rule set
+  bar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 4, height: 44 }, // .bar
+  txt: { height: 44, flexDirection: "row", alignItems: "center" }, // .txt
+  h: { fontSize: font.h, lineHeight: 33, fontFamily: fd("200"), letterSpacing: track(font.h), marginTop: 8 }, // .h: Lexend 200 29
+  grpH: { marginTop: 22, marginBottom: 8, marginHorizontal: 4, fontSize: 14, lineHeight: 20, fontFamily: ff("400") }, // .grp-h
+  grp: { borderRadius: 22, borderWidth: 1, overflow: "hidden" }, // .grp: an inset hairline
+  rw: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingVertical: 10, paddingHorizontal: 16 }, // .rw
+  sep: { position: "absolute", top: 0, right: 0, height: 1 }, // hairline between rows
+  ic: { width: 22, alignItems: "center" },
+  lbl: { flex: 1, minWidth: 0, fontSize: font.base, lineHeight: 22, fontFamily: ff("400") },
+  right: { flexDirection: "row", alignItems: "center", gap: 8 },
+  val: { flexDirection: "row", alignItems: "center", gap: 6 }, // .v
+  okDot: { width: 7, height: 7, borderRadius: 4 },
+  ring: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: "center", justifyContent: "center" }, // .ring
+  seg: { flexDirection: "row", padding: 3, borderRadius: 14 }, // .seg
+  segI: { flex: 1, minWidth: 0, height: 38, borderRadius: 11, borderWidth: 1, borderColor: "transparent", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  acct: { marginTop: 18, height: 112, borderRadius: 26, overflow: "hidden", borderWidth: 1 }, // .art.acct
+  acctIn: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, paddingHorizontal: 20, paddingVertical: 18, justifyContent: "center" },
+  acctT: { marginTop: 2, fontSize: 24, lineHeight: 29, fontFamily: fd("300"), letterSpacing: track(24) }, // .t 24
+  mt: { fontSize: 15, lineHeight: 20, fontFamily: ff("400") }, // .mt
+  off: { marginTop: 16, marginHorizontal: 6, flexDirection: "row", justifyContent: "space-between" },
+  foot: { marginTop: 18, paddingVertical: 4 }, // .foot-n: version, centred
+  exp: { marginTop: 6, marginBottom: 12, fontSize: 15, lineHeight: 22, fontFamily: ff("400") }, // .foot-n: the note above a group
+  area: { padding: 16 }, // .area
   top: { flexDirection: "row", alignItems: "center", gap: 10 },
-  dot: { width: 12, height: 12, borderRadius: 6 },
-  name: { flex: 1, minWidth: 0, fontSize: 18, lineHeight: 24, fontFamily: ff("600"), paddingVertical: 0 },
-  step: { flexDirection: "row", alignItems: "center", height: 38, borderRadius: 99, borderWidth: 1 },
-  stepB: { width: 34, height: 38, alignItems: "center", justifyContent: "center" },
-  stepV: { minWidth: 38, textAlign: "center", fontSize: 15, lineHeight: 20, fontFamily: ff("600") },
-  share: { marginTop: 12, flexDirection: "row", alignItems: "center", gap: 10 },
-  track: { flex: 1, height: 8, borderRadius: 8 },
-  fill: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 8 },
-  tick: { position: "absolute", top: -3, bottom: -3, width: 2, borderRadius: 2 },
-  shareV: { minWidth: 40, textAlign: "right", fontSize: 14, lineHeight: 20, fontFamily: ff("500") },
-  kw: { marginTop: 12, flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  chip: { height: 34, paddingLeft: 13, paddingRight: 8, borderRadius: 99, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 4 },
-  chipAdd: { paddingHorizontal: 14, borderStyle: "dashed" },
-  chipIn: { fontSize: 15, lineHeight: 22, fontFamily: ff("500"), paddingVertical: 0 },
-  hint: { marginTop: 10, alignSelf: "flex-start", maxWidth: "100%", flexDirection: "row", alignItems: "flex-start", gap: 8, paddingVertical: 8, paddingLeft: 10, paddingRight: 14, borderRadius: 18 },
-  tile: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center" }, // ui.css .ti
-  field: { height: 42, borderRadius: 99, borderWidth: 1, paddingHorizontal: 14, fontSize: font.sub, lineHeight: 22, fontFamily: ff("500") },
-  del: { alignSelf: "flex-start", marginTop: 8, minHeight: 36, justifyContent: "center" },
-  addB: { alignSelf: "flex-start", marginTop: 10, minHeight: 40, paddingHorizontal: 16, borderRadius: 99, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  rc: { marginTop: 8, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 24, borderWidth: 1 },
-  qRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  q: { fontSize: 17, lineHeight: 24, fontFamily: ff("500"), letterSpacing: -0.2 },
-  d: { marginTop: 3, fontSize: 14, lineHeight: 20, fontFamily: ff("400") },
-  sg: { marginTop: 12, flexDirection: "row", gap: 6 },
-  segI: { flex: 1, minWidth: 0, minHeight: 40, paddingHorizontal: 6, borderRadius: 99, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  glass: { position: "absolute", right: 14, bottom: 14, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,.28)", borderWidth: 1, borderColor: "rgba(255,255,255,.5)" },
+  kindDot: { width: 7, height: 7, borderRadius: 4 }, // .kind
+  name: { flex: 1, minWidth: 0, fontSize: 17, lineHeight: 22, fontFamily: ff("500"), paddingVertical: 0 },
+  step: { flexDirection: "row", alignItems: "center", height: 36, borderRadius: 99, borderWidth: 1 }, // .step
+  stepB: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  stepV: { minWidth: 38, textAlign: "center", fontSize: 15, lineHeight: 20, fontFamily: ff("500"), fontVariant: ["tabular-nums"] },
+  share: { marginTop: 14, height: 8, borderRadius: 99 }, // .share
+  fill: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 99 },
+  tick: { position: "absolute", top: -4, height: 16, width: 2, borderRadius: 1 },
+  shareL: { marginTop: 6, flexDirection: "row", justifyContent: "space-between", gap: 8 }, // .share-l
+  kw: { marginTop: 10, flexDirection: "row", flexWrap: "wrap", gap: 6 }, // .chips
+  chip: { height: 32, paddingLeft: 12, paddingRight: 9, borderRadius: 99, flexDirection: "row", alignItems: "center", gap: 6 }, // .chip
+  chipAdd: { paddingRight: 12, borderWidth: 1, backgroundColor: "transparent" },
+  chipIn: { fontSize: 14, lineHeight: 20, fontFamily: ff("400"), paddingVertical: 0 },
+  fldE: { marginTop: 8, marginHorizontal: 4, flexDirection: "row", alignItems: "center", gap: 6 }, // .fld-e
+  del: { alignSelf: "flex-start", marginTop: 10, minHeight: 36, justifyContent: "center" },
+  field: { minHeight: 44, borderRadius: 16, borderWidth: 1, paddingHorizontal: 16, fontSize: 15, lineHeight: 20, fontFamily: ff("500") },
+  addB: { alignSelf: "flex-start", marginTop: 10, height: 40, paddingHorizontal: 16, borderRadius: 99, borderWidth: 1, alignItems: "center", justifyContent: "center" }, // .pill.sm
+  rule: { padding: 16 }, // .rule
+  q: { fontSize: 17, lineHeight: 22, fontFamily: ff("500") }, // .tt
+  d: { marginTop: 2, marginBottom: 12, fontSize: 15, lineHeight: 20, fontFamily: ff("400") }, // .rule .d
 });

@@ -212,12 +212,12 @@ describe("Row", () => {
     expect(screen.queryByText("15:00")).toBeNull(); // the default task ends at 15:00
   });
 
-  it("the end is its own tap: same size as the start, regular and muted, and its dial saves the end", async () => {
+  it("the end is its own tap: same size and colour as the start, and its dial saves the end", async () => {
     const onEnd = jest.fn();
     const f = await draw({ task: task({ start: at(14), end: at(15) }), onEnd });
     const st = flat(screen.getByText("14:00")), en = flat(screen.getByText("15:00"));
     expect(en.fontSize).toBe(st.fontSize);
-    expect(en.color).not.toBe(st.color);
+    expect(en.color).toBe(st.color); // mockup .tm: one muted time style for both ends
     await fireEvent.press(screen.getByText("15:00"));
     await fireEvent.press(screen.getAllByLabelText("hour 16")[0]); // an hour before the start would roll to the next day: 16 is the first offered after it
     await fireEvent.press(screen.getAllByLabelText("minute 00")[0]);

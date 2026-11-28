@@ -1,5 +1,25 @@
 # zen
 
+## 26.2.0
+
+### Minor Changes
+
+- Giao diện mới "Dòng chảy": hai thế giới, Mực nước ban ngày (giấy, mực chàm, nét mảnh) và Dòng đêm sau khi tối (đáy biển sâu, một dòng sáng chạy qua). Màu vẫn chỉ dành cho loại việc và chú cá koi
+- Mỗi thẻ có một dòng chảy chuyển động theo màu loại việc: vân mực ban ngày, hạt sáng trôi xuôi ban đêm. Giảm chuyển động thì dòng đứng yên
+- Chữ tiêu đề và con số đổi sang Lexend mảnh; câu chữ vẫn là Be Vietnam Pro
+- Biểu tượng mới là con rắn chữ Z với đầu cá koi. Năm con vật khác là các trạng thái: cuộn rắn khi đang tải, gợn sóng khi zen đang nghĩ, chim én khi xong hết, cá trồi lên khi trống lịch, đàn chim tản ra khi mất mạng hay lỗi
+- Tab "Nhịp" đổi tên thành "Mặt hồ": nơi bạn soi thấy giờ mình làm tốt nhất, những gì zen đã học và những điều bạn đã dặn
+- Trang chủ: thẻ việc tiếp theo, rồi cả ngày là một lối đi có chấm màu nối nhau; phần bên dưới mờ dần vào nút mic
+- Giữ để nói: mic có vòng sáng, lời bạn nói hiện chữ lớn, dòng chảy phồng lên theo giọng; Ảnh, PDF và Gõ toả ra quanh mic
+- Đọc ảnh và PDF: dòng chảy quét qua trang, chữ tìm thấy được tô xanh mực nhạt thay vì đỏ
+- "Đang sắp xếp" kể từng bước, bước đang làm có gợn sóng, bước xong có dấu tích; việc vừa được đặt nổi lên trên
+- Thông báo dạng kính mờ, dòng chảy của việc chạy nhẹ phía sau; khi có lựa chọn, các nút xuống một hàng riêng nên chữ không còn bị tràn
+- Tuần: khối việc tô theo loại, khối cố định từ thời khoá biểu có sọc chéo. Tháng: chấm màu phẳng theo loại
+- Chi tiết việc: thẻ đầu có con số chính, các buổi là danh sách nhóm có vòng tích; xoá việc nằm trong menu "…"
+- Bảng "Ý bạn là việc nào?", Điểm, Học phí, Cài đặt (Trường, Cân bằng việc, Quy tắc, cập nhật) đổi theo giao diện mới
+- Widget và biểu tượng ứng dụng theo giao diện mới, có bản tối riêng
+- Bỏ nút đổi sáng/tối trên trang chủ; chọn Hệ thống, Sáng hay Tối trong Cài đặt
+
 ## 26.1.9
 
 ### Patch Changes

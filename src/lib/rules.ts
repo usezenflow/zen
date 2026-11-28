@@ -1,5 +1,5 @@
 // Standing rules ("lời dặn") have their own small language: days, a time window, maybe a kind of task.
-// The Nhịp screen sends everything here; home sends only sentences that sound like a rule. The task NLU never sees them.
+// The Mặt hồ screen sends everything here; home sends only sentences that sound like a rule. The task NLU never sees them.
 // Spoken shapes handled: numbers as words, self-corrections ("à không"), chains ("và"), exceptions ("trừ"), day ranges, past midnight.
 import { kindsOf } from "./nlu/kind";
 import { fold } from "./nlu/reader/fold";

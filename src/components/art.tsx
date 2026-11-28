@@ -1,70 +1,20 @@
 import { memo, useEffect, useId, useMemo, useState } from "react";
 import { View } from "react-native";
-import Animated, { cancelAnimation, Easing, makeMutable, useAnimatedProps, useAnimatedReaction, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming, type SharedValue } from "react-native-reanimated";
-import Svg, { Circle, Defs, G, LinearGradient, Mask, Path, RadialGradient, Rect, Stop } from "react-native-svg";
-import { enso } from "@/components/enso";
+import Animated, { cancelAnimation, Easing, makeMutable, useAnimatedProps, useAnimatedReaction, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from "react-native-reanimated";
+import Svg, { Defs, G, LinearGradient, Mask, Path, RadialGradient, Rect, Stop } from "react-native-svg";
+import { Mark } from "@/components/animals";
 import { useTheme, type TypeName } from "@/lib/theme";
 import { artOf, seedOf } from "../lib/art";
 
+const AG = Animated.createAnimatedComponent(G);
 export { Icon, type IconName } from "./icons";
 export { artOf, seedOf };
 
-// Ensō koi mark (enso.tsx geometry): one brush stroke round a circle, eye knocked out by a mask, dry-brush rings as the mask.
-// "color" is the whole mark in koi orange (ui.js LOGO), "line" is the empty-state outline. States: "load" turns the ring one
-// revolution per 6s and breathes the stroke (2.1s in/out); "err" tips the ring -24° and fans the tail wider. Reduce Motion holds both.
-const EN = enso({ brush: false }); // the solid fish: no dry-brush rings (the logo board's small mark)
-const AG = Animated.createAnimatedComponent(G);
-const TIP = Easing.bezier(0.3, 0.7, 0.2, 1), BREATHE = 2100, TURN = 6000;
-export function Logo({ size = 40, mode = "color", color = "#000", state }: { size?: number; mode?: "color" | "white" | "mono" | "line"; color?: string; state?: "load" | "err" }) {
-  const id = useId().replace(/\W/g, "");
-  const reduce = useReducedMotion();
-  const ink = mode === "white" ? "#fff" : mode === "color" ? "#ff8a5c" : color; // logo.html LOGO: "color" is the whole koi in brand orange
-  const accent = mode === "color" ? "#ff8a5c" : ink; // koi orange, the brand accent
-  const line = mode === "line";
-  const paint = line ? { fill: "none", stroke: ink, strokeWidth: Math.max(3, 140 / size), strokeLinejoin: "round" as const } : { fill: ink };
-  const tail = line ? paint : { fill: accent };
-  const rot = useSharedValue(0), breathe = useSharedValue(1), spread = useSharedValue(0);
-  useEffect(() => { // the mockup's prefers-reduced-motion: the ring and the breath hold still, the tail still moves
-    const io = Easing.inOut(Easing.ease), t6 = (v: number) => withTiming(v, { duration: 600, easing: TIP });
-    if (state === "load") {
-      if (!reduce) {
-        rot.set(withRepeat(withTiming(360, { duration: TURN, easing: Easing.linear }), -1));
-        breathe.set(withRepeat(withSequence(withTiming(0.97, { duration: BREATHE, easing: io }), withTiming(1, { duration: BREATHE, easing: io })), -1));
-      }
-      spread.set(t6(0));
-    } else if (state === "err") { rot.set(t6(-24)); breathe.set(t6(1)); spread.set(t6(12)); }
-  }, [state, reduce, rot, breathe, spread]);
-  // Arrays, not SVG strings: Reanimated 4.7 parses string transforms as CSS and throws on SVG's rotate(a cx cy).
-  const ring = useAnimatedProps(() => ({ transform: [{ translateX: 50 }, { translateY: 50 }, { rotate: `${rot.get().toFixed(2)}deg` }, { translateX: -50 }, { translateY: -50 }] }));
-  const inkBreathe = useAnimatedProps(() => ({ transform: [{ translateX: 50 }, { translateY: 50 }, { scale: breathe.get() }, { translateX: -50 }, { translateY: -50 }] }));
-  const [px, py] = EN.pivot;
-  const tailUp = useAnimatedProps(() => ({ transform: [{ translateX: px }, { translateY: py }, { rotate: `${spread.get().toFixed(2)}deg` }, { translateX: -px }, { translateY: -py }] }));
-  const tailLo = useAnimatedProps(() => ({ transform: [{ translateX: px }, { translateY: py }, { rotate: `${(-spread.get()).toFixed(2)}deg` }, { translateX: -px }, { translateY: -py }] }));
-  const animated = !!state;
-  // Native SVG clips at its own box (overflow is ignored): the animated canvas is wider, margins keep the layout size.
-  const box = animated ? size * 1.8 : size, vb = animated ? "-40 -40 180 180" : "0 0 100 100";
-  const [ex, ey] = EN.eye;
-  return (
-    <Svg width={box} height={box} viewBox={vb} style={animated ? { margin: -size * 0.4 } : undefined}>
-      {!line && <Defs>
-        <Mask id={`m${id}`} maskUnits="userSpaceOnUse" x={0} y={0} width={100} height={100}>
-          <Rect width={100} height={100} fill="#fff" />
-          <Circle cx={ex} cy={ey} r={2.8} fill="#000" />
-        </Mask>
-      </Defs>}
-      <AG animatedProps={ring}>
-        <G mask={line ? undefined : `url(#m${id})`}>
-          <AG animatedProps={inkBreathe}>
-            <Path d={EN.body} {...paint} />
-            <Path d={EN.head} {...paint} />
-          </AG>
-          <AG animatedProps={tailUp}><Path d={EN.tailUp} {...tail} /></AG>
-          <AG animatedProps={tailLo}><Path d={EN.tailLo} {...tail} /></AG>
-        </G>
-        {line && <Circle cx={ex} cy={ey} r={2.8} fill={ink} />}
-      </AG>
-    </Svg>
-  );
+// The logo is the Z serpent (mockups/currents.js MARKS); states borrow the other animals: "load" is the Coil turning, "err" the Murmuration.
+// "color" and "line" draw in the theme's ink (or `color`) with the koi head; "white" is for art; "mono" drops the koi too.
+export function Logo({ size = 40, mode = "color", color, state }: { size?: number; mode?: "color" | "white" | "mono" | "line"; color?: string; state?: "load" | "err" }) {
+  const c = mode === "white" ? "#fff" : color;
+  return <Mark kind={state === "load" ? "coil" : state === "err" ? "flock" : "serpent"} size={size} color={c} mono={mode === "mono"} />;
 }
 
 // Line-field block art (art() in the reference): a calm two-stop ground, two radial colour fields seen through stripe

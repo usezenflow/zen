@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Zen currents: capture</title>
+<link rel="stylesheet" href="currents.css" />
+<style>
+/* capture.html in the two worlds. Behaviour is unchanged (capture.html stays the spec); only the look moves to currents. */
+/* Fan: three satellites on one arc above the mic while the finger is down. Mic centre: 390 wide screen, x 183, ~69 above the screen bottom. */
+.sat { position: absolute; z-index: 8; width: 58px; height: 58px; margin-left: -29px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
+.ink .sat { box-shadow: 0 12px 24px -14px rgba(0,0,0,.35); }
+.night .sat { background: #070c15; border-color: #26324a; }
+.sat small { position: absolute; top: 64px; font-size: 13px; font-weight: 600; color: var(--mute); white-space: nowrap; }
+.sat.l { left: 103px; bottom: 150px; } .sat.r { left: 263px; bottom: 150px; } .sat.m { left: 183px; bottom: 182px; }
+.sat.on { background: var(--ink); color: var(--on); border-color: transparent; transform: scale(1.18); }
+.night .sat.on { box-shadow: 0 0 22px rgba(79,141,255,.55); }
+.sat.on small { color: var(--ink); }
+.mic.dim { background: var(--chip); color: var(--mute); transform: scale(.9); }
+.night .mic.dim { background: var(--chip); color: var(--mute); box-shadow: 0 0 0 1px #26324a, 0 0 0 9px var(--bg); }
+/* Veil: the page colour rising from the mic; the day steps back while you choose. */
+.veil { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(130% 75% at 50% 100%, var(--bg) 30%, color-mix(in srgb, var(--bg) 78%, transparent) 60%, color-mix(in srgb, var(--bg) 42%, transparent)); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.pull { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.finger { position: absolute; z-index: 9; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: rgba(127,127,127,.18); border: 1.5px solid rgba(127,127,127,.4); }
+/* Gõ: one field over the keyboard. The caret is the koi, the one warm thing. */
+.kb { position: absolute; left: 0; right: 0; bottom: 0; height: 336px; z-index: 10; padding: 10px 6px 0; display: grid; grid-template-columns: repeat(10, 1fr); gap: 7px 5px; align-content: start; background: var(--chip); }
+.kb i { height: 38px; border-radius: 6px; background: var(--raise); box-shadow: 0 1px 0 rgba(0,0,0,.12); }
+.night .kb i { background: #121a2a; box-shadow: none; }
+.kb i.w2 { grid-column: span 2; } .kb i.w6 { grid-column: span 6; }
+.ask { position: absolute; left: 12px; right: 12px; bottom: 348px; z-index: 11; display: flex; align-items: flex-end; gap: 8px; }
+.ask .f { flex: 1; min-height: 52px; padding: 14px 20px; border-radius: 26px; background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); font-size: 17px; font-weight: 500; line-height: 1.35; }
+.ask .f.ph { color: var(--mute); font-weight: 400; }
+.ask .f u { text-decoration: none; border-right: 2px solid var(--koi); }
+.ask .go { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--on); }
+.ask .go.off { background: var(--chip); color: var(--mute); box-shadow: inset 0 0 0 1px var(--line); }
+/* Photo: the picked image, the current sweeping it as the read, then what it found. */
+.shot { position: relative; z-index: 6; width: 326px; margin: 120px 0 0 32px; height: 400px; border-radius: 22px; overflow: hidden; padding: 22px 20px; font-size: 15px; line-height: 1.7; background: #e9e5da; color: #3b3a36; transform: rotate(-1.2deg); box-shadow: 0 18px 34px -20px rgba(0,0,0,.45); }
+.shot b { font-size: 17px; font-weight: 600; }
+/* What the read found: an ink wash in the plan hue with a hairline under it, not red. It names "zen saw this" (info), never error or alarm. */
+.shot mark { background: rgba(79,141,255,.16); color: inherit; border-radius: 3px; padding: 0 2px; box-shadow: inset 0 -1.5px 0 rgba(47,79,168,.55); }
+.shot.pdf { background: #fff; color: #2b2a27; transform: none; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.shot > canvas { position: absolute; left: 0; right: 0; top: 34%; width: 100%; height: 120px; pointer-events: none; mix-blend-mode: multiply; }
+.night .shot > canvas { mix-blend-mode: normal; }
+.pgs { position: relative; z-index: 6; width: 326px; margin: 12px 0 0 32px; text-align: center; font-size: 13px; font-weight: 600; color: var(--mute); font-variant-numeric: tabular-nums; }
+/* Thinking out loud (magic.html 4 and 29): real solver steps over the veil, newest at the bottom; older ones settle to mute with a check.
+   The step running now carries the Wake, the thinking glyph, in place of the old vermilion spinner. The row it lands lifts above the veil. */
+.steps { position: absolute; left: 24px; right: 24px; bottom: 150px; z-index: 7; display: flex; flex-direction: column; gap: 10px; }
+.stp { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; color: var(--ink); }
+.stp.old { color: var(--mute); font-weight: 400; }
+.stp.old span { color: var(--ok); display: grid; }
+.night .stp.old span { filter: drop-shadow(0 0 4px var(--ok)); }
+.stp.cur { font-weight: 600; }
+.it.fly { z-index: 6; background: var(--bg); border-radius: 16px; margin: 0 -10px; padding: 0 10px; }
+.it.fly .dot { left: 17px; } /* the lift widens the row by 10 each side; the dot stays on the trail */
+.ink .it.fly { box-shadow: 0 14px 30px -12px rgba(19,33,58,.3); }
+.night .it.fly { box-shadow: inset 0 0 0 1px #1a2232, 0 0 24px -6px color-mix(in srgb, var(--k) 45%, transparent); }
+.toast .tx b small { font-weight: 400; color: var(--mute); font-size: 14px; }
+.toast .acts2 { display: flex; gap: 6px; flex: none; }
+.toast .tx span b { display: inline; font-weight: 500; color: var(--ink); font-size: 14px; }
+.toast .tx span { display: block; overflow-wrap: anywhere; }
+/* A choice in the toast moves the actions onto their own line under the words: two pills never share a line with a sentence. */
+.toast.stack { flex-wrap: wrap; row-gap: 10px; }
+.toast.stack .acts2 { width: 100%; justify-content: flex-end; align-items: center; gap: 14px; }
+.alt { height: 36px; padding: 0 14px; border-radius: 99px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 500; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); background: transparent; white-space: nowrap; }
+.alt.go2 { background: var(--ink); color: var(--on); box-shadow: none; }
+.toast .act { white-space: nowrap; }
+.menu2 { position: absolute; z-index: 12; left: 40px; bottom: 228px; width: 220px; border-radius: 18px; overflow: hidden; background: var(--raise); box-shadow: 0 16px 40px -18px rgba(0,0,0,.45), inset 0 0 0 1px var(--line); }
+.night .menu2 { box-shadow: inset 0 0 0 1px #26324a, 0 20px 40px -20px rgba(0,0,0,.8); }
+.menu2 div { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px; font-size: 17px; }
+.menu2 div + div { border-top: 1px solid var(--line); }
+.menu2 span { color: var(--mute); display: grid; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Capture</h1>
+  <p class="lede">capture.html in the two worlds. The mic stays the one button: press to listen, drag to Ảnh, PDF or Gõ. Photo and PDF are read on the phone, and every path ends on the same glass toast. Behaviour is capture.html's. Only the look changes: paper or deep sea, ink actions, the koi as the caret, a quiet ink wash for what the read found, the current as the read sweep, and the Wake beside the step zen is thinking through.</p>
+  <div class="nav"><a href="currents.html">Marks, type, home</a><a href="currents-views.html">Views and detail</a><a class="on" href="currents-capture.html">Capture</a><a href="currents-settings.html">Settings</a></div>
+  <div class="switch"><button data-w="ink">Ink water</button><button data-w="night">Night current</button></div>
+  <div class="row" id="g"></div>
+</div>
+<script src="currents.js"></script>
+<script>
+P.send = '<path d="M12 19V5M6 11l6-6 6 6"/>';
+P.camera = '<path d="M4 8.5h3l1.5-2h7L17 8.5h3v10.5H4z"/><circle cx="12" cy="13.5" r="3.3"/>';
+const hdr = `<div class="top"><div><div class="hi">Chào bạn</div><div class="h">Thứ Bảy, 28/11</div></div><div class="btns"><span class="o" data-i="search"></span><span class="o" data-i="gear"></span></div></div>`;
+const tabs = `<div class="tabs"><div class="tl"><span class="on">Ngày</span><span>Tuần</span><span>Tháng</span></div><span class="mind"><span data-mark="serpent" data-c="current" data-s="18"></span>Mặt hồ</span></div>`;
+const it = (k, tm, tt, ts) => `<div class="it" style="--k:var(--k-${k})"><span class="dot"></span><span class="tm">${tm}</span><div><div class="tt">${tt}</div><div class="ts">${ts}</div></div></div>`;
+const day = `${SB}<div class="pad">${hdr}${tabs}
+  <div class="art now"><canvas data-art="now" data-kind="lecture" data-seed="3"></canvas>
+    <div class="in"><div class="t">Ôn chương 3<br>Cấu trúc dữ liệu</div><div class="mt"><span class="kind" style="--k:var(--k-lecture)">Ôn thi</span><span>·</span><span>14:00 đến 15:00</span></div>
+      <div class="foot"><div class="big">42<small>phút</small></div><div class="acts"><span class="pill icon-only" data-i="clock"></span><span class="pill solid"><span data-i="play" data-s="18"></span>Bắt đầu</span></div></div></div></div>
+  <div class="sec">Sau đó</div>
+  <div class="path"><svg class="trail"></svg>${it("assignment", "15:30", "Viết báo cáo nhóm", "Bài tập · 1 giờ 30")}${it("clay", "17:30", "Chạy bộ quanh hồ", "Bản thân · 40 phút")}${it("plan", "19:30", "Học tiếng Anh", "Kế hoạch · 45 phút")}</div></div>`;
+const dock = (label, st = "") => `<div class="fade"></div><div class="hold" style="z-index:8">${st === "think" ? `<span class="mic"><span data-mark="wake" data-c="current" data-s="44"></span></span>` : `<span class="mic ${st}" data-i="mic" data-s="28"></span>`}<span class="hl">${label}</span></div>`;
+
+// The fan. pick: "" (still on the mic), l (Ảnh), m (PDF), r (Gõ). fx, fy: the finger on the 366×820 screen.
+const MIC = [183, 751];
+const fan = (pick, fx, fy, label) => {
+  const pull = fx ? `<svg class="pull" viewBox="0 0 366 820"><path d="M${MIC[0]} ${MIC[1]} L${fx} ${fy}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="3 5" stroke-linecap="round" fill="none"/></svg><div class="finger" style="left:${fx}px;top:${fy}px"></div>` : "";
+  const sat = (s, i, n) => `<div class="sat ${s} ${pick === s ? "on" : ""}"><span data-i="${i}" data-s="24" data-w="1.8"></span><small>${n}</small></div>`;
+  return `<div class="veil"></div>${sat("l", "image", "Ảnh")}${sat("m", "doc", "PDF")}${sat("r", "type", "Gõ")}${pull}${dock(label, pick ? "dim" : "on")}`;
+};
+const KB = `<div class="kb">${Array.from({ length: 39 }, (_, i) => `<i class="${i === 29 || i === 38 ? "w2" : i === 37 ? "w6" : ""}"></i>`).join("")}</div>`;
+const typing = (txt, o = {}) => `<div class="veil" style="z-index:9"></div><div class="ask"><div class="f ${txt ? "" : "ph"}" style="${o.long ? "max-height:168px;overflow:hidden;font-size:15px" : ""}">${txt ? `${txt}<u></u>` : "Kể việc cần làm…"}</div><div class="go ${txt ? "" : "off"}" data-i="send" data-s="22" data-w="2.2"></div></div>${KB}`;
+const toast = (kind, title, sub, acts) => `<div class="toast ${acts.some(([, m]) => m) ? "stack" : ""}"><canvas data-art="toast" data-kind="${kind}" data-seed="2"></canvas><span class="tx" style="padding-left:6px"><b>${title}</b><span>${sub}</span></span><span class="acts2">${acts.map(([t, main]) => main ? `<span class="alt ${main === 2 ? "go2" : ""}">${t}</span>` : `<span class="act">${t}</span>`).join("")}</span></div>`;
+
+const notice = `<b>THÔNG BÁO</b><br>V/v: Lịch thi giữa kỳ HK1<br><br>Môn <mark>Xác suất thống kê</mark> thi vào <mark>8g00 thứ Sáu 4/12</mark>, phòng <mark>B1.201</mark>.<br>Sinh viên mang thẻ SV.<br><br>Nộp <mark>báo cáo thực hành</mark> trước <mark>23g59 2/12</mark> qua LMS.<br><br>Khoa CNTT`;
+const EXAMS = [["Mạng máy tính", "7g30 thứ Hai 30/11", "A24.1", "tự luận"], ["Cơ sở dữ liệu", "13g30 thứ Tư 2/12", "B1.105", "thi máy"], ["Triết học", "9g00 thứ Sáu 4/12", "A2.104", "trắc nghiệm"], ["Giải tích 2", "7g30 thứ Hai 7/12", "A24.1", "tự luận"], ["Tiếng Anh 2", "9g00 thứ Tư 9/12", "B1.201", "trắc nghiệm"]];
+const exams = `<b>LỊCH THI KẾT THÚC HỌC PHẦN</b><br>HK1 2026-2027 · Khoa CNTT<br><br>${EXAMS.map(([c, at, r, f], i) => `${i + 1}. <mark>${c}</mark>: <mark>${at}</mark>, phòng <mark>${r}</mark>, ${f}`).join("<br><br>")}`;
+const pasted = `Lịch học tuần 30/11<br>T2 7g30 Giải tích 2, A24.1<br>T4 9g00 Cơ sở dữ liệu, B1.105<br>T6 13g30 Lập trình web, B1.105<br>Nộp bài tập lớn trước 23g59 4/12`;
+// While reading, the current runs across the page as the scan; it leaves the found words lit in koi.
+const shot = (html, o = {}) => `<div class="veil" style="z-index:5"></div><div class="shot ${o.pdf ? "pdf" : ""}">${html}${o.scan ? `<canvas data-art="band" data-kind="plan" data-seed="12"></canvas>` : ""}</div>${o.pdf ? `<div class="pgs">Trang ${o.pg}</div>` : ""}`;
+const menu = `<div class="menu2"><div><span data-i="camera" data-s="20"></span>Chụp ảnh</div><div><span data-i="image" data-s="20"></span>Chọn từ thư viện</div></div>`;
+
+const steps = (old, now) => `<div class="veil"></div><div class="steps">${old.map((t) => `<div class="stp old"><span data-i="check" data-s="16" data-w="2"></span>${t}</div>`).join("")}<div class="stp cur"><span data-mark="wake" data-s="22"></span>${now}</div></div>`;
+const dayFly = (fly) => `${SB}<div class="pad">${hdr}${tabs}<div class="sec" style="margin-top:22px">Thứ Ba, 1/12</div>
+  <div class="path"><svg class="trail"></svg>${fly}${it("lecture", "09:30", "Cấu trúc dữ liệu", "Lịch học · A2.301")}${it("plan", "20:00", "Đọc sách mỗi tối", "Kế hoạch · buổi tối")}</div></div>`;
+const fly = (k, tm, tt, ts) => it(k, tm, tt, ts).replace('class="it"', 'class="it fly"');
+
+gallery(document.getElementById("g"), [
+  { html: day + dock("Giữ để nói"), label: "<b>1. Idle.</b> Nothing new on screen; the mic is still the one button." },
+  { html: day + fan("", 0, 0, "Thả tay khi xong"), label: "<b>2. Pressed.</b> It listens at once. The day steps back under the page colour rising from the mic; Ảnh, PDF and Gõ fade in on one arc." },
+  { html: day + fan("r", 263, 666, "Thả để gõ"), label: "<b>3. Drag to Gõ.</b> A soft circle follows the thumb, a dashed line pulls from the mic; Gõ fills ink and grows (night: it glows). The mic greys and the listen stops." },
+  { html: day + fan("l", 103, 666, "Thả để chọn ảnh"), label: "<b>4. Drag to Ảnh.</b> The same, the other way. Back to the mic and it listens again." },
+  { html: day + fan("m", 183, 634, "Thả để chọn PDF"), label: "<b>5. Drag to PDF.</b> Straight up. Let go and the system file picker opens, PDFs only." },
+  { html: day + fan("l", 0, 0, "Chọn nguồn ảnh") + menu, label: "<b>6. Ảnh.</b> Ảnh stays lit and the house menu opens above it: camera or library. Tap outside to cancel." },
+  { html: day + typing(""), label: "<b>7. Gõ.</b> One field rises with the keyboard; send is off until there are words." },
+  { html: day + typing("Mai 9 giờ ôn Giải tích, T6 nộp báo cáo nhóm"), label: "<b>8. Gõ, typed.</b> The koi caret; send is the ink circle. It runs the same reader as voice." },
+  { html: day + typing(pasted, { long: true }), label: "<b>9. Gõ, pasted.</b> Long text grows the field a few lines and stops; it is read line by line." },
+  { html: `${SB}${shot(notice, { scan: 1 })}${dock("zen đang đọc ảnh…", "think")}`, label: "<b>10. Reading the photo.</b> The current sweeps the page as the read; names, dates and rooms get a soft ink wash with a hairline under them. The mic is the Wake while it thinks." },
+  { html: `${SB}${shot(exams, { pdf: 1, scan: 1, pg: "1/4" })}${dock("zen đang đọc PDF…", "think")}`, label: "<b>11. Reading the PDF.</b> Flat and white, as the file looks. Only the top shows and fades; the counter steps through the pages." },
+  { html: day + toast("exam", "Đã thêm 7 việc", "Thi Mạng máy tính, Thi Cơ sở dữ liệu +5", [["Hoàn tác"]]) + dock("Giữ để nói"), label: "<b>12. Added.</b> The bulk toast: count, first two names, one Hoàn tác for all. The first task's current runs through the glass." },
+  { html: `${SB}${shot(notice.replace(/<\/?mark>/g, ""))}` + toast("void", "Không thấy việc nào trong ảnh", "Thử ảnh rõ hơn, hoặc gõ", [["Gõ", 1]]) + dock("Giữ để nói"), label: "<b>13. Nothing found.</b> Say so, keep the photo, offer Gõ. Nothing is added; pressing the mic puts the photo away." },
+  { html: day + toast("clay", "Gym", "<b>Mình hiểu:</b> 1 giờ, buổi chiều", [["Hoàn tác"]]) + dock("Giữ để nói"), label: "<b>14. Simple task.</b> The sub shows only what zen inferred." },
+  { html: day + toast("clay", "Gọi mẹ", "<b>Mình hiểu:</b> tối nay, 19:00", [["sáng mai", 1], ["Hoàn tác"]]) + dock("Giữ để nói"), label: "<b>15. Ambiguous time.</b> It adds the likely one; the outline pill switches in one tap." },
+  { html: day + toast("plan", "Ôn Giải tích", "<b>Mình hiểu:</b> hôm nay hết chỗ trống liền", [["Rút còn 45p", 2], ["Hoàn tác"]]) + dock("Giữ để nói"), label: "<b>16. No room.</b> The proposal is the one solid action (Rút còn 45p or Chia 2 ngày); Hoàn tác stays quiet." },
+  { html: dayFly(fly("clay", "07:00", "Gym", "Bản thân · 1 giờ")) + steps(["Đọc lịch tuần này", "Đặt Gym vào T3 7:00", "Đặt Gym vào T5 7:00"], "Đặt Gym vào T7 7:00") + dock("zen đang xếp…", "think"), label: "<b>17. Thinking out loud.</b> “Tuần này thêm Gym ba buổi.” The list stays on the first new task's day behind the veil; one line per task placed or moved, each row lifting as its line lands. The step running now has the Wake; done steps settle to mute with an ok check." },
+  { html: dayFly(fly("prep", "19:00", "Đọc lại bài", "Buổi 1/6 · Xác suất")) + steps(["Đọc lịch thi", "Chia Giải tích 2 thành 10 buổi, 12 giờ", "Chia Xác suất thành 6 buổi, 7 giờ"], "Đặt Đọc lại bài vào T3 19:00") + dock("zen đang xếp…", "think"), label: "<b>18. Thinking out loud, exams.</b> When the school adds exams, one line per prep says how it was sized, then the first sitting lands." },
+]);
+</script>
+</body>
+</html>

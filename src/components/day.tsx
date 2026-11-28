@@ -5,9 +5,11 @@ import { StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { GestureDetector, ScrollView, usePanGesture } from "react-native-gesture-handler";
 import Animated, { clamp, Easing, FadeInDown, FadeInUp, interpolate, Extrapolation, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
-import { Icon, Logo, TypeArt, scrolling, seedOf } from "@/components/art";
+import { Icon, Logo, scrolling, seedOf } from "@/components/art";
+import { Current } from "@/components/current";
+import { AllDone } from "@/components/nowcard";
 import { addDays, carried, hhmm, keptOn, keptSpan, live, mondayOf, onDay, parents, shown, startOfDay, type Hols } from "@/components/cal";
 import type { Item } from "@/components/menu";
 import { type Drag, Row, subOf } from "@/components/row";
@@ -204,12 +206,25 @@ export function RestCard({ lab, title, sub, leaf = "line", h = 220, art, icon }:
   const shadow = art ? { textShadowColor: "rgba(0,0,0,0.3)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 } : undefined;
   return (
     <View style={[s.rest, art ? s.restArt : { backgroundColor: th.chip }, { minHeight: h }]}>
-      {art && <View style={StyleSheet.absoluteFill}><TypeArt type={art} w={264} h={h} seed={seedOf(title)} drift /></View>}
+      {art && <Current mode="now" kind={art} seed={seedOf(title)} />}
       {!!lab && <Text style={[s.lab, { color: muted }, shadow]}>{lab}</Text>}
       {icon ? null : <View style={s.restLf}><Logo size={52} mode={leaf} color={tone} /></View>}
       <Text style={[s.restT, { color: tone }, shadow]}>{icon && <Icon name={icon} size={24} color={tone} w={1.8} />}{icon && " "}{title}</Text>
       <Text style={[s.restS, { color: muted }, shadow]}>{bolded(sub, { color: tone })}</Text>
     </View>
+  );
+}
+
+/** The day's path (mockups currents.js hydrate): a curve through the centres of the rows, behind their dots. ys: each row's centre. */
+function Trail({ ys, dark }: { ys: number[]; dark: boolean }) {
+  if (ys.length < 2) return null;
+  let d = `M11 ${ys[0]}`;
+  for (let k = 1; k < ys.length; k++) d += ` C ${k % 2 ? 4 : 18} ${ys[k] - 30}, ${k % 2 ? 18 : 4} ${ys[k] - 22}, 11 ${ys[k]}`;
+  return (
+    <Svg pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }} width={22} height={ys[ys.length - 1] + 20}>
+      {/* the mockup's ink and night hairlines (no theme token for these alphas) */}
+      <Path d={d} stroke={dark ? "rgba(79,141,255,.55)" : "rgba(19,33,58,.28)"} strokeWidth={1.4} fill="none" />
+    </Svg>
   );
 }
 
@@ -305,6 +320,7 @@ export function Day({ tasks, hols, day, now, activeId, overlaps, label, empty = 
   const [open, setOpen] = useState(false);
   const [unfold, setUnfold] = useState<Set<string>>(new Set()); // folded repeats opened in place
   const [weekFold, setWeekFold] = useState(false);
+  const [ys, setYs] = useState<Record<string, number>>({}); // each row's centre in this list, for the trail
   const end = day + 86400_000;
   const { hidden, folds } = foldRepeats(tasks, now);
   const fold = folds.filter((f) => f.first === day);
@@ -369,7 +385,8 @@ export function Day({ tasks, hols, day, now, activeId, overlaps, label, empty = 
   const row = (x: Task, i: number, d = false, g?: Move, prev?: Task, on = day) => <Row key={x.id} task={x} now={now} tm={carried(x, day, t("allDay"))} on={on} first={i === 0 || prev?.id === act.lifted} done={d || !live(x)} trail={g ? undefined : trail[x.id]} sub={g ? t("ghostTo", { when: when(g.to, now) }) : x.forId ? subOf(x, "plan", now, tasks) : undefined} ghost={!!g} lifted={act.lifted === x.id} onHold={g || !act.itemsFor(x).length ? undefined : (b, t) => act.onHold(x, b, t)} onDelete={g ? undefined : () => act.onSwipeDelete(x)} onSeries={(b, t) => act.onSwipeDelete(x, b, t)} onToggle={() => act.onToggle(x)} onTitle={(v) => act.onTitle(x, v)} onTime={(a) => act.onTime(x, a)} onEnd={act.onEnd && ((a) => act.onEnd!(x, a))} onOpen={() => act.onOpen(x)} drag={g ? undefined : act.drag} />;
   const rowAt = ({ x, g }: (typeof rows)[number], i: number) => (
           // Wrapper outside the row's HoldMenu: inserts, moves to Done, undo and re-sorts glide instead of jumping. A moved row arrives with a lift.
-          <Animated.View key={g ? `g${x.id}` : x.id} entering={trail[x.id] && !g ? FadeInUp.duration(220).easing(EASE) : fadeIn} exiting={fadeOut} layout={glide}>
+          <Animated.View key={g ? `g${x.id}` : x.id} entering={trail[x.id] && !g ? FadeInUp.duration(220).easing(EASE) : fadeIn} exiting={fadeOut} layout={glide}
+            onLayout={(e) => { const { y, height } = e.nativeEvent.layout, c = y + height / 2; setYs((p) => (p[x.id] === c ? p : { ...p, [x.id]: c })); }}>
             {row(x, i, false, g, rows[i - 1]?.x)}
             {overlaps.filter((o) => (o.mine.start! >= o.fixed.start! ? o.mine.id : o.fixed.id) === x.id).map((o) => (
               <Animated.View key={o.mine.id + o.fixed.id} entering={FadeInDown.duration(220).easing(EASE)} exiting={fadeOut} layout={glide} style={[s.warn, { borderColor: th.seal }]}>
@@ -413,6 +430,7 @@ export function Day({ tasks, hols, day, now, activeId, overlaps, label, empty = 
       })}
       {!!label && (hasMain || (isEmpty && empty === "inl")) && <Text style={[s.lab, { color: th.muted }, warns.length > 0 && { marginTop: 26 }]}>{label}</Text>}
       <View style={{ marginTop: hol || rows.length || unplaced.length ? 6 : 0 }}>
+        <Trail ys={rows.map((r) => ys[r.x.id]).filter((v): v is number => v !== undefined)} dark={th.dark} />
         {hol && <Row task={hol} now={now} first allDay done={false} onToggle={() => {}} onTitle={() => {}} onTime={() => {}} onOpen={() => {}} />}
         {[...rows, undefined].map((r, i) => keptBefore(i).map((k) => (
           <Animated.View key={`k${k.id}`} entering={fadeIn} exiting={fadeOut} layout={glide} style={[s.kept, { borderColor: th.line }]} accessibilityLabel={`${k.text}, ${keptSpan(k)}`}>
@@ -469,7 +487,8 @@ export function Day({ tasks, hols, day, now, activeId, overlaps, label, empty = 
       )}
       {isEmpty && (
         <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide}>
-          {empty === "rest" && !noCard && <RestCard art="lecture" lab={label} title={t(done.length ? (tomorrow ? "nightDoneT" : "allDoneT") : "freeDay")} sub={done.length ? (tomorrow ? t("nextMai", { time: hhmm(tomorrow.start!), title: tomorrow.title }) : t("allDoneSub", { n: doneCount(done) })) : t("freeSub")} leaf="line" />}
+          {empty === "rest" && !noCard && done.length && !tomorrow && <AllDone title={t("allDoneT")} sub={t("allDoneSub", { n: doneCount(done) })} />}
+          {empty === "rest" && !noCard && !(done.length && !tomorrow) && <RestCard art="lecture" lab={label} title={t(done.length ? (tomorrow ? "nightDoneT" : "allDoneT") : "freeDay")} sub={done.length ? (tomorrow ? t("nextMai", { time: hhmm(tomorrow.start!), title: tomorrow.title }) : t("allDoneSub", { n: doneCount(done) })) : t("freeSub")} leaf="line" />}
           {empty === "week" && <Inl title={t("weekFree")} sub={t("weekFreeSub")} />}
           {empty === "inl" && <Inl title={t("noTasks")} sub={near ? t("nearest", { when: when(near.start!, now), title: near.title }) : undefined} />}
           {next && next.xs.length > 0 && (
@@ -508,7 +527,7 @@ const s = StyleSheet.create({
   pr: { width: 18, height: 18 },
   mid: { alignItems: "center", justifyContent: "center" },
   peekT: { fontSize: font.sub, fontFamily: ff("600") },
-  lab: { fontSize: font.label, fontFamily: ff("500") },
+  lab: { fontSize: font.label, fontFamily: ff("400") }, // .sec: 16, regular, muted
   fold: { flexDirection: "row", alignItems: "center", height: 48, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1 },
   foldT: { fontSize: font.sub, fontFamily: ff("500") },
   lab2: { flexDirection: "row", alignItems: "center", justifyContent: "flex-start", gap: 7, marginTop: 20, marginBottom: 6 },

@@ -1,7 +1,8 @@
 import { StyleSheet } from "react-native";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import * as Haptics from "expo-haptics";
-import { Week } from "./week";
+import { Week, mix } from "./week";
+import { HUE } from "@/lib/theme";
 import { mondayOf, short } from "./cal";
 import { at, DAY, HOUR, lecture, MIN, NOW, task, TODAY } from "../../test/factories";
 import { plain, t } from "@/lib/i18n";
@@ -31,7 +32,7 @@ const show = async (over: Partial<Parameters<typeof Week>[0]> = {}, width = 350)
   return p;
 };
 /** Positioned blocks in the overlay (tasks and rule windows), by column left. */
-const blocks = () => all(root(), (x) => flat(x).position === "absolute" && flat(x).borderRadius === 8 && flat(x).overflow === "hidden"); // the +n chip is not clipped
+const blocks = () => all(root(), (x) => flat(x).position === "absolute" && flat(x).borderRadius === 9 && flat(x).overflow === "hidden"); // the +n chip is not clipped
 const pill = (n: string) => screen.getByText(n).parent as unknown as El;
 const dashed = () => all(root(), (x) => flat(x).borderStyle === "dashed");
 
@@ -111,9 +112,8 @@ it.each([[10, 24], [60, 27], [180, 52]])("a %i-minute task is %ipx tall (clamped
 
 it("a prep block is drawn in its own palette, not the exam's or the plan's", async () => {
   await show({ tasks: [task({ start: TODAY + 9 * HOUR, end: TODAY + 10 * HOUR, forId: "dlu:portal:exam:9" })] });
-  const ground = all(root(), (x) => String(x.type).includes("LinearGradient"))[0];
-  const colors = (ground.props.children as unknown as { props: { stopColor: string } }[]).map((s) => s.props.stopColor);
-  expect(colors).toEqual(["#8a4b08", "#5c2d16"]); // exam_prep's ground: a and c
+  const fill = all(blocks()[0], (x) => flat(x).backgroundColor !== undefined)[0];
+  expect(flat(fill).backgroundColor).toBe(mix(HUE.light.exam_prep, "#f4f3ef", 0.22)); // exam_prep's hue, 22% into the light ground
 });
 
 it("more than eight blocks in a day keep seven and a +n chip", async () => {

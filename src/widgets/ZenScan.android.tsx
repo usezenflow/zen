@@ -8,9 +8,11 @@ import { SAMPLE } from "./ZenNext.android";
 // Small: capture. A widget cannot take the photo, so tapping opens the app with the camera up.
 function ZenScan(_: WidgetData, env: WidgetEnvironment) {
   "widget";
-  const c = env.colorScheme === "dark"
-    ? { bg: "#0d0d0f", ink: "#f2f3f5", muted: "#8a8d94", chip: "#1a1b1f" }
-    : { bg: "#ffffff", ink: "#0d0d0f", muted: "#737a87", chip: "#f1f3f7" };
+  const dark = env.colorScheme === "dark";
+  // currents.css tokens (.ink light, .night dark); copied because the widget bundle cannot import theme.ts.
+  const c = dark
+    ? { bg: "#04070d", ink: "#e9eef7", muted: "#8f9bb0", line: "#1a2232", chip: "#0b111c", card: "#070c15", ok: "#35e0b0" }
+    : { bg: "#f4f3ef", ink: "#13213a", muted: "#5f6675", line: "#dedcd4", chip: "#ebe9e2", card: "#f8f7f3", ok: "#2f6f5e" };
   const tap = (target: string) => ({ target }) as object;
   const at = (top: number, child: JSX.Element) => (
     <Box contentAlignment="topCenter" modifiers={[fillMaxSize(), padding(0, top, 0, 0)]}>{child}</Box>
@@ -32,7 +34,7 @@ function ZenScan(_: WidgetData, env: WidgetEnvironment) {
     <Button {...tap("zen:///?scan=1")} modifiers={[fillMaxSize()]}>
       <Box modifiers={[fillMaxSize(), cornerRadius(28), background(c.bg), padding(18, 17, 18, 17)]}>
         <Row verticalAlignment="center" modifiers={[fillMaxWidth()]}>
-          <Image source={{ uri: "zen_logo" }} contentScale="fit" contentDescription={null} modifiers={[size(24, 24)]} />
+          <Image source={{ uri: dark ? "zen_logo_dark" : "zen_logo" }} contentScale="fit" contentDescription={null} modifiers={[size(24, 24)]} />
           <Box contentAlignment="centerEnd" modifiers={[fillMaxWidth()]}>
             <Text color={c.muted} maxLines={1} style={{ fontSize: 14 }}>Chụp</Text>
           </Box>

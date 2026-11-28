@@ -18,7 +18,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#ffffff",
+        "backgroundColor": "#f4f3ef",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -40,9 +40,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#f4f3ef",
           "dark": {
-            "backgroundColor": "#0d0d0f"
+            "backgroundColor": "#04070d"
           }
         }
       ],
@@ -99,9 +99,8 @@
             "./assets/fonts/BeVietnamPro-SemiBold.ttf",
             "./assets/fonts/BeVietnamPro-Bold.ttf",
             "./assets/fonts/BeVietnamPro-ExtraBold.ttf",
-            "./assets/fonts/BricolageGrotesque_500Medium.ttf",
-            "./assets/fonts/BricolageGrotesque_700Bold.ttf",
-            "./assets/fonts/BricolageGrotesque_800ExtraBold.ttf"
+            "./assets/fonts/Lexend-ExtraLight.ttf",
+            "./assets/fonts/Lexend-Light.ttf"
           ]
         }
       ],
