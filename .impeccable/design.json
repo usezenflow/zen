@@ -1,0 +1,590 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T15:29:16.643810+00:00",
+  "title": "Design System: zen",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Ink",
+        "canonical": "#0d0d0f",
+        "tonalRamp": [
+          "#040404",
+          "#060608",
+          "#09090a",
+          "#0b0b0d",
+          "#4a4a4b",
+          "#868687",
+          "#c2c2c3",
+          "#e7e7e7"
+        ]
+      },
+      "koi": {
+        "role": "secondary",
+        "displayName": "Koi Orange",
+        "canonical": "#ff8a5c",
+        "tonalRamp": [
+          "#4c291c",
+          "#80452e",
+          "#b26140",
+          "#e07951",
+          "#ffa785",
+          "#ffc4ae",
+          "#ffe2d6",
+          "#fff3ef"
+        ]
+      },
+      "seal": {
+        "role": "secondary",
+        "displayName": "Vermilion Seal",
+        "canonical": "#d2492f",
+        "tonalRamp": [
+          "#3f160e",
+          "#692418",
+          "#933321",
+          "#b94029",
+          "#dd7663",
+          "#e8a497",
+          "#f4d2cb",
+          "#faedea"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#4c4c4c",
+          "#808080",
+          "#b2b2b2",
+          "#e0e0e0",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff"
+        ]
+      },
+      "mist": {
+        "role": "neutral",
+        "displayName": "Slate Mist",
+        "canonical": "#737a87",
+        "tonalRamp": [
+          "#222528",
+          "#3a3d44",
+          "#50555e",
+          "#656b77",
+          "#969ba5",
+          "#b9bcc3",
+          "#dcdee1",
+          "#f1f2f3"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e1e5ec",
+        "tonalRamp": [
+          "#444547",
+          "#707276",
+          "#9ea0a5",
+          "#c6cad0",
+          "#e8ecf1",
+          "#f0f2f6",
+          "#f8f8fa",
+          "#fcfcfd"
+        ]
+      },
+      "chip": {
+        "role": "neutral",
+        "displayName": "Chip",
+        "canonical": "#f1f3f7",
+        "tonalRamp": [
+          "#48494a",
+          "#787a7c",
+          "#a9aaad",
+          "#d4d6d9",
+          "#f4f6f9",
+          "#f8f9fb",
+          "#fcfcfd",
+          "#fefefe"
+        ]
+      },
+      "soft": {
+        "role": "neutral",
+        "displayName": "Soft",
+        "canonical": "#f5f7fa",
+        "tonalRamp": [
+          "#4a4a4b",
+          "#7a7c7d",
+          "#acadaf",
+          "#d8d9dc",
+          "#f8f9fb",
+          "#fafbfc",
+          "#fcfdfe",
+          "#fefefe"
+        ]
+      },
+      "ok": {
+        "role": "state",
+        "displayName": "On Track",
+        "canonical": "#0f8f6a",
+        "tonalRamp": [
+          "#042b20",
+          "#084835",
+          "#0a644a",
+          "#0d7e5d",
+          "#4bab8f",
+          "#87c7b4",
+          "#c3e3da",
+          "#e7f4f0"
+        ]
+      },
+      "warn": {
+        "role": "state",
+        "displayName": "Look At This",
+        "canonical": "#e8743b",
+        "tonalRamp": [
+          "#462312",
+          "#743a1e",
+          "#a25129",
+          "#cc6634",
+          "#ee976c",
+          "#f4ba9d",
+          "#f9dcce",
+          "#fdf1eb"
+        ]
+      },
+      "err": {
+        "role": "state",
+        "displayName": "Error",
+        "canonical": "#d2492f",
+        "tonalRamp": [
+          "#3f160e",
+          "#692418",
+          "#933321",
+          "#b94029",
+          "#dd7663",
+          "#e8a497",
+          "#f4d2cb",
+          "#faedea"
+        ]
+      },
+      "art-plan": {
+        "role": "tertiary",
+        "displayName": "Lagoon",
+        "canonical": "#2433f2",
+        "tonalRamp": [
+          "#0b0f49",
+          "#121a79",
+          "#1924a9",
+          "#202dd5",
+          "#5b66f5",
+          "#9299f8",
+          "#c8ccfc",
+          "#e9ebfe"
+        ],
+        "artStops": {
+          "a": "#0a5f7a",
+          "b": "#2433f2",
+          "c": "#0b2f8f",
+          "d": "#7a5cff"
+        }
+      },
+      "art-lecture": {
+        "role": "tertiary",
+        "displayName": "Moss",
+        "canonical": "#0f8f6a",
+        "tonalRamp": [
+          "#042b20",
+          "#084835",
+          "#0a644a",
+          "#0d7e5d",
+          "#4bab8f",
+          "#87c7b4",
+          "#c3e3da",
+          "#e7f4f0"
+        ],
+        "artStops": {
+          "a": "#0b5443",
+          "b": "#0f8f6a",
+          "c": "#173f6e",
+          "d": "#2fd49a"
+        }
+      },
+      "art-exam": {
+        "role": "tertiary",
+        "displayName": "Citrus",
+        "canonical": "#ff4f2a",
+        "tonalRamp": [
+          "#4c180d",
+          "#802815",
+          "#b2371d",
+          "#e04625",
+          "#ff7b5f",
+          "#ffa794",
+          "#ffd3ca",
+          "#ffedea"
+        ],
+        "artStops": {
+          "a": "#9e2a0c",
+          "b": "#ff4f2a",
+          "c": "#6a1838",
+          "d": "#ffa000"
+        }
+      },
+      "art-exam-prep": {
+        "role": "tertiary",
+        "displayName": "Amber Ochre",
+        "canonical": "#e68a00",
+        "tonalRamp": [
+          "#452900",
+          "#734500",
+          "#a16100",
+          "#ca7900",
+          "#eca740",
+          "#f2c480",
+          "#f9e2bf",
+          "#fcf3e6"
+        ],
+        "artStops": {
+          "a": "#8a4b08",
+          "b": "#e68a00",
+          "c": "#5c2d16",
+          "d": "#ffd166"
+        }
+      },
+      "art-assignment": {
+        "role": "tertiary",
+        "displayName": "Dusk",
+        "canonical": "#c21f86",
+        "tonalRamp": [
+          "#3a0928",
+          "#611043",
+          "#88165e",
+          "#ab1b76",
+          "#d157a4",
+          "#e08fc2",
+          "#f0c7e1",
+          "#f9e9f3"
+        ],
+        "artStops": {
+          "a": "#5c1450",
+          "b": "#c21f86",
+          "c": "#2e2478",
+          "d": "#ff4a5e"
+        }
+      },
+      "art-assignment-prep": {
+        "role": "tertiary",
+        "displayName": "Indigo Slate",
+        "canonical": "#4f6bed",
+        "tonalRamp": [
+          "#182047",
+          "#283676",
+          "#374ba6",
+          "#465ed1",
+          "#7b90f2",
+          "#a7b5f6",
+          "#d3dafa",
+          "#edf0fd"
+        ],
+        "artStops": {
+          "a": "#28357a",
+          "b": "#4f6bed",
+          "c": "#1d4e6e",
+          "d": "#7cc6fe"
+        }
+      },
+      "art-night": {
+        "role": "tertiary",
+        "displayName": "Night",
+        "canonical": "#7a4dff",
+        "tonalRamp": [
+          "#25174c",
+          "#3d2680",
+          "#5536b2",
+          "#6b44e0",
+          "#9b7aff",
+          "#bca6ff",
+          "#ded2ff",
+          "#f2edff"
+        ],
+        "artStops": {
+          "a": "#1e2a8a",
+          "b": "#7a4dff",
+          "c": "#35e0ff",
+          "d": "#ff5ac8"
+        }
+      },
+      "art-clay": {
+        "role": "tertiary",
+        "displayName": "Clay",
+        "canonical": "#cf4a2c",
+        "tonalRamp": [
+          "#3e160d",
+          "#682516",
+          "#91341f",
+          "#b64127",
+          "#db7761",
+          "#e7a496",
+          "#f3d2ca",
+          "#faedea"
+        ],
+        "artStops": {
+          "a": "#6e2a16",
+          "b": "#cf4a2c",
+          "c": "#1f3c80",
+          "d": "#f08a5d"
+        }
+      },
+      "art-void": {
+        "role": "tertiary",
+        "displayName": "Mist",
+        "canonical": "#bdb9d3",
+        "tonalRamp": [
+          "#39383f",
+          "#5e5c6a",
+          "#848294",
+          "#a6a3ba",
+          "#cecade",
+          "#dedce9",
+          "#eeeef4",
+          "#f8f8fb"
+        ],
+        "artStops": {
+          "a": "#f1eff6",
+          "b": "#bdb9d3",
+          "c": "#fbfafd",
+          "d": "#d6d2e6"
+        }
+      },
+      "art-busy": {
+        "role": "tertiary",
+        "displayName": "Stone",
+        "canonical": "#8d8f8c",
+        "tonalRamp": [
+          "#2a2b2a",
+          "#464846",
+          "#636462",
+          "#7c7e7b",
+          "#aaaba9",
+          "#c6c7c6",
+          "#e2e3e2",
+          "#f4f4f4"
+        ],
+        "artStops": {
+          "a": "#c9c8c2",
+          "b": "#8d8f8c",
+          "c": "#e6e4de",
+          "d": "#a4a6a2"
+        }
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Task title on the now card."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Screen titles."
+      },
+      "stat": {
+        "displayName": "Stat",
+        "purpose": "Countdowns and remaining time on art."
+      },
+      "spoken": {
+        "displayName": "Spoken",
+        "purpose": "Live transcript while holding to speak."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Row and suggestion titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Reading text."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Secondary lines, muted."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, chips, captions."
+      },
+      "eyebrow": {
+        "displayName": "Eyebrow",
+        "purpose": "Kind label above the title on art; uppercase."
+      }
+    },
+    "shadows": [
+      {
+        "name": "hold-lift",
+        "value": "0 18px 30px -20px rgba(0,0,0,0.35)",
+        "purpose": "Under the hold button halo."
+      },
+      {
+        "name": "satellite-lift",
+        "value": "0 12px 24px -14px rgba(0,0,0,0.35)",
+        "purpose": "Under capture satellites."
+      },
+      {
+        "name": "sheet-lift",
+        "value": "0 -10px 30px rgba(0,0,0,0.18)",
+        "purpose": "Bottom sheets rising from the edge (Android elevation 12)."
+      },
+      {
+        "name": "art-ring-glow",
+        "value": "0 0 8px <art field b @ 0.6>",
+        "purpose": "Selected ring on art in lists."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.25, 1, 0.5, 1)",
+        "purpose": "The one curve: quick ease-out, no overshoot."
+      },
+      {
+        "name": "press-in",
+        "value": "90ms",
+        "purpose": "Tap dip."
+      },
+      {
+        "name": "press-out",
+        "value": "140ms",
+        "purpose": "Tap settle."
+      },
+      {
+        "name": "fast",
+        "value": "180ms",
+        "purpose": "Fades."
+      },
+      {
+        "name": "pop-in",
+        "value": "200ms",
+        "purpose": "New card lands, scale 0.94 to 1."
+      },
+      {
+        "name": "glide",
+        "value": "220ms",
+        "purpose": "Siblings move on layout change."
+      },
+      {
+        "name": "sheet-in",
+        "value": "240ms",
+        "purpose": "Bottom sheet slides up (out 160ms)."
+      },
+      {
+        "name": "progress",
+        "value": "400ms",
+        "purpose": "Progress fills."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one solid action: ink pill.",
+      "html": "<button class=\"ds-btn-primary\">Bắt đầu</button>",
+      "css": ".ds-btn-primary{background:#0d0d0f;color:#fff;height:54px;padding:0 22px;border:none;border-radius:99px;font:600 15px/20px 'Be Vietnam Pro',system-ui;transition:transform .14s cubic-bezier(.25,1,.5,1),opacity .14s}.ds-btn-primary:hover{opacity:.9}.ds-btn-primary:active{transform:scale(.96);opacity:.7}.ds-btn-primary:focus-visible{outline:2px solid #0d0d0f;outline-offset:3px}"
+    },
+    {
+      "name": "Action Chip",
+      "kind": "chip",
+      "refersTo": "chip-action",
+      "description": "Outline pill for secondary actions.",
+      "html": "<button class=\"ds-chip\">Để sau</button>",
+      "css": ".ds-chip{height:40px;padding:0 16px;border:1px solid #e1e5ec;background:#fff;color:#0d0d0f;border-radius:99px;font:500 15px 'Be Vietnam Pro',system-ui;transition:transform .14s cubic-bezier(.25,1,.5,1)}.ds-chip:hover{background:#f5f7fa}.ds-chip:active{transform:scale(.96)}.ds-chip:focus-visible{outline:2px solid #0d0d0f;outline-offset:2px}"
+    },
+    {
+      "name": "Now Card",
+      "kind": "card",
+      "refersTo": "card-now",
+      "description": "Signature card: task-kind line-field art, display title, glass and solid actions.",
+      "html": "<div class=\"ds-now\"><div class=\"ds-now-lab\">KẾ HOẠCH</div><div class=\"ds-now-t\">Ôn chương 3</div><div class=\"ds-now-foot\"><div class=\"ds-now-big\">42p</div><div class=\"ds-now-acts\"><button class=\"ds-now-solid\">Bắt đầu</button><button class=\"ds-now-glass\" aria-label=\"Dời\">⏱</button></div></div></div>",
+      "css": ".ds-now{position:relative;height:236px;border-radius:34px;padding:20px 20px 0;overflow:hidden;color:#fff;background:linear-gradient(135deg,#0a5f7a,#2433f2 45%,#0b2f8f 80%,#7a5cff)}.ds-now-lab{font:400 13px/18px 'Be Vietnam Pro',system-ui;letter-spacing:1.1px;opacity:.9}.ds-now-t{margin-top:2px;font:800 32px/41px 'Bricolage Grotesque',system-ui;letter-spacing:-1.1px}.ds-now-foot{position:absolute;left:20px;right:20px;bottom:18px;display:flex;flex-direction:column;gap:12px}.ds-now-big{font:700 30px/34px 'Bricolage Grotesque',system-ui;letter-spacing:-.9px}.ds-now-acts{display:flex;gap:8px}.ds-now-solid{flex:1;height:54px;border:none;border-radius:28px;background:rgba(255,255,255,.94);color:#0d0d0f;font:600 15px 'Be Vietnam Pro',system-ui}.ds-now-glass{width:56px;height:54px;border-radius:28px;background:rgba(255,255,255,.24);border:1.5px solid rgba(255,255,255,.45);color:#fff}.ds-now-solid:active,.ds-now-glass:active{transform:scale(.94)}.ds-now-solid:focus-visible,.ds-now-glass:focus-visible{outline:2px solid #fff;outline-offset:2px}"
+    },
+    {
+      "name": "Suggestion Card",
+      "kind": "card",
+      "refersTo": "card-suggestion",
+      "description": "Hairline card with a title, a meta line and chip actions.",
+      "html": "<div class=\"ds-find\"><div class=\"ds-find-t\">Có 45 phút trống lúc 15:00</div><div class=\"ds-find-m\">Đủ cho \"Viết báo cáo\"</div></div>",
+      "css": ".ds-find{border:1px solid #e1e5ec;border-radius:22px;padding:16px 18px;background:#fff;color:#0d0d0f}.ds-find-t{font:500 17px/23px 'Be Vietnam Pro',system-ui}.ds-find-m{margin-top:6px;font:400 15px/21px 'Be Vietnam Pro',system-ui;color:#737a87}"
+    },
+    {
+      "name": "Bottom Sheet",
+      "kind": "custom",
+      "refersTo": "sheet",
+      "description": "Choices rise from the bottom edge over a veil.",
+      "html": "<div class=\"ds-sheet\"><div class=\"ds-sheet-t\">Ý bạn là việc nào?</div><div class=\"ds-sheet-row\">1 · Ôn chương 3</div><div class=\"ds-sheet-row\">2 · Ôn chương 4</div></div>",
+      "css": ".ds-sheet{background:#fff;color:#0d0d0f;border:1px solid #e1e5ec;border-bottom:none;border-radius:28px 28px 0 0;padding:16px 20px 34px;box-shadow:0 -10px 30px rgba(0,0,0,.18)}.ds-sheet-t{font:500 17px/23px 'Be Vietnam Pro',system-ui;margin-bottom:8px}.ds-sheet-row{padding:14px 0;font:500 17px 'Be Vietnam Pro',system-ui;border-radius:10px;transition:background .14s}.ds-sheet-row:hover{background:rgba(127,127,127,.14)}"
+    },
+    {
+      "name": "Hold Button",
+      "kind": "button",
+      "refersTo": "hold-button",
+      "description": "74pt ink circle in a 90pt paper halo; hold to speak.",
+      "html": "<div class=\"ds-hold\"><button class=\"ds-hold-halo\" aria-label=\"Giữ để nói\"><span class=\"ds-hold-btn\">🎙</span></button><div class=\"ds-hold-l\">Giữ để nói</div></div>",
+      "css": ".ds-hold{display:flex;flex-direction:column;align-items:center;gap:2px}.ds-hold-halo{width:90px;height:90px;border-radius:50%;border:none;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 18px 30px -20px rgba(0,0,0,.35);transition:transform .14s cubic-bezier(.25,1,.5,1)}.ds-hold-btn{width:74px;height:74px;border-radius:50%;background:#0d0d0f;color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px}.ds-hold-halo:active{transform:scale(.96)}.ds-hold-halo:focus-visible{outline:2px solid #0d0d0f;outline-offset:3px}.ds-hold-l{font:500 16px/20px 'Be Vietnam Pro',system-ui;color:#0d0d0f}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Pond",
+    "overview": "zen is a still surface with one living thing in it. The page is paper in the light theme and deep ink in the dark one, with plain text, hairlines and almost no chrome. Colour appears only where a task lives: the now card's line-field art, the dots and blocks in the day, week and month views, and the koi of the ensō mark. Everything else stays monochrome, so you look first at what is happening now.\n\nScreens are calm until touched. The density sits between Apple's own apps and a notebook page: generous 24pt gutters, large readable type (17pt body, 16pt floor for labels), and one primary action per card. Motion is one quick ease-out curve with no overshoot. Presses dip slightly, new cards land with a small scale-in, and siblings glide when something above them changes. Reduce Motion holds the ensō still.\n\nThe system follows the iPhone first (one shared look, Android follows), aiming for the feel PRODUCT.md commits to: fast, smooth, sleek, minimal, like Apple's design.",
+    "keyCharacteristics": [
+      "Monochrome paper UI; ink is the only interactive accent.",
+      "Colour is task data: each kind of task owns a four-stop line-field palette.",
+      "Koi orange is the brand, used on the mark and nowhere as a UI state.",
+      "Flat at rest; only things floating above the page get blur or shadow.",
+      "Soft, certain shapes: pills and 22–34pt corners.",
+      "One easing curve, short durations (90–240ms)."
+    ],
+    "rules": [
+      {
+        "name": "The One Living Thing Rule",
+        "body": "Saturated colour on a screen comes from task art or the koi, never from UI chrome. If a button needs colour to be found, the layout is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The States Mean Exactly One Thing Rule",
+        "body": "ok = done or on track, info = information or what zen changed, warn = look at this, err = error only. Never use a state colour for decoration or brand.",
+        "section": "colors"
+      },
+      {
+        "name": "The Display Is For Marks Rule",
+        "body": "Bricolage appears only for big titles and numbers. Sentences, buttons and labels are always Be Vietnam Pro.",
+        "section": "typography"
+      },
+      {
+        "name": "The 16pt Floor Rule",
+        "body": "The readable scale (font in src/lib/theme.ts) puts labels at 16pt and body at 17pt. The only smaller steps are meta (15pt) and eyebrow (13pt).",
+        "section": "typography"
+      },
+      {
+        "name": "The Float Earns Shadow Rule",
+        "body": "A surface casts a shadow only if it sits above the page and can be dismissed or held. Resting cards never do.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do take every colour from useTheme() in src/lib/theme.ts and design both themes; paper and ink invert, and the art stays the same.",
+      "Do keep one solid primary action per card (ink fill, or the near-solid white pill on art) and make the rest quieter.",
+      "Do animate with EASE (cubic-bezier(0.25, 1, 0.5, 1)) from src/components/tap.tsx, in 90–240ms, and honour Reduce Motion.",
+      "Do reach 48pt touch targets through MIN_HIT / hitSlop.",
+      "Do use the Bricolage display face only for titles and numbers, with negative tracking."
+    ],
+    "donts": [
+      "Don't put saturated colour on UI chrome; colour belongs to task art and the koi.",
+      "Don't use a state colour (ok, info, warn, err) for anything but its one meaning.",
+      "Don't give resting cards or rows a shadow.",
+      "Don't add an overshoot or bounce curve, or a second easing curve.",
+      "Don't go below meta (15pt) outside the eyebrow, or match weights by fontWeight alone; use ff() / fd().",
+      "Don't put a blur behind something that re-renders on every keystroke; use a wash."
+    ]
+  }
+}
