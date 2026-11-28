@@ -19,9 +19,10 @@ const ZenToday = (p0: WidgetData, env: WidgetEnvironment) => {
   const c = dark
     ? { bg: "#0d0d0f", ink: "#f2f3f5", muted: "#8a8d94", line: "#2a2c31", chip: "#1a1b1f" }
     : { bg: "#ffffff", ink: "#0d0d0f", muted: "#737a87", line: "#e1e5ec", chip: "#f1f3f7" };
+  // ground, field, edge field (a, b, d of theme.ts art): the ground alone (a to c) is much darker than the app's card
   const PAL: Record<string, string[]> = {
-    plan: ["#0a5f7a", "#2433f2", "#0b2f8f"], lecture: ["#0b5443", "#0f8f6a", "#173f6e"], exam: ["#9e2a0c", "#ff4f2a", "#6a1838"],
-    assignment: ["#5c1450", "#c21f86", "#2e2478"], night: ["#1e2a8a", "#7a4dff", "#1c58b8"], clay: ["#6e2a16", "#cf4a2c", "#1f3c80"],
+    plan: ["#0a5f7a", "#2433f2", "#7a5cff"], lecture: ["#0b5443", "#0f8f6a", "#2fd49a"], exam: ["#9e2a0c", "#ff4f2a", "#ffa000"],
+    assignment: ["#5c1450", "#c21f86", "#ff4a5e"], night: ["#1e2a8a", "#7a4dff", "#ff5ac8"], clay: ["#6e2a16", "#cf4a2c", "#f08a5d"],
     busy: ["#8d9196", "#c4c7cc", "#eceef0"],
   };
   const CARD_PAL: Record<string, string[]> = { ...PAL, busy: ["#434952", "#6b727d", "#2f343b"] };

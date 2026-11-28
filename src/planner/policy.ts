@@ -363,7 +363,7 @@ function planOnce(tasks: Task[], busy: Busy[], model: Model, now: number, opts: 
   const held: Busy[] = [...allBusy], own = (p: Piece) => Number(!!p.task.userEdited?.includes("start"));
   // Own work keeps the learned rest after each lecture or exam (hard, see place.ts afterClass). Used by clear() below, so it is set first.
   // shortcut: clear() does not re-check afterClass (a placed task keeps its slot even if a class moved next to it); adding it made chains miss 1.15x more deadlines (sim.chain.test).
-  const rest: Rest = { classEnds: live.filter((t) => (t.fixed === "lecture" || t.fixed === "exam") && t.end !== undefined).map((t) => t.end!), buffer: afterBuffer(m) * MIN };
+  const rest: Rest = { classEnds: live.filter((t) => (t.fixed === "lecture" || t.fixed === "exam") && t.end !== undefined).map((t) => t.end!).sort((a, b) => a - b), buffer: afterBuffer(m) * MIN };
   // The checks an old slot must pass to be kept: no rule, window or awake hour is broken, and nothing clashes.
   const clear = (p: Piece, s: number, others: Busy[]) => {
     const t = p.task, e = s + dur(p);

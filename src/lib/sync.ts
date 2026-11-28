@@ -8,7 +8,7 @@ import { plain, t } from "./i18n";
 import { digestNotices, marksNotice, type Digest } from "./dlu/materialize";
 import { pushWidgetsNow } from "./widgets";
 import { ensureChannels, pushReminders, recordOpen, soundOf } from "./reminders";
-import { ingest, keepSweep, loadClassMult, loadGone, replan, serial, topUp, waiting, type Result } from "./apply";
+import { ingest, keepSweep, loadClassMult, loadGone, replan, serial, timetableScope, topUp, waiting, type Result } from "./apply";
 import type { Notice, Task } from "./types";
 import type { ParsedMarks } from "./dlu/parse/student";
 import * as queue from "./queue";
@@ -131,7 +131,7 @@ export async function schedule(now = Date.now()): Promise<void> {
 }
 
 /** What one drain gathered: one digest across all its jobs, so a busy drain still ends in a few grouped notices. */
-type Acc = { digest: Digest; extra: Notice[]; changed: boolean; hadTimetable: boolean };
+type Acc = { digest: Digest; extra: Notice[]; changed: boolean; hadTimetable: boolean; spans: { start: number; end: number }[]; ids: string[] /* what a sync changed: the replan's scope */ };
 
 /** Runs one job: fetch, keep what came, and fold the changes into `acc`. Throws to be retried; a refused login drops that account's jobs. */
 async function run(j: queue.Job, acc: Acc): Promise<void> {
@@ -175,10 +175,13 @@ async function run(j: queue.Job, acc: Acc): Promise<void> {
   if (!fetched) return;
   const cur = await loadCreds(); // disconnected while this job was fetching: its items must not come back
   if (!cur || !(src === "portal" ? hasPortal : hasLms)(cur)) return;
-  const { upserts, deletes, digest } = materialize(fetched, await store.allTasks(), now, prepMult(await getMarks()), await loadGone(), await loadClassMult().catch(() => ({})));
+  const snap = await store.allTasks();
+  const { upserts, deletes, digest } = materialize(fetched, snap, now, prepMult(await getMarks()), await loadGone(), await loadClassMult().catch(() => ({})));
   acc.digest.exams.push(...digest.exams); acc.digest.assignments.push(...digest.assignments); acc.digest.rooms.push(...digest.rooms);
   acc.digest.lectures!.push(...(digest.lectures ?? []));
   acc.digest.moved.push(...digest.moved); acc.digest.due.push(...digest.due); acc.digest.makeup.push(...digest.makeup); acc.digest.cancelled.push(...digest.cancelled);
+  for (const u of upserts) if (u.fixed && u.start !== undefined && u.end !== undefined) acc.spans.push({ start: u.start, end: u.end }); else if (!u.fixed) acc.ids.push(u.id);
+  for (const x of snap) if (deletes.includes(x.id) && x.start !== undefined && x.end !== undefined) acc.spans.push({ start: x.start, end: x.end });
   // Stored now, planned once when the drain ends: a term's ~26 weekly jobs would otherwise each run the whole planner.
   if (upserts.length || deletes.length) acc.changed = (await ingest(upserts, deletes, now, [], false)).changed || acc.changed;
 }
@@ -194,10 +197,11 @@ let wake: ReturnType<typeof setTimeout> | undefined;
 export function drain(opts: { budget?: number } = {}): Promise<Synced | undefined> {
   return (draining ??= (async () => {
     const tasks = await store.allTasks(), now = Date.now();
-    const acc: Acc = { digest: { exams: [], assignments: [], rooms: [], moved: [], due: [], makeup: [], cancelled: [], lectures: [] }, extra: [], changed: false,
+    const acc: Acc = { digest: { exams: [], assignments: [], rooms: [], moved: [], due: [], makeup: [], cancelled: [], lectures: [] }, extra: [], changed: false, spans: [], ids: [],
       hadTimetable: tasks.some((x) => x.source === "dlu" && x.fixed === "lecture" && !x.deletedAt && x.start! > now) };
     await queue.work((j) => run(j, acc), opts.budget);
-    if (acc.changed) await replan(Date.now(), undefined, "timetable", undefined, false).catch(() => {}); // stored already: a failed replan is retried by the next tick
+    // A first timetable plans everything; later changes plan the days they touch and a day around them (timetableScope).
+    if (acc.changed) await replan(Date.now(), undefined, "timetable", acc.hadTimetable ? await timetableScope(acc.spans, acc.ids).catch(() => undefined) : undefined, false).catch(() => {}); // stored already: a failed replan is retried by the next tick
     const ls = acc.digest.lectures!;
     acc.digest.timetable = !acc.hadTimetable && ls.length >= 3 ? { n: ls.length, first: Math.min(...ls) } : undefined;
     // lectures of a timetable still coming in (this drain, or the weeks the first drain left queued) are not makeups

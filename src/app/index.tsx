@@ -254,14 +254,14 @@ export default function Home() {
       // Thinking out loud (magic 4, 29): the old list stays, then one task at a time moves under a step line.
       setTasks(old);
       for (let i = 0; i < steps.length; i++) {
-        await new Promise((ok) => setTimeout(ok, 160));
+        await new Promise((ok) => setTimeout(ok, 90));
         narration.set([...head, ...steps.slice(0, i + 1).map(stepText)]);
         const xs = rows(steps[i]);
         if (!xs.length) continue;
         setTasks((p) => [...p.filter((a) => !xs.some((x) => x.id === a.id)), ...xs]);
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       }
-      await new Promise((ok) => setTimeout(ok, 160));
+      await new Promise((ok) => setTimeout(ok, 90));
       await refresh();
     } finally {
       narration.set([]);
@@ -883,6 +883,13 @@ export default function Home() {
     if (!c || c.start === undefined || c.end === undefined) return;
     await startBlock(c.task, c.start, c.end);
   };
+  // "Dời 15p": not ready yet, the block starts 15 minutes after the later of its start and now (same length), on the 5-minute grid.
+  const delayNow = () => {
+    const c = cardRef.current;
+    if (!c || c.start === undefined || c.end === undefined) return;
+    const at = Math.ceil((Math.max(c.start, Date.now()) + 15 * 60_000) / 300_000) * 300_000;
+    void retime(c.task.id, at, Math.round((c.end - c.start) / 60_000)).then(async (r) => { if (r) { say(r.toast, r); await shuffle(r); } else refresh(); }, failed);
+  };
   // "Làm luôn" on an elapsed row: its block starts now, from any day's list, as often as needed.
   const startTask = (x: Task) => { if (x.start !== undefined && x.end !== undefined) void startBlock(x, x.start, x.end); };
   // "Có" makes the weekly repeat through the series path; "Không" is remembered and the card goes back to the day.
@@ -1049,7 +1056,7 @@ export default function Home() {
   const cardView = shown && (
     <GestureDetector gesture={swipe}>
       <Reanimated.View style={flick}>
-        <NowCard still={typing || !!menu || !!finding} card={shown} over={late ? { next: lateNext } : undefined} onDone={shown.gap ? startNow : () => void finish("done")} onStart={startNow} onLater={() => void finish("later")} onMicro={setMicroId} onMicroRest={(min) => void addWorked(shown.task.id, min).then(refresh, () => {})}
+        <NowCard still={typing || !!menu || !!finding} card={shown} over={late ? { next: lateNext } : undefined} onDone={shown.gap ? startNow : () => void finish("done")} onStart={startNow} onDelay={delayNow} onOpen={() => router.push(`/task/${shown.task.id}`)} onLater={() => void finish("later")} onMicro={setMicroId} onMicroRest={(min) => void addWorked(shown.task.id, min).then(refresh, () => {})}
           onExtend={() => late && void retime(late.id, late.start!, late.effort + 15).then((r) => { if (r) say(r.toast, r); refresh(); }, failed)}
           onKind={(x, top, bottom) => setMenu({ task: x, right: true, ...menuAt(bottom, top, kindItems((k) => void apply([{ op: "edit", target: x.id, kind: k }]).then((r) => { say(r.toast, r); refresh(); }, failed))) })} />
       </Reanimated.View>

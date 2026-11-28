@@ -44,20 +44,22 @@ describe("NowCard", () => {
     await render(<NowCard card={{ task: task(), start: at(14), end: at(14) }} onDone={jest.fn()} />);
     expect(screen.getByText(t("nMin", { n: 1 }))).toBeOnTheScreen();
   });
-  it("running says Đang làm and offers no Bắt đầu; the next block says Tiếp theo and Bắt đầu starts it", async () => {
-    const onStart = jest.fn();
-    const r = await render(<NowCard card={{ task: task(), start: at(9, 30), end: at(10, 30) }} onDone={jest.fn()} onStart={onStart} />);
+  it("running says Đang làm and offers no Dời 15p; the next block says Tiếp theo and Dời 15p delays it, a tap opens it", async () => {
+    const onDelay = jest.fn(), onOpen = jest.fn();
+    const r = await render(<NowCard card={{ task: task(), start: at(9, 30), end: at(10, 30) }} onDone={jest.fn()} onDelay={onDelay} />);
     expect(screen.getByText(t("doingNow"))).toBeOnTheScreen();
-    expect(screen.queryByLabelText(t("startLab"))).toBeNull();
+    expect(screen.queryByLabelText(t("delay15"))).toBeNull();
     await r.unmount();
-    await render(<NowCard card={{ task: task(), start: at(14), end: at(15) }} onDone={jest.fn()} onStart={onStart} onLater={jest.fn()} />);
+    await render(<NowCard card={{ task: task(), start: at(14), end: at(15) }} onDone={jest.fn()} onDelay={onDelay} onOpen={onOpen} onLater={jest.fn()} />);
     expect(screen.getByText(t("nextUp"))).toBeOnTheScreen();
-    await fireEvent.press(screen.getByLabelText(t("startLab")));
-    expect(onStart).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByLabelText(t("delay15")));
+    expect(onDelay).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByTestId("nowOpen"));
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
-  it("a class or an exam next has no Bắt đầu", async () => {
-    await render(<NowCard card={{ task: task({ fixed: "lecture" }), start: at(14), end: at(15) }} onDone={jest.fn()} onStart={jest.fn()} />);
-    expect(screen.queryByLabelText(t("startLab"))).toBeNull();
+  it("a class or an exam next has no Dời 15p", async () => {
+    await render(<NowCard card={{ task: task({ fixed: "lecture" }), start: at(14), end: at(15) }} onDone={jest.fn()} onDelay={jest.fn()} />);
+    expect(screen.queryByLabelText(t("delay15"))).toBeNull();
   });
   it.each(["lecture", "exam", "busy"] as const)("a %s has no Xong check", async (fixed) => {
     await render(<NowCard card={{ task: task({ fixed }), start: at(14), end: at(15) }} onDone={jest.fn()} />);
@@ -84,7 +86,7 @@ describe("NowCard Thử 10p", () => {
   const micro = async () => JSON.parse((await kvGet("now.micro")) ?? "null");
   it("a block of an hour or more offers it beside Để sau; tapping stores the ten minutes and shows them", async () => {
     const tk = task();
-    await render(<NowCard card={{ task: tk, start: at(14), end: at(15, 30) }} onDone={jest.fn()} onStart={jest.fn()} onLater={jest.fn()} />);
+    await render(<NowCard card={{ task: tk, start: at(14), end: at(15, 30) }} onDone={jest.fn()} onStart={jest.fn()} onDelay={jest.fn()} onLater={jest.fn()} />);
     await fireEvent.press(screen.getByLabelText(t("microBtn", { n: MICRO_MIN })));
     expect(await micro()).toEqual({ id: tk.id, startedAt: NOW, endsAt: NOW + MICRO_MIN * MIN });
     expect(screen.getByText(t("doingNow"))).toBeOnTheScreen();
@@ -107,7 +109,7 @@ describe("NowCard Thử 10p", () => {
   });
   it("at ten minutes: stopping credits ten minutes and clears the try", async () => {
     const onMicroRest = jest.fn();
-    await render(<NowCard card={{ task: task(), start: at(14), end: at(15, 30) }} onDone={jest.fn()} onStart={jest.fn()} onLater={jest.fn()} onMicroRest={onMicroRest} />);
+    await render(<NowCard card={{ task: task(), start: at(14), end: at(15, 30) }} onDone={jest.fn()} onStart={jest.fn()} onDelay={jest.fn()} onLater={jest.fn()} onMicroRest={onMicroRest} />);
     await fireEvent.press(screen.getByLabelText(t("microBtn", { n: MICRO_MIN })));
     await act(async () => { jest.advanceTimersByTime(MICRO_MIN * MIN); });
     expect(screen.getByLabelText(t("microFull", { n: MICRO_MIN }))).toBeOnTheScreen();

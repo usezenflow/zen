@@ -65,8 +65,8 @@ function merge(old: Task, next: Task): Task {
 
 const KID_FIELDS = ["title", "deadline", "location", "teacher", "course", "url", "content", "format", "doneAt"] as const;
 /** Sittings of a split assignment carry copies of the parent's upstream fields; refresh the open ones that drifted. */
-function syncKids(parent: Task, tasks: Task[]): Task[] {
-  return tasks.filter((k) => k.parentId === parent.id && !k.doneAt && !k.deletedAt).flatMap((k) => {
+function syncKids(parent: Task, byParent: Map<string, Task[]>): Task[] {
+  return (byParent.get(parent.id) ?? []).filter((k) => !k.doneAt && !k.deletedAt).flatMap((k) => {
     const out: Task = { ...k };
     for (const f of KID_FIELDS) if (!k.userEdited?.includes(f)) Object.assign(out, { [f]: parent[f] });
     return same(k, out) ? [] : [out];
@@ -115,6 +115,11 @@ export function marksNotice(prev: ParsedMarks | null, next: ParsedMarks | null):
 export function materialize(items: Fetched, tasks: Task[], now = Date.now(), mult: (title: string) => number = () => 1, gone: Gone = { sections: {}, series: {} }, pace: Record<string, number> = {}): { upserts: Task[]; deletes: string[]; digest: Digest } {
   // Sittings copy their parent's upstreamKey; only the parent stands for the upstream item.
   const byKey = new Map(tasks.filter((t) => t.upstreamKey && !t.parentId).map((t) => [t.upstreamKey!, t]));
+  const byParent = new Map<string, Task[]>(), lecturesBySection = new Map<string, Task[]>(); // indexed once: a lookup per lecture or exam must not scan every task
+  for (const x of tasks) {
+    if (x.parentId) (byParent.get(x.parentId) ?? byParent.set(x.parentId, []).get(x.parentId)!).push(x);
+    else if (x.source === "dlu" && x.fixed === "lecture" && x.section !== undefined) (lecturesBySection.get(x.section) ?? lecturesBySection.set(x.section, []).get(x.section)!).push(x);
+  }
   const seen = new Set<string>();
   const upserts: Task[] = [];
   const digest: Digest = { exams: [], assignments: [], rooms: [], moved: [], due: [], makeup: [], cancelled: [] };
@@ -125,7 +130,7 @@ export function materialize(items: Fetched, tasks: Task[], now = Date.now(), mul
   // It keeps its id, note and pin instead of being cancelled and re-added.
   const keys = new Set(items.map((i) => i.externalKey)), taken = new Set<string>();
   const dayOf = (ms: number) => new Date(ms).toDateString();
-  const orphanOf = (next: Task) => next.fixed !== "lecture" || next.section === undefined ? undefined : tasks.find((o) => o.source === "dlu" && o.fixed === "lecture" && o.section === next.section && !o.parentId && !o.deletedAt && !o.doneAt
+  const orphanOf = (next: Task) => next.fixed !== "lecture" || next.section === undefined ? undefined : lecturesBySection.get(next.section)?.find((o) => !o.deletedAt && !o.doneAt
     && o.upstreamKey !== undefined && !keys.has(o.upstreamKey) && !taken.has(o.id) && o.start !== undefined && o.start > now && dayOf(o.start) === dayOf(next.start!));
   for (const i of items) {
     seen.add(i.externalKey);
@@ -135,7 +140,7 @@ export function materialize(items: Fetched, tasks: Task[], now = Date.now(), mul
     let old = byKey.get(i.externalKey);
     if (!old) {
       const o = orphanOf(next);
-      if (o) { taken.add(o.id); seen.add(o.upstreamKey!); const m = { ...merge(o, next), upstreamKey: next.upstreamKey }; if (!same(o, m)) upserts.push(m, ...syncKids(m, tasks)); old = o; }
+      if (o) { taken.add(o.id); seen.add(o.upstreamKey!); const m = { ...merge(o, next), upstreamKey: next.upstreamKey }; if (!same(o, m)) upserts.push(m, ...syncKids(m, byParent)); old = o; }
     }
     if (old && old.upstreamKey !== i.externalKey) continue; // handled above
     if (!old) {
@@ -151,7 +156,7 @@ export function materialize(items: Fetched, tasks: Task[], now = Date.now(), mul
     } else {
       const merged = merge(old, next);
       if (!same(old, merged)) {
-        upserts.push(merged, ...syncKids(merged, tasks));
+        upserts.push(merged, ...syncKids(merged, byParent));
         if (merged.location && merged.location !== old.location && !merged.deletedAt && (merged.start ?? 0) > now && old.fixed) digest.rooms.push(merged);
         if (merged.fixed === "exam" && !merged.deletedAt && merged.start !== old.start && (merged.start ?? 0) > now) digest.moved.push(merged);
         if (!merged.fixed && !merged.doneAt && !merged.deletedAt && merged.deadline !== old.deadline && (merged.deadline ?? 0) > now) digest.due.push(merged);
@@ -183,7 +188,7 @@ export function materialize(items: Fetched, tasks: Task[], now = Date.now(), mul
   const exams = new Map(tasks.filter((t) => t.fixed === "exam" && t.source === "dlu").map((t) => [t.id, t]));
   for (const u of upserts) if (u.fixed === "exam") exams.set(u.id, u);
   const prepOf = new Map(tasks.filter((t) => t.id.startsWith("prep:")).map((t) => [t.id, t]));
-  const kids = (id: string) => tasks.filter((t) => t.parentId === id && !t.deletedAt && !t.doneAt).map((t) => t.id);
+  const kids = (id: string) => (byParent.get(id) ?? []).filter((t) => !t.deletedAt && !t.doneAt).map((t) => t.id);
   for (const e of exams.values()) {
     const old = prepOf.get(`prep:${e.id}`);
     // A prep is made once its exam is within the sync horizon; the exam itself is kept at any distance.
@@ -197,7 +202,7 @@ export function materialize(items: Fetched, tasks: Task[], now = Date.now(), mul
       const next = { ...old, deadline: want.deadline, effort: want.effort, maxSitting: want.maxSitting, title, vec: embed(title), forId: want.forId, course: want.course, cls: want.cls, guessMin: want.guessMin };
       upserts.push(next);
       if (old.deadline !== want.deadline || old.effort !== want.effort || old.maxSitting !== want.maxSitting) deletes.push(...kids(old.id)); // resplit at the new size
-      else upserts.push(...syncKids(next, tasks)); // renamed only: open sittings follow
+      else upserts.push(...syncKids(next, byParent)); // renamed only: open sittings follow
     } else if (!want && old && !old.deletedAt && !old.doneAt && (e.deletedAt || dropped.has(e.id))) {
       deletes.push(old.id, ...kids(old.id));
     }

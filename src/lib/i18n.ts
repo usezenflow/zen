@@ -32,6 +32,7 @@ const S = {
   learnDue: "Mình nhớ rồi, việc kiểu này lần sau sẽ hẹn hạn như vậy",
   learnPlace: "Mình nhớ chỗ này rồi, việc giống vậy sẽ ghi sẵn",
   learnKind: "Mình nhớ rồi, việc kiểu này sẽ xếp vào loại đó",
+  learnedShift: "Nhớ rồi: việc kiểu này hợp buổi {to} hơn buổi {from}", // a move across parts: what zen learned, naming both ends
   learnedAvoid: "Mình sẽ bớt xếp việc buổi {time}", // time: a part word (partAt)
   avoidGone: "Mình quên giờ {a}:00",
   synced: "Lịch học vừa đổi, mình đã dời {n} việc",
@@ -233,6 +234,7 @@ const S = {
   nearest: "Gần nhất là {title}, {when}",
   nothingYet: "Chưa có gì",
   startLab: "Bắt đầu",
+  delay15: "Dời 15p", // the now card: not ready yet, the block starts 15 minutes later
   laterBtn: "Để sau", // the now card's second action: logs it as later, and the next card shows (calm.html "Now, ready")
   overrunQ: "Xong chưa?", // a block ended and nothing is ticked: one calm question (magic.html 7p)
   overLab: "Hết giờ, {time}", // calm.html "Hết giờ, 15:00": the now card's label once the block's end passed unticked
@@ -390,9 +392,9 @@ const S = {
   memory: "Mình nhớ",
   fromTime: "Từ {t}",
   forgotRule: "Mình đã quên",
-  causeAt: "Vì {title} vào {time}",
-  causeNew: "Vì trường thêm {title} {time}",
-  causeMoved: "Vì trường dời {title} sang {time}",
+  causeAt: "Trùng với {title} lúc {time}",
+  causeNew: "Trùng với {title} {time}, trường vừa thêm",
+  causeMoved: "Trùng với {title}, trường vừa dời sang {time}",
   causeDue: "Vì hạn {title} đổi sang {when}",
   causeRule: "Vì bạn dặn: {text}",
   causeKnock: "Kéo theo",

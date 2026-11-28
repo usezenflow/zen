@@ -94,7 +94,7 @@ it("swipe done marks the task and undo reverts", async () => {
   expect(JSON.parse(db.kv.get("stats.queue") ?? "[]")).toHaveLength(0); // the undone done's stat row is gone too
 });
 
-import { futureDlu, moveMine, removeImported } from "./apply";
+import { futureDlu, moveMine, removeImported, timetableScope } from "./apply";
 import { overlaps, keepBoth, pendingOverlaps } from "./overlap";
 
 const T = (o: Partial<Task>): Task => ({ id: "x", title: "x", kind: "study", source: "user", effort: 60, createdAt: NOW, ...o });
@@ -326,7 +326,7 @@ it("a move's cause is the new class over its old slot", async () => {
   await ingest([lec], [], NOW + 1000);
   const m = (await loadMoves()).find((x) => x.id === read.id)!;
   expect(m.from).toBe(s0);
-  expect(plain(m.cause!)).toMatch(/^Vì trường thêm Tiết bù /);
+  expect(plain(m.cause!)).toMatch(/^Trùng với Tiết bù .*trường vừa thêm$/);
 });
 
 it("a repeat with no said clock keeps no 09:00 start: its occurrences open at the day's start", async () => {
@@ -523,12 +523,12 @@ describe("said times, edits, replans, causes", () => {
     const read = mine("Read")[0], s0 = read.start!;
     const lec = (start: number): Task => ({ id: "lec", title: "Tiết bù", kind: "study", source: "dlu", fixed: "lecture", effort: 90, start, end: start + 90 * 60_000, createdAt: NOW });
     await ingest([lec(s0 - 1800_000)], [], NOW + 1000);
-    expect(plain((await loadMoves()).find((x) => x.id === read.id)!.cause!)).toMatch(/^Vì trường thêm Tiết bù /);
+    expect(plain((await loadMoves()).find((x) => x.id === read.id)!.cause!)).toMatch(/^Trùng với Tiết bù .*trường vừa thêm$/);
     const at1 = db.tasks.get(read.id).start!;
     await ingest([lec(at1 - 1800_000)], [], NOW + 2000);
     const m2 = (await loadMoves()).filter((x) => x.id === read.id).at(-1)!;
     expect(m2.from).toBe(at1);
-    expect(plain(m2.cause!)).toMatch(/^Vì trường dời Tiết bù sang /);
+    expect(plain(m2.cause!)).toMatch(/^Trùng với Tiết bù, trường vừa dời sang /);
     // a due-date change by the user (an LMS upsert would look the same to the transaction)
     await apply([{ op: "create", title: "Essay", kind: "study", effortMinutes: 60, deadline: iso(clock(9, 12)) }], NOW + 3000);
     const es = mine("Essay")[0];
@@ -710,7 +710,7 @@ it("liveEdit teaches from where the task was before the wheel, and the toast say
   const r = await liveEdit("z", { when: NOW + 8 * H }, NOW + 20, 50);
   const left = (db.model?.left ?? []).map((x: { hour: number }) => x.hour);
   expect(left).toEqual([new Date(NOW + 6 * H).getHours() + new Date(NOW + 6 * H).getMinutes() / 60]); // one drag, from the start, not the held 7h
-  expect(r?.sub).toContain(t("learnedAvoid", { time: partAt(new Date(NOW + 6 * H).getHours()) })); // the part, not the clock
+  expect(r?.sub).toContain(t("learnedShift", { to: partAt(new Date(NOW + 8 * H).getHours()), from: partAt(new Date(NOW + 6 * H).getHours()) })); // the parts, not the clock
 });
 
 it("liveEdit holds a due date at once and clears it with ''", async () => {
@@ -1084,4 +1084,15 @@ it("a task made longer never overlaps the one placed right after it", async () =
   const [a, b] = ["a", "b"].map((id) => db.tasks.get(id) as Task);
   expect(a.end! - a.start!).toBe(90 * M);
   expect(a.end! <= b.start! || b.end! <= a.start!).toBe(true);
+});
+
+it("a timetable change scopes the replan to the clash, a day around it and what waits, not the calendar", async () => {
+  const D = 24 * H;
+  for (let i = 0; i < 8; i++) db.tasks.set(`d${i}`, plan(`d${i}`, NOW + (i + 1) * D, 60)); // one task a day, days 1-8
+  db.tasks.set("w", { ...plan("w", 0, 60), start: undefined, end: undefined } as Task); // waiting for a time
+  const hit = { start: NOW + 3 * D - H, end: NOW + 3 * D + 2 * H }; // a class over day 3
+  const scope = (await timetableScope([hit], [], 1, NOW))!;
+  expect([...scope].sort()).toEqual(["d1", "d2", "d3", "w"]); // d2 is the hit day (day 3), d1 and d3 its neighbours (days 2 and 4)
+  expect(await timetableScope([{ start: NOW + 40 * D, end: NOW + 40 * D + H }], [], 1, NOW)).toEqual(["w"]); // no clash: only what waits
+  expect(await timetableScope(Array.from({ length: 8 }, (_, i) => ({ start: NOW + (i + 1) * D, end: NOW + (i + 1) * D + H })), [], 1, NOW)).toBeUndefined(); // most of the calendar: a whole replan
 });

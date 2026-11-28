@@ -31,7 +31,7 @@ const parseMicro = (v: string | null): Micro | null => { try { return v ? JSON.p
 // calm.html "Hết giờ": a block whose end passed unticked; Thêm 15 phút and Chuyển việc replace the usual buttons.
 // onKind: the kind chip's tap, with the chip's window top and bottom so the caller can open the kind menu beside it.
 export type KindPick = (task: Task, top: number, bottom: number) => void;
-export function NowCard({ card, onDone, onStart, onLater, onMicroRest, onMicro, onKind, onExtend, over, still }: { still?: boolean; card: Card; onDone: () => void; onStart?: () => void; onLater?: () => void; onMicroRest?: (minutes: number) => void; onMicro?: (id?: string) => void; onKind?: KindPick; onExtend?: () => void; over?: { next?: Task } }) {
+export function NowCard({ card, onDone, onStart, onDelay, onOpen, onLater, onMicroRest, onMicro, onKind, onExtend, over, still }: { still?: boolean; card: Card; onDone: () => void; onStart?: () => void; onDelay?: () => void; onOpen?: () => void; onLater?: () => void; onMicroRest?: (minutes: number) => void; onMicro?: (id?: string) => void; onKind?: KindPick; onExtend?: () => void; over?: { next?: Task } }) {
   const th = useTheme();
   const [now, setNow] = useState(() => Date.now());
   const [micro, setMicro] = useState<Micro | null>(null);
@@ -54,12 +54,13 @@ export function NowCard({ card, onDone, onStart, onLater, onMicroRest, onMicro, 
   const moving = !going && !task.fixed && !card.gap && !!onLater;
   const microOk = !going && !task.fixed && !card.gap && end - start >= 60 * 60000; // under an hour is short enough to just start
   // Three pills do not fit a phone with labels: the Dời one goes icon-only, as a 54px round glass.
-  const trio = moving && microOk && !mic && !!onStart;
+  const trio = moving && microOk && !mic && !!onDelay;
   const big = mic ? (micDone ? t("microFull", { n: MICRO_MIN }) : t("nMin", { n: left })) : going ? t("nMin", { n: mins }) : hhmm(start);
   const small = mic ? (micDone ? t("microSub") : t("until", { time: hhmm(mic.endsAt) })) : going ? t("until", { time: hhmm(end) }) : card.gap ? t("gapFree", { free: card.gap }) : t("nMin", { n: mins });
   return (<>
     <View style={[s.art, { backgroundColor: th.chip }]}>
       <View style={StyleSheet.absoluteFill}><TypeArt type={artOf(task)} w={264} h={220} seed={seedOf(task.id)} drift={!still} /></View>
+      {onOpen && <Tap onPress={onOpen} testID="nowOpen" accessibilityRole="button" accessibilityLabel={task.title} style={StyleSheet.absoluteFill} />}
       <View style={s.head}>
         <Text numberOfLines={1} style={[s.lab, { color: th.onart, flexShrink: 1 }]}>{over ? t("overLab", { time: hhmm(end) }) : t(going || mic ? "doingNow" : "nextUp")}</Text>
         {onKind && !card.gap && <KindChip task={task} onKind={onKind} />}
@@ -68,7 +69,7 @@ export function NowCard({ card, onDone, onStart, onLater, onMicroRest, onMicro, 
       <View style={s.foot}>
         {over ? <View style={s.overActs}>
           <Tap onPress={onExtend} scale={0.94} accessibilityRole="button" accessibilityLabel={t("overExtend")} style={[s.start, s.overBtn, s.solid2, { backgroundColor: th.ink }]}><Icon name="plus" size={18} color={th.bg} /><Text style={[s.startT, s.primaryT, { color: th.bg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t("overExtend")}</Text></Tap>
-          <Tap onPress={onLater} scale={0.94} accessibilityRole="button" accessibilityLabel={t("overMove")} style={[s.glass, s.start, s.overBtn]}><Icon name="right" size={20} color="#fff" /><Text style={s.startT} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t("overMove")}</Text></Tap>
+          <Tap onPress={onLater} scale={0.94} accessibilityRole="button" accessibilityLabel={t("overMove")} style={[s.glass, s.start, s.overBtn]}><Icon name="sync" size={20} color="#fff" /><Text style={s.startT} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t("overMove")}</Text></Tap>
         </View> : <>
         <View style={s.row1}>
         <View style={s.meter}>
@@ -88,7 +89,7 @@ export function NowCard({ card, onDone, onStart, onLater, onMicroRest, onMicro, 
             {onStart && <Tap onPress={() => { saveMicro(null); onStart(); }} scale={0.94} accessibilityRole="button" accessibilityLabel={t("microGo")} style={[s.glass, s.start, s.primary, { backgroundColor: th.ink }]}><Icon name="play" size={22} color={th.bg} /><Text style={[s.startT, s.primaryT, { color: th.bg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{t("microGo")}</Text></Tap>}
           </> : <>
             {moving && <Tap onPress={onLater} scale={0.94} accessibilityRole="button" accessibilityLabel={t("laterBtn")} style={[s.glass, s.start, s.soft, trio && s.iconOnly]}><Icon name="clock" size={22} color="#fff" />{!trio && <Text style={s.startT} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{t("laterBtn")}</Text>}</Tap>}
-            {moving && onStart && <Tap onPress={onStart} scale={0.94} accessibilityRole="button" accessibilityLabel={t("startLab")} style={[s.solid2, s.start, { backgroundColor: th.ink }]}>{!trio && <Icon name="play" size={22} color={th.bg} />}<Text style={[s.startT, s.primaryT, { color: th.bg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{t("startLab")}</Text></Tap>}
+            {moving && onDelay && <Tap onPress={onDelay} scale={0.94} accessibilityRole="button" accessibilityLabel={t("delay15")} style={[s.solid2, s.start, { backgroundColor: th.ink }]}>{!trio && <Icon name="plus" size={22} color={th.bg} />}<Text style={[s.startT, s.primaryT, { color: th.bg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{t("delay15")}</Text></Tap>}
             {microOk && !mic && <Tap onPress={() => { const at0 = Date.now(); saveMicro({ id: task.id, startedAt: at0, endsAt: at0 + MICRO_MIN * 60000 }); }} scale={0.94} accessibilityRole="button" accessibilityLabel={t("microBtn", { n: MICRO_MIN })} style={[s.glass, s.start]}>{!trio && <Icon name="play" size={22} color="#fff" />}<Text style={s.startT} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{t("microBtn", { n: MICRO_MIN })}</Text></Tap>}
           </>}
         </View>
@@ -250,7 +251,6 @@ export function Story({ moves, now, onClose, onUndo, onKeep, onApply }: { moves:
                 <Text style={[s.mt, { color: th.ink }]}>{m.title}</Text>
                 <View style={s.ft}>
                   <Text style={[s.fr, { color: th.muted, textDecorationLine: "line-through" }]}>{when(m.from, now)}</Text>
-                  <Icon name="right" size={18} color={th.ink} w={2} />
                   <Text style={[s.fr, { color: th.ink, fontFamily: ff("500") }]}>{when(m.to, now)}</Text>
                 </View>
                 {r && <Text style={[s.rs, { color: th.muted }]}>{bolded(reasonText(r, true), { color: th.ink })}</Text>}

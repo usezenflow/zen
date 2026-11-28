@@ -11,7 +11,7 @@ export type Util = (p: Piece, start: number, ends: End[]) => number;
 // utilAll scores every cell of cells(p, now) at once, index-aligned; util stays for off-grid starts.
 export interface Env { zen?: Partial<Record<ZenRule, number>> /* zenWeights (zen.ts), soft: weekend, after 22:00, a deadline with under 1.5 days to spare */; behind?: Map<string, number> /* behindOf per family: ordered first, boosted */; areaBoost?: Map<string, number> /* per piece id: 0.5 * underServed of its area (policy.ts) */; busy: Busy[]; fixedEnds: End[]; now: number; util: Util; utilAll?: (p: Piece, ends: End[]) => ArrayLike<number>; bounds?: Bounds; rest?: Rest; cap?: (day: number) => number /* hours a day may carry before the load hinge; 6 when absent */; exempt?: (p: Piece, day: number) => boolean /* prep for an exam the next day: scored cold, not capped */; lec?: Set<Busy> /* lecture and exam busy blocks: half-hour load */ }
 /** Lecture and exam ends, and the rest (ms) own work leaves after each (afterBuffer, learned). */
-export interface Rest { classEnds: number[]; buffer: number }
+export interface Rest { classEnds: number[] /* ascending */; buffer: number }
 /** An accepted search move that raised the best score; policy.ts turns these into narrated Steps. */
 export interface LogEntry { kind: "place" | "swap" | "reinsert" | "chain" | "day"; ids: string[]; gain: number; day?: number }
 export interface Solved { starts: Map<string, number>; score: number; greedyScore: number; log: LogEntry[] }
@@ -60,9 +60,16 @@ export const backToBack = (a: { start: number; end: number }, b: { start: number
   return y.start - x.end >= 0 && y.start - x.end <= BATCH_GAP;
 };
 
+/** The latest class end at or before s (-Infinity when none); ends are ascending, so one binary search, not a scan per cell. */
+const endedBefore = (ends: number[], s: number) => {
+  let lo = 0, hi = ends.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (ends[m] <= s) lo = m + 1; else hi = m; }
+  return lo ? ends[lo - 1] : -Infinity;
+};
+
 /** Hard: own flexible work does not start within the rest after a lecture or exam ends. A piece the user set by hand, or held, is not held back. */
 export const afterClass = (p: Piece, s: number, rest?: Rest) =>
-  !!rest && rest.buffer > 0 && !p.lock && !p.task.userEdited?.includes("start") && rest.classEnds.some((e) => s >= e && s < e + rest.buffer);
+  !!rest && rest.buffer > 0 && !p.lock && !p.task.userEdited?.includes("start") && endedBefore(rest.classEnds, s) > s - rest.buffer;
 
 export function cells(p: Piece, now: number, rest?: Rest): number[] {
   if (p.lock) return [p.prior!];
@@ -257,8 +264,8 @@ export function solve(pieces: Piece[], env: Env, seed = 1): Solved {
   // Only pieces with a choice are searched: a held piece has one cell, so a small change stays a small, repeatable search.
   const free = pieces.map((_, i) => i).filter((i) => cs[i].length > 1), nf = free.length;
   // A fixed budget, not a clock: the same pieces always get the same search, so a replan with nothing new moves nothing
-  // on any phone. ~1000 steps is ~20 ms on a laptop for 40 tasks.
-  const iters = Math.min(1000, 40 * nf);
+  // on any phone. 400 steps polish the greedy pass (1000 cost ~250 ms on a laptop with a full term of lectures, seconds on a phone).
+  const iters = Math.min(400, 40 * nf);
   let bestS = S, bestScore = cur;
   for (let it = 0; it < iters; it++) {
     if (Date.now() - t0 > SOLVE.capMs) break; // a stalled device only: the greedy pass is already clash-free, search only polishes it

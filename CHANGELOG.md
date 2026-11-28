@@ -1,5 +1,19 @@
 # zen
 
+## 26.1.8
+
+### Patch Changes
+
+- Sắp xếp lại nhanh hơn nhiều: việc tra cứu hàng chục buổi học và việc tìm chỗ trống được làm gọn, màn "Đang sắp xếp" giữ ngắn hơn và chỉ hiện khi thật sự có việc được dời
+- Đổi giờ hay kéo dài một việc không còn xếp lại cả lịch: chỉ những việc bị đè và việc đang chờ giờ được xếp lại; dời hạn nộp ra xa hơn cũng vậy
+- Lịch học đổi thì chỉ xếp lại những ngày bị đụng và một ngày xung quanh, không xếp lại cả lịch (lần đầu có thời khóa biểu vẫn xếp toàn bộ)
+- Thông báo sau khi dời việc nói rõ zen nhớ gì ("hợp buổi tối hơn buổi sáng") thay vì chỉ nói bớt xếp buổi cũ
+- Lý do dời việc nói thẳng xung đột: "Trùng với {việc} lúc {giờ}" thay vì "Vì …"
+- Chạm vào thẻ "Đang làm" hay "Tiếp theo" để mở chi tiết và sửa việc
+- Bỏ nút "Bắt đầu" trên thẻ, thay bằng "Dời 15p" khi chưa sẵn sàng; việc chỉ cần đánh dấu xong
+- Widget có màu chuyển sáng hơn, khớp với thẻ trong ứng dụng
+- Bỏ mũi tên phải ở chỗ báo việc đã dời; "Chuyển việc" dùng biểu tượng đồng bộ
+
 ## 26.1.7
 
 ### Patch Changes

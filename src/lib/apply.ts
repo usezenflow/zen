@@ -440,7 +440,7 @@ async function act(w: Work, a: Action, refs = new Map<string, string>()) {
         if (from.start !== undefined && from.start !== when && !sameClock && !nudge) {
           w.log("drag", tk, { fromStart: from.start, fromEnd: from.end, toStart: when });
           // Only a move across parts says "avoid": inside one part (20h to 21h) it is logistics, so no line and no lesson on the part (policy learn).
-          if (partIdx(new Date(from.start).getHours()) !== partIdx(new Date(when).getHours())) w.sub = t("learnedAvoid", { time: partAt(new Date(from.start).getHours()) });
+          if (partIdx(new Date(from.start).getHours()) !== partIdx(new Date(when).getHours())) w.sub = t("learnedShift", { to: partAt(new Date(when).getHours()), from: partAt(new Date(from.start).getHours()) });
         }
         if (!(a.effortMinutes && (from.start ?? tk.start) === when)) w.toast = t("moved", { title: next.title, time: at12(when, now) }); // a length changed on the same start keeps "resized"; one line for a move, a day change or a put-back alike
       }
@@ -498,6 +498,19 @@ export const waiting = (all: Task[], now = Date.now()) => {
   return all.filter((x) => !x.fixed && !x.doneAt && !x.deletedAt && x.start === undefined && !parents.has(x.id) && !(x.rrule && (x.deadline ?? x.notAfter ?? Infinity) <= now)
     && (x.deadline ?? x.notAfter ?? Infinity) > now && (x.notBefore ?? now) < now + (x.source === "dlu" || x.forId !== undefined || x.userDay ? 30 : 7) * DAY);
 };
+
+/** Which tasks a timetable change may move: what overlaps a changed class or exam, the tasks waiting for a time, and the neighbours within `days` of a clash
+ *  (a light cascade). undefined when that is most of the calendar anyway: a whole replan. */
+export async function timetableScope(spans: { start: number; end: number }[], ids: string[], days = 1, now = Date.now()): Promise<string[] | undefined> {
+  const all = await store.allTasks();
+  const flex = all.filter((x) => !x.fixed && !x.doneAt && !x.deletedAt && x.start !== undefined && x.end !== undefined && x.end > now);
+  const live = spans.filter((b) => b.end > now);
+  const hit = flex.filter((x) => live.some((b) => x.start! < b.end && b.start < x.end!));
+  const hitDays = hit.map((x) => dayStart(x.start!));
+  const near = hitDays.length ? flex.filter((x) => hitDays.some((d) => Math.abs(dayStart(x.start!) - d) <= days * DAY)) : [];
+  const scope = new Set([...hit, ...near].map((x) => x.id).concat(ids, waiting(all, now).map((x) => x.id)));
+  return flex.length && scope.size > 0.6 * flex.length ? undefined : [...scope];
+}
 
 /** A transaction's options. `cause` plans (none plans nothing); `dry` plans but writes nothing; `self`: moves are the user's own. */
 type TxOpts = { cause?: Cause; self?: boolean; quiet?: boolean; veil?: boolean /* false: plans silently (a series topped up in the background) */; dry?: boolean; fill?: boolean; plan?: Opts; text?: (d: Diff | undefined, w: Work) => string | undefined };
@@ -594,13 +607,18 @@ async function transactRun(now: number, mutate: (w: Work) => Promise<void> | voi
     }
     // The slots the user just set tasks off: a flexible task is not knocked back into one (soft, see value.ts moveCost).
     const avoid = w.events.filter((e) => e.type === "drag" && e.data?.fromStart !== undefined && e.data?.fromEnd !== undefined).map((e) => ({ from: Number(e.data!.fromStart), to: Number(e.data!.fromEnd) }));
-    const only = w.only ?? (waits ? waitIds : undefined);
+    // A light time edit (no class or exam under it) re-places only what its new slot displaces and what waits for a time: not the whole calendar.
+    const light = cause === "time-edit" && !clashes.length && set.length > 0 && !w.only;
+    // A due date that moved later (or was cleared, or not changed at all) adds no pressure: only those tasks are planned again, the rest of the calendar holds.
+    const dl = cause === "deadline" && !o.dry && !clashes.length && !w.only ? [...w.tasks.values()].filter((x) => before.has(x.id) && before.get(x.id)!.deadline !== x.deadline) : undefined;
+    const eased = !!dl && dl.every((x) => { const d0 = before.get(x.id)!.deadline; return d0 !== undefined && (x.deadline === undefined || x.deadline >= d0); });
+    const only = w.only ?? (waits ? waitIds : eased ? dl!.map((x) => x.id).concat(waiting([...w.tasks.values()], now).map((x) => x.id)) : light ? [...w.tasks.values()].filter((x) => !set.some((a) => a.id === x.id) && !x.fixed && span(x) && set.some((a) => x.start! < a.end! && a.start! < x.end!)).map((x) => x.id).concat(waiting([...w.tasks.values()], now).map((x) => x.id)) : undefined);
     if (!o.dry && o.veil !== false) { // every real replan (create, edit, clash, new timetable, delete, early done) shows its steps; the veil draws before the plan holds the thread (no frame loop under tests)
       mark.on = true; thinkBy(1); thinkAt = Date.now();
       // Paced only where the veil can draw (a browser frame): under tests the plan runs at once.
       const paced = typeof requestAnimationFrame === "function";
       const frame = () => (paced ? new Promise<void>((go) => requestAnimationFrame(() => setTimeout(go, 0))) : Promise.resolve());
-      const step = () => (paced ? new Promise<void>((go) => setTimeout(go, 180)) : Promise.resolve());
+      const step = () => (paced ? new Promise<void>((go) => setTimeout(go, 90)) : Promise.resolve());
       // What is really being done, one line each, so the wait is never empty. The solve that follows blocks the thread: its line is drawn first.
       const live = [...w.tasks.values()].filter((x) => !x.deletedAt && !x.doneAt && inPlanWindow(x, now));
       const fixedN = live.filter((x) => x.fixed).length, changed = [...w.tasks.values()].filter((x) => !before.has(x.id) || before.get(x.id)!.start !== x.start || before.get(x.id)!.deadline !== x.deadline || before.get(x.id)!.deletedAt !== x.deletedAt || before.get(x.id)!.doneAt !== x.doneAt);
@@ -662,8 +680,8 @@ async function transactRun(now: number, mutate: (w: Work) => Promise<void> | voi
     else if (pulled.length > 1) w.sub = t("pulledInN", { n: pulled.length, part: partAt(new Date(diff.placed.find((p) => p.id === pulled[0])!.start).getHours()) });
   }
 
-  // The veil holds at least a second, so a quick plan never flickers it; shortcut: a plan longer than ~1.4 s runs past the 1.8 s cap, unpaced.
-  if (thinkAt !== undefined && typeof requestAnimationFrame === "function") { const left = thinkAt + 1000 - Date.now(); if (left > 0) await new Promise<void>((go) => setTimeout(go, left)); }
+  // The veil holds a beat (0.4 s), so a quick plan never flickers it; shortcut: a plan longer than that runs unpaced.
+  if (thinkAt !== undefined && typeof requestAnimationFrame === "function") { const left = thinkAt + 400 - Date.now(); if (left > 0) await new Promise<void>((go) => setTimeout(go, left)); }
   const changed = [...w.tasks.values()].filter((x) => before.get(x.id) !== x);
   const lost =(diff?.unplaced ?? []).map((u) => before.get(u.id)).filter((x): x is Task => !!x && x.start !== undefined && x.start > now);
   const extra = { moves: w.moves, clashes, lost };
