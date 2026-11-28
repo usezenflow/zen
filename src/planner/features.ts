@@ -1,12 +1,12 @@
 import type { Kind, Task } from "../lib/types";
 import { PART_NAMES } from "../lib/parts";
-import { D, KINDS, partIdx } from "./linucb";
+import { D, DOW0, KINDS, partIdx } from "./linucb";
 
 export { D, KINDS, partIdx };
 export const MIN = 60000;
 export const HOUR = 3600000;
 export const DAY = 86400000;
-export const I_AFTER = 4 + KINDS.length, I_ENERGY = I_AFTER + KINDS.length, I_SIM = I_ENERGY + 1;
+export const I_AFTER = 4 + KINDS.length, I_ENERGY = I_AFTER + KINDS.length, I_SIM = I_ENERGY + 1, I_DOW = DOW0;
 
 export const hourOf = (t: number) => { const d = new Date(t); return d.getHours() + d.getMinutes() / 60; };
 export const dayStart = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -46,7 +46,7 @@ export const simAt = (nb: Nb[], h: number) => {
   return w ? s / w : 0;
 };
 
-// x = [1, weekend, busy, due, kind(K), after(K), energy, similar], D wide
+// x = [1, weekend, busy, due, kind(K), after(K), energy, similar, weekday(7)], D wide
 export function features(t: Task, start: number, c: FeatCtx): number[] {
   const x = new Array(D).fill(0);
   const d = new Date(start);
@@ -62,5 +62,6 @@ export function features(t: Task, start: number, c: FeatCtx): number[] {
   if (best) x[I_AFTER + KINDS.indexOf(best.kind)] = 1;
   x[I_ENERGY] = energy(h, c.peak);
   x[I_SIM] = simAt(c.nb, h);
+  x[I_DOW + d.getDay()] = 1;
   return x;
 }

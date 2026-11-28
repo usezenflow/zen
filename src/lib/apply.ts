@@ -1,7 +1,7 @@
 import { NLU_KEY, contextVec, learnDeadline, learnDuration, learnKind, learnLocation, learnTitle, parseNluLearned, refreshSampleContext, type NluLearned } from "./nlu/learn";
 import { learn, missedReplan, outcome, plan, type Model, type Opts } from "../planner";
 import { GRACE, holding } from "../planner/policy";
-import { dayGone } from "../planner/place";
+import { RIPPLE, dayGone, type Win } from "../planner/place";
 import { partIdx } from "../planner/features";
 import { skipPrep } from "../planner/prep";
 import { cosine, effort, forgetWhen as forgetLearned, settleHyp as settleLearned, slipOf } from "../planner/habits";
@@ -45,6 +45,7 @@ export interface Result { toast: string; sub?: string; changed: boolean; undo: (
   once?: () => Promise<void> }
 
 interface Work {
+  rung?: number; // the ripple ring that settled the plan (1 = its own days); undefined when it was planned whole or scoped
   timed: Set<string>; // tasks given a time by hand in this transaction, whether or not they had one before (a drag needs a place to come from)
   tasks: Map<string, Task>;
   model: Model;
@@ -499,21 +500,24 @@ export const waiting = (all: Task[], now = Date.now()) => {
     && (x.deadline ?? x.notAfter ?? Infinity) > now && (x.notBefore ?? now) < now + (x.source === "dlu" || x.forId !== undefined || x.userDay ? 30 : 7) * DAY);
 };
 
-/** Which tasks a timetable change may move: what overlaps a changed class or exam, the tasks waiting for a time, and the neighbours within `days` of a clash
- *  (a light cascade). undefined when that is most of the calendar anyway: a whole replan. */
-export async function timetableScope(spans: { start: number; end: number }[], ids: string[], days = 1, now = Date.now()): Promise<string[] | undefined> {
-  const all = await store.allTasks();
+/** A change's wavefront. Ring 0: what overlaps it or sits within 90 min of it (halo, batching and "after" couple neighbours), in its own days;
+ *  ring 1 widens by a day, ring 2 by three. What waits for a time is always in. undefined: that is most of the calendar anyway (plan it whole). */
+export type Span = { start: number; end: number };
+export const RINGS = 3;
+export const REACH = [0, 1, 3], NEAR = 90 * 60_000;
+export function rippleScope(all: Task[], spans: Span[], ids: string[], ring: number, now = Date.now()): { ids: string[]; win: Win } | undefined {
   const flex = all.filter((x) => !x.fixed && !x.doneAt && !x.deletedAt && x.start !== undefined && x.end !== undefined && x.end > now);
   const live = spans.filter((b) => b.end > now);
-  const hit = flex.filter((x) => live.some((b) => x.start! < b.end && b.start < x.end!));
-  const hitDays = hit.map((x) => dayStart(x.start!));
-  const near = hitDays.length ? flex.filter((x) => hitDays.some((d) => Math.abs(dayStart(x.start!) - d) <= days * DAY)) : [];
-  const scope = new Set([...hit, ...near].map((x) => x.id).concat(ids, waiting(all, now).map((x) => x.id)));
-  return flex.length && scope.size > 0.6 * flex.length ? undefined : [...scope];
+  const reach = REACH[Math.min(ring, REACH.length - 1)] * DAY;
+  const lo = live.length ? Math.min(...live.map((b) => b.start)) : now, hi = live.length ? Math.max(...live.map((b) => b.end)) : now;
+  const near = (x: Task) => live.some((b) => x.start! < b.end + NEAR + reach && b.start - NEAR - reach < x.end!);
+  const scope = new Set(flex.filter(near).map((x) => x.id).concat(ids, waiting(all, now).map((x) => x.id)));
+  if (flex.length && scope.size > 0.6 * flex.length) return undefined;
+  return { ids: [...scope], win: { from: dayStart(lo - reach), to: dayStart(hi + reach) + DAY } };
 }
 
 /** A transaction's options. `cause` plans (none plans nothing); `dry` plans but writes nothing; `self`: moves are the user's own. */
-type TxOpts = { cause?: Cause; self?: boolean; quiet?: boolean; veil?: boolean /* false: plans silently (a series topped up in the background) */; dry?: boolean; fill?: boolean; plan?: Opts; text?: (d: Diff | undefined, w: Work) => string | undefined };
+type TxOpts = { ripple?: { spans: Span[]; ids: string[] } /* what the change touched: plan its wavefront, widening only while the audit finds a bad slot */; cause?: Cause; self?: boolean; quiet?: boolean; veil?: boolean /* false: plans silently (a series topped up in the background) */; dry?: boolean; fill?: boolean; plan?: Opts; text?: (d: Diff | undefined, w: Work) => string | undefined };
 
 /** Runs one mutation, optionally replans, mirrors to the calendar and persists. One call is one undo group. */
 function transact(now: number, mutate: (w: Work) => Promise<void> | void, o: TxOpts = {}): Promise<Result> {
@@ -613,23 +617,52 @@ async function transactRun(now: number, mutate: (w: Work) => Promise<void> | voi
     const dl = cause === "deadline" && !o.dry && !clashes.length && !w.only ? [...w.tasks.values()].filter((x) => before.has(x.id) && before.get(x.id)!.deadline !== x.deadline) : undefined;
     const eased = !!dl && dl.every((x) => { const d0 = before.get(x.id)!.deadline; return d0 !== undefined && (x.deadline === undefined || x.deadline >= d0); });
     const only = w.only ?? (waits ? waitIds : eased ? dl!.map((x) => x.id).concat(waiting([...w.tasks.values()], now).map((x) => x.id)) : light ? [...w.tasks.values()].filter((x) => !set.some((a) => a.id === x.id) && !x.fixed && span(x) && set.some((a) => x.start! < a.end! && a.start! < x.end!)).map((x) => x.id).concat(waiting([...w.tasks.values()], now).map((x) => x.id)) : undefined);
+    // Paced only where the veil can draw (a browser frame): under tests the plan runs at once.
+    const paced = typeof requestAnimationFrame === "function" && !o.dry && o.veil !== false;
+    const frame = () => (paced ? new Promise<void>((go) => requestAnimationFrame(() => setTimeout(go, 0))) : Promise.resolve());
+    const step = () => (paced ? new Promise<void>((go) => setTimeout(go, 90)) : Promise.resolve());
+    const say = (line: string) => { if (paced) narration.set([...narrated, line]); }; // one more line of what zen is doing, shown while the veil is up
+    const own = (a: Task) => [a, before.get(a.id)].flatMap((x) => (x && span(x) ? [{ start: x.start!, end: x.end! }] : []));
+    const ripple = o.ripple ?? (light ? { spans: set.flatMap(own), ids: [] as string[] } : eased ? { spans: dl!.flatMap(own), ids: dl!.map((x) => x.id) } : undefined);
     if (!o.dry && o.veil !== false) { // every real replan (create, edit, clash, new timetable, delete, early done) shows its steps; the veil draws before the plan holds the thread (no frame loop under tests)
       mark.on = true; thinkBy(1); thinkAt = Date.now();
-      // Paced only where the veil can draw (a browser frame): under tests the plan runs at once.
-      const paced = typeof requestAnimationFrame === "function";
-      const frame = () => (paced ? new Promise<void>((go) => requestAnimationFrame(() => setTimeout(go, 0))) : Promise.resolve());
-      const step = () => (paced ? new Promise<void>((go) => setTimeout(go, 90)) : Promise.resolve());
       // What is really being done, one line each, so the wait is never empty. The solve that follows blocks the thread: its line is drawn first.
       const live = [...w.tasks.values()].filter((x) => !x.deletedAt && !x.doneAt && inPlanWindow(x, now));
       const fixedN = live.filter((x) => x.fixed).length, changed = [...w.tasks.values()].filter((x) => !before.has(x.id) || before.get(x.id)!.start !== x.start || before.get(x.id)!.deadline !== x.deadline || before.get(x.id)!.deletedAt !== x.deletedAt || before.get(x.id)!.doneAt !== x.doneAt);
       narration.set([t("thinkRead", { n: live.length - fixedN, f: fixedN })]); await frame();
-      narration.set([...narrated, changed.length === 1 ? t("thinkOne", { title: changed[0].title }) : t("thinkMany", { n: Math.max(1, changed.length) })]); await step();
-      narration.set([...narrated, t("thinkSearch")]); await step();
+      // Why it is planning at all, in the words of the cause: what was set, what clashes, what freed time.
+      const c0 = changed[0], other = clashes[0]?.fixed.title;
+      const why = cause === "conflict" && c0 && other ? t("thinkClash", { title: c0.title, other })
+        : cause === "time-edit" && c0?.start !== undefined ? t("thinkTime", { title: c0.title, time: at12(c0.start, now) })
+        : cause === "deadline" && c0 ? t("thinkDue", { title: c0.title })
+        : cause === "create" && c0 ? t("thinkNew", { title: c0.title })
+        : cause === "kind-change" && c0 ? t("thinkKind", { title: c0.title })
+        : (cause === "early-done" || cause === "delete") && c0 ? t("thinkFree", { title: c0.title })
+        : cause === "timetable" ? t("thinkSync", { n: Math.max(1, changed.length) })
+        : changed.length === 1 ? t("thinkOne", { title: changed[0].title }) : t("thinkMany", { n: Math.max(1, changed.length) });
+      say(why); await step();
+      if (!ripple) { say(t("thinkSearch")); await step(); }
     }
     const extras = await planExtras([...w.tasks.values()], w.events, now); // the balance areas and the evidence-based rules: neutral until configured or proven
     // An elapsed task that is not done keeps its time: the planner never moves it by itself (day.tsx shows it under "Quá giờ").
     const elapsed = (x: Task) => x.start !== undefined && x.end !== undefined && x.end + GRACE <= now && !x.doneAt && !x.deletedAt && !x.fixed;
-    const r = plan([...w.tasks.values()].filter((x) => !elapsed(x)), [], w.model, now,{ ...extras, ...o.plan, avoid, ...(hasPull ? { pull: pullGaps } : {}), ...(only ? { only } : {}), ...(fillOnly ? { fill: true } : {}) });
+    const runPlan = (extra: Opts = {}) => plan([...w.tasks.values()].filter((x) => !elapsed(x)), [], w.model, now, { ...extras, ...o.plan, avoid, ...(hasPull ? { pull: pullGaps } : {}), ...(only ? { only } : {}), ...(fillOnly ? { fill: true } : {}), ...extra });
+    // The ripple: plan the change's own days first, then wider rings, until no piece it moved is worse off than its best slot anywhere (place.ts audit).
+    let r: ReturnType<typeof runPlan> | undefined, rungs = 0, wide: string[] | undefined;
+    if (ripple && !hasPull) {
+      for (; rungs < RINGS && !r; rungs++) {
+        const sc = rippleScope([...w.tasks.values()], ripple.spans, ripple.ids, rungs, now);
+        if (!sc) break;
+        wide = sc.ids;
+        say(rungs === 0 ? t("thinkNear", { n: sc.ids.length, time: at12(ripple.spans[0]?.start ?? now, now) }) : t("thinkWiden", { k: REACH[rungs] })); await frame(); // drawn before the solve holds the thread
+        const tried = runPlan({ only: sc.ids, window: sc.win, audit: true, must: ripple.ids });
+        const a = tried.diff.audit;
+        if (!a || (a.unplaced === 0 && a.worst <= RIPPLE.regret)) r = tried;
+      }
+      if (r) { say(t("thinkSettled")); await step(); } else { say(t("thinkTight")); await frame(); }
+    }
+    w.rung = r ? rungs : undefined;
+    r ??= runPlan(!only && o.ripple && wide ? { only: wide } : {}); // every ring found a bad slot: the scoped plan, as before
     diff = r.diff;
     w.model = r.model;
     // What changed under the plan this time: new or moved fixed/pinned items, and new rules. A move's cause is the one over its old slot.
@@ -916,10 +949,10 @@ export const settleHyp = (kind: Kind, part: number, state: "rule" | "off", now =
 
 // Replans waiting for their turn are one: the tick, a foreground and a sync landing together plan once, not three times over the whole calendar.
 let waitingReplan: Promise<Result> | undefined;
-export function replan(now = Date.now(), toast?: (d: Diff) => string | undefined, cause: Cause = "timetable", only?: string[], veil = true) {
-  const shared = !toast && !only && veil; // only the plain whole-calendar replans are one: a narrowed one must not stand in for another, a silent one not for a shown one
+export function replan(now = Date.now(), toast?: (d: Diff) => string | undefined, cause: Cause = "timetable", only?: string[], veil = true, ripple?: { spans: Span[]; ids: string[] }) {
+  const shared = !toast && !only && !ripple && veil; // only the plain whole-calendar replans are one: a narrowed one must not stand in for another, a silent one not for a shown one
   if (shared && waitingReplan) return waitingReplan;
-  const r = transact(now, () => { if (waitingReplan === r) waitingReplan = undefined; }, { self: false, cause, veil, plan: only ? { only } : undefined, text: (d) => (d && toast ? toast(d) : undefined) }).then(quiet);
+  const r = transact(now, () => { if (waitingReplan === r) waitingReplan = undefined; }, { self: false, cause, veil, ripple, plan: only ? { only } : undefined, text: (d) => (d && toast ? toast(d) : undefined) }).then(quiet);
   if (shared) { waitingReplan = r; const clear = () => { if (waitingReplan === r) waitingReplan = undefined; }; r.then(clear, clear); }
   return r;
 }

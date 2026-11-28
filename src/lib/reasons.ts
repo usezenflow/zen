@@ -80,15 +80,15 @@ export const sayable = (why?: Reason[]) => (why ?? []).filter((r) => !LEARNED.ha
 export const topReason = (why?: Reason[]) => sayable(why).find((r) => r.w > 0);
 
 const S: Record<Step["key"], string> = {
-  read: "Đọc lịch {what}",
+  read: "Đã đọc lịch {what}",
   place: "Đặt {title} vào {time}",
   series: "Xếp {n} buổi {title}, {from} - {to}",
   move: "Dời {title} sang {time}",
-  lighten: "{day} đã {h}h, để nhẹ bớt",
-  swap: "Đổi {a} với {b}",
+  lighten: "{day} đang nặng ({h}h), chuyển bớt sang ngày nhẹ hơn",
+  swap: "Đổi chỗ {a} và {b} cho hợp giờ hơn",
   chain: "Dời {b} để {a} có giờ đẹp",
   rule: "Giữ {text}",
-  missed: "Dời {title} vì lỡ mất",
+  missed: "{title} lỡ giờ, tìm giờ khác",
 };
 
 export const stepText = (s: Step) => fill(S[s.key], s.vars);

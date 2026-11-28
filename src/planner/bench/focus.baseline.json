@@ -3,80 +3,80 @@
     "1": {
       "movesPerDay": 0,
       "churn": 0,
-      "keepRate": 0.4482758620689655
+      "keepRate": 0.45614035087719296
     },
     "2": {
       "movesPerDay": 0,
       "churn": 0,
-      "keepRate": 0.5636363636363636
+      "keepRate": 0.5714285714285714
     },
     "3": {
       "movesPerDay": 0,
       "churn": 0,
-      "keepRate": 0.4642857142857143
+      "keepRate": 0.43859649122807015
     },
     "4": {
       "movesPerDay": 0,
       "churn": 0,
-      "keepRate": 0.7192982456140351
+      "keepRate": 0.7413793103448276
     },
     "5": {
       "movesPerDay": 0,
       "churn": 0,
-      "keepRate": 0.4827586206896552
+      "keepRate": 0.47540983606557374
     },
     "6": {
       "movesPerDay": 0,
       "churn": 0,
-      "keepRate": 0.5357142857142857
+      "keepRate": 0.5892857142857143
     }
   },
   "missed": {
     "1": {
       "missBand": 1,
-      "keepRate": 0.5609756097560976
+      "keepRate": 0.45098039215686275
     },
     "2": {
       "missBand": 1,
-      "keepRate": 0.6129032258064516
+      "keepRate": 0.6176470588235294
     },
     "3": {
       "missBand": 1,
-      "keepRate": 0.6521739130434783
+      "keepRate": 0.6
     },
     "4": {
       "missBand": 1,
-      "keepRate": 0.6060606060606061
+      "keepRate": 0.6785714285714286
     },
     "5": {
       "missBand": 1,
-      "keepRate": 0.6153846153846154
+      "keepRate": 0.5238095238095238
     },
     "6": {
       "missBand": 1,
-      "keepRate": 0.6153846153846154
+      "keepRate": 0.6111111111111112
     }
   },
   "parts": {
     "1": {
-      "keepTod": 0.6,
-      "keepRate": 0.6
+      "keepTod": 0.5263157894736842,
+      "keepRate": 0.5263157894736842
     },
     "2": {
-      "keepTod": 0.8333333333333334,
-      "keepRate": 0.8333333333333334
+      "keepTod": 0.8823529411764706,
+      "keepRate": 0.8823529411764706
     },
     "3": {
-      "keepTod": 0.6470588235294118,
-      "keepRate": 0.6470588235294118
+      "keepTod": 0.7333333333333333,
+      "keepRate": 0.7333333333333333
     },
     "4": {
       "keepTod": 0.6875,
       "keepRate": 0.6875
     },
     "5": {
-      "keepTod": 0.8421052631578947,
-      "keepRate": 0.8421052631578947
+      "keepTod": 0.6842105263157895,
+      "keepRate": 0.6842105263157895
     },
     "6": {
       "keepTod": 0.6666666666666666,
@@ -86,85 +86,85 @@
   "awake": {
     "1": {
       "outsideShare": 0,
-      "keepRate": 0.8214285714285714
+      "keepRate": 0.8518518518518519
     },
     "2": {
-      "outsideShare": 0.037037037037037035,
-      "keepRate": 0.75
+      "outsideShare": 0.030303030303030304,
+      "keepRate": 0.7
     },
     "3": {
-      "outsideShare": 0.04,
-      "keepRate": 0.6470588235294118
+      "outsideShare": 0,
+      "keepRate": 0.6666666666666666
     },
     "4": {
       "outsideShare": 0,
-      "keepRate": 0.8
+      "keepRate": 0.7777777777777778
     },
     "5": {
       "outsideShare": 0,
-      "keepRate": 0.9310344827586207
+      "keepRate": 0.84
     },
     "6": {
       "outsideShare": 0,
-      "keepRate": 0.64
+      "keepRate": 0.76
     }
   },
   "load": {
     "1": {
-      "overloadDays": 7,
-      "keepRate": 0.35789473684210527
+      "overloadDays": 8,
+      "keepRate": 0.2764227642276423
     },
     "2": {
-      "overloadDays": 8,
-      "keepRate": 0.4421052631578947
+      "overloadDays": 6,
+      "keepRate": 0.39705882352941174
     },
     "3": {
-      "overloadDays": 7,
-      "keepRate": 0.45454545454545453
+      "overloadDays": 5,
+      "keepRate": 0.43478260869565216
     },
     "4": {
-      "overloadDays": 6,
-      "keepRate": 0.4594594594594595
+      "overloadDays": 10,
+      "keepRate": 0.3300970873786408
     },
     "5": {
-      "overloadDays": 3,
-      "keepRate": 0.5
+      "overloadDays": 5,
+      "keepRate": 0.43333333333333335
     },
     "6": {
-      "overloadDays": 7,
-      "keepRate": 0.52
+      "overloadDays": 9,
+      "keepRate": 0.47126436781609193
     }
   },
   "fallacy": {
     "1": {
-      "overloadDays": 1,
-      "lenErrMin": 20.357142857142858
+      "overloadDays": 3,
+      "lenErrMin": 20.543478260869566
     },
     "2": {
-      "overloadDays": 2,
-      "lenErrMin": 20.37735849056604
+      "overloadDays": 0,
+      "lenErrMin": 16.836734693877553
     },
     "3": {
       "overloadDays": 3,
-      "lenErrMin": 23.877551020408163
+      "lenErrMin": 23.29787234042553
     },
     "4": {
-      "overloadDays": 3,
-      "lenErrMin": 20.88235294117647
+      "overloadDays": 4,
+      "lenErrMin": 21.122448979591837
     },
     "5": {
-      "overloadDays": 4,
-      "lenErrMin": 18.9
+      "overloadDays": 1,
+      "lenErrMin": 25.76086956521739
     },
     "6": {
-      "overloadDays": 2,
-      "lenErrMin": 23.653846153846153
+      "overloadDays": 5,
+      "lenErrMin": 24.41176470588235
     }
   },
   "lead": {
     "1": {
       "leadShare": 1,
-      "keepDated": 1,
+      "keepDated": 0.8,
       "lateRate": 0
     },
     "2": {
@@ -174,8 +174,8 @@
     },
     "3": {
       "leadShare": 1,
-      "keepDated": 0.75,
-      "lateRate": 0.3333333333333333
+      "keepDated": 0.7142857142857143,
+      "lateRate": 0.2857142857142857
     },
     "4": {
       "leadShare": 1,
@@ -188,60 +188,60 @@
       "lateRate": 0
     },
     "6": {
-      "leadShare": 0.47058823529411764,
-      "keepDated": 0.47058823529411764,
-      "lateRate": 0.3333333333333333
+      "leadShare": 0.3076923076923077,
+      "keepDated": 0.3076923076923077,
+      "lateRate": 0.42857142857142855
     }
   },
   "buffer": {
     "1": {
-      "bufferShare": 0.13636363636363635,
-      "keepRate": 0.24242424242424243
+      "bufferShare": 0.12857142857142856,
+      "keepRate": 0.41935483870967744
     },
     "2": {
-      "bufferShare": 0.13333333333333333,
-      "keepRate": 0.5161290322580645
+      "bufferShare": 0.12280701754385964,
+      "keepRate": 0.48484848484848486
     },
     "3": {
       "bufferShare": 0.109375,
       "keepRate": 0.4117647058823529
     },
     "4": {
-      "bufferShare": 0.12698412698412698,
-      "keepRate": 0.4411764705882353
+      "bufferShare": 0.11940298507462686,
+      "keepRate": 0.3235294117647059
     },
     "5": {
-      "bufferShare": 0.13793103448275862,
-      "keepRate": 0.37142857142857144
+      "bufferShare": 0.15,
+      "keepRate": 0.38235294117647056
     },
     "6": {
-      "bufferShare": 0.16176470588235295,
-      "keepRate": 0.34375
+      "bufferShare": 0.1935483870967742,
+      "keepRate": 0.375
     }
   },
   "group": {
     "1": {
-      "keepErrand": 0.76,
-      "switchesPerDay": 0.55
+      "keepErrand": 0.9574468085106383,
+      "switchesPerDay": 0.15
     },
     "2": {
-      "keepErrand": 0.9183673469387755,
+      "keepErrand": 0.8723404255319149,
       "switchesPerDay": 0.15
     },
     "3": {
-      "keepErrand": 0.875,
+      "keepErrand": 0.851063829787234,
       "switchesPerDay": 0.15
     },
     "4": {
-      "keepErrand": 0.851063829787234,
-      "switchesPerDay": 0.35
+      "keepErrand": 0.8695652173913043,
+      "switchesPerDay": 0.15
     },
     "5": {
-      "keepErrand": 0.9,
+      "keepErrand": 0.8863636363636364,
       "switchesPerDay": 0.45
     },
     "6": {
-      "keepErrand": 0.8409090909090909,
+      "keepErrand": 0.782608695652174,
       "switchesPerDay": 0.5
     }
   }

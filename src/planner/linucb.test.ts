@@ -62,7 +62,7 @@ describe("linucb", () => {
     const once = JSON.stringify(m);
     upgradePrior(m);
     expect(JSON.stringify(m)).toBe(once);
-    expect(D).toBe(24);
+    expect(D).toBe(31);
   });
 });
 
@@ -81,6 +81,17 @@ describe("fitArms", () => {
     expect(arm.A[(4 + 2 * KINDS.length) * D + (4 + 2 * KINDS.length)]).toBe(4);
     expect(arm.b[5 + 2 * KINDS.length]).toBe(2);
     expect(arm.A[(4 + KINDS.length + 1) * D + (4 + KINDS.length + 1)]).toBe(1); // a new after column starts at the identity
+  });
+  it("moves a layout without weekdays (D=24) onto this one: its columns keep their evidence, the weekdays start at the prior", () => {
+    const old = { A: new Array(24 * 24).fill(0), b: new Array(24).fill(0) };
+    for (let i = 0; i < 24; i++) old.A[i * 24 + i] = 1;
+    old.A[22 * 24 + 22] = 5; // energy
+    old.b[23] = 3; // similar
+    const [arm] = fitArms([old]);
+    expect(arm.A[22 * D + 22]).toBe(5);
+    expect(arm.b[23]).toBe(3);
+    const cold = coldArms()[0];
+    for (let d = 0; d < 7; d++) { expect(arm.A[(24 + d) * D + 24 + d]).toBe(cold.A[(24 + d) * D + 24 + d]); expect(arm.b[24 + d]).toBe(0); }
   });
   it("starts over on a layout it does not know", () => {
     expect(fitArms([{ A: new Array(9).fill(0), b: [0, 0, 0] }])[0].A).toHaveLength(D * D);

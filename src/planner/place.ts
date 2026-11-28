@@ -9,12 +9,17 @@ export interface Busy { start: number; end: number }
 export type End = { kind: Kind; end: number };
 export type Util = (p: Piece, start: number, ends: End[]) => number;
 // utilAll scores every cell of cells(p, now) at once, index-aligned; util stays for off-grid starts.
-export interface Env { zen?: Partial<Record<ZenRule, number>> /* zenWeights (zen.ts), soft: weekend, after 22:00, a deadline with under 1.5 days to spare */; behind?: Map<string, number> /* behindOf per family: ordered first, boosted */; areaBoost?: Map<string, number> /* per piece id: 0.5 * underServed of its area (policy.ts) */; busy: Busy[]; fixedEnds: End[]; now: number; util: Util; utilAll?: (p: Piece, ends: End[]) => ArrayLike<number>; bounds?: Bounds; rest?: Rest; cap?: (day: number) => number /* hours a day may carry before the load hinge; 6 when absent */; exempt?: (p: Piece, day: number) => boolean /* prep for an exam the next day: scored cold, not capped */; lec?: Set<Busy> /* lecture and exam busy blocks: half-hour load */ }
+/** A replan's window: a ripple searches only these days (a piece keeps its own prior), then audits what it moved against the whole horizon. */
+export interface Win { from: number; to: number }
+export interface Env { win?: Win; audit?: boolean; must?: Set<string> /* ids a ripple may not leave unplaced when a slot exists; other waiting pieces may wait */; zen?: Partial<Record<ZenRule, number>> /* zenWeights (zen.ts), soft: weekend, after 22:00, a deadline with under 1.5 days to spare */; behind?: Map<string, number> /* behindOf per family: ordered first, boosted */; areaBoost?: Map<string, number> /* per piece id: 0.5 * underServed of its area (policy.ts) */; busy: Busy[]; fixedEnds: End[]; now: number; util: Util; utilAll?: (p: Piece, ends: End[]) => ArrayLike<number>; bounds?: Bounds; rest?: Rest; cap?: (day: number) => number /* hours a day may carry before the load hinge; 6 when absent */; exempt?: (p: Piece, day: number) => boolean /* prep for an exam the next day: scored cold, not capped */; lec?: Set<Busy> /* lecture and exam busy blocks: half-hour load */ }
 /** Lecture and exam ends, and the rest (ms) own work leaves after each (afterBuffer, learned). */
 export interface Rest { classEnds: number[] /* ascending */; buffer: number }
 /** An accepted search move that raised the best score; policy.ts turns these into narrated Steps. */
 export interface LogEntry { kind: "place" | "swap" | "reinsert" | "chain" | "day"; ids: string[]; gain: number; day?: number }
-export interface Solved { starts: Map<string, number>; score: number; greedyScore: number; log: LogEntry[] }
+/** audit: of the pieces a windowed solve moved, the worst regret (best value anywhere minus the value of the slot taken) and how many it left unplaced although a slot exists. */
+export interface Audit { worst: number; unplaced: number; n: number }
+export interface Solved { starts: Map<string, number>; score: number; greedyScore: number; log: LogEntry[]; audit?: Audit }
+export const RIPPLE = { regret: 0.35 }; // the most a moved piece may lose against its best slot anywhere; a holder so the bench can tune it
 
 export const SLOT = 15 * MIN; // the grid start times are searched on (a quarter hour), the shortest gap offered, the errand size
 export const STEP = 2 * SLOT; // flexible starts sit on :00 and :30, never :15 or :45 (a said clock keeps its minute)
@@ -71,7 +76,7 @@ const endedBefore = (ends: number[], s: number) => {
 export const afterClass = (p: Piece, s: number, rest?: Rest) =>
   !!rest && rest.buffer > 0 && !p.lock && !p.task.userEdited?.includes("start") && endedBefore(rest.classEnds, s) > s - rest.buffer;
 
-export function cells(p: Piece, now: number, rest?: Rest): number[] {
+export function cells(p: Piece, now: number, rest?: Rest, win?: Win): number[] {
   if (p.lock) return [p.prior!];
   const t = p.task;
   let lo = ceil(Math.max(now, t.notBefore ?? now));
@@ -90,6 +95,7 @@ export function cells(p: Piece, now: number, rest?: Rest): number[] {
   if (t.notAfter !== undefined && t.notAfter - dur(p) + 1 > lo) hi = Math.min(hi, t.notAfter - dur(p) + 1);
   // A pull: its prior stays a cell (the solver takes it only if it cannot move into the gap, see pullOk).
   if (p.gaps && p.prior !== undefined) hi = Math.max(hi, p.prior + 1);
+  if (win) { lo = Math.max(lo, ceil(win.from)); hi = Math.min(hi, win.to); } // a ripple's days: past them the piece waits for the next rung
   const out: number[] = [];
   for (let c = lo; c < hi; c += STEP) if (!afterClass(p, c, rest)) out.push(c);
   return out;
@@ -110,14 +116,16 @@ type Mv = [number, number][]; // piece index -> new start (-1 = unplaced)
 
 export function solve(pieces: Piece[], env: Env, seed = 1): Solved {
   // Pieces with no cell (past the horizon) are left out of the search: they stay unplaced (-1), so the solver's cost follows the 30 days, not the 120.
-  const open = pieces.filter((p) => cells(p, env.now, env.rest).length > 0);
+  const open = pieces.filter((p) => cells(p, env.now, env.rest).length > 0); // past the horizon only: a window may empty a piece's cells, the audit then asks whether a slot exists
   if (open.length < pieces.length) {
     const r = solve(open, env, seed);
     for (const p of pieces) if (!r.starts.has(p.id)) r.starts.set(p.id, -1);
     return r;
   }
   const t0 = Date.now(), { now } = env, n = pieces.length, B = env.bounds ?? DEFAULT_BOUNDS;
-  const cs = pieces.map((p) => cells(p, now, env.rest));
+  // cs0 is the grid utilAll scores (policy builds the same cells without the rest filter); cs drops the cells just after a class.
+  const cs0 = pieces.map((p) => cells(p, now, undefined, env.win)), lo0 = cs0.map((c) => c[0]);
+  const cs = env.rest ? cs0.map((c, i) => c.filter((x) => !afterClass(pieces[i], x, env.rest))) : cs0;
   // dayStart is slow (Date): once per day of each piece's cells, which ascend
   const ds = cs.map((c) => {
     let d = -Infinity, nx = -Infinity;
@@ -206,6 +214,7 @@ export function solve(pieces: Piece[], env: Env, seed = 1): Solved {
 
   // Best cell for piece i with the moves in mv applied and i itself lifted out.
   const best = (i: number, mv: Mv, lax = false) => {
+    if (!cs[i].length) return -1; // a window with no cell for it: it waits for the next ring
     const x = view(mv, i), bk = listsOf(x), ends = endsOf(x), p = pieces[i], u = env.utilAll?.(p, ends);
     const base = new Map<number, number>();
     let top = { c: -1, v: -Infinity }; // -1: nowhere fits
@@ -214,7 +223,7 @@ export function solve(pieces: Piece[], env: Env, seed = 1): Solved {
       if (!pullOk(p, c) || !awake(p, c, day, B) || clash(bz.get(day) ?? [], c, e) || (!lax && clash(items, c, e))) continue;
       let b0 = base.get(day);
       if (b0 === undefined) base.set(day, (b0 = dayCost(day, items, lax)));
-      const v = val(i, c, u ? u[k] : env.util(p, c, ends)) - (dayCost(day, [...items, { start: c, end: c + du[i], g: p.task.parentId, k: p.task.kind, ex: exempt(p, day) }], lax) - b0);
+      const v = val(i, c, u ? u[(c - lo0[i]) / STEP] : env.util(p, c, ends)) - (dayCost(day, [...items, { start: c, end: c + du[i], g: p.task.parentId, k: p.task.kind, ex: exempt(p, day) }], lax) - b0);
       if (v > top.v) top = { c, v };
     }
     return top.c;
@@ -265,7 +274,7 @@ export function solve(pieces: Piece[], env: Env, seed = 1): Solved {
   const free = pieces.map((_, i) => i).filter((i) => cs[i].length > 1), nf = free.length;
   // A fixed budget, not a clock: the same pieces always get the same search, so a replan with nothing new moves nothing
   // on any phone. 400 steps polish the greedy pass (1000 cost ~250 ms on a laptop with a full term of lectures, seconds on a phone).
-  const iters = Math.min(400, 40 * nf);
+  const iters = env.win ? Math.min(150, 25 * nf) : Math.min(400, 40 * nf); // a ripple's window is a small search
   let bestS = S, bestScore = cur;
   for (let it = 0; it < iters; it++) {
     if (Date.now() - t0 > SOLVE.capMs) break; // a stalled device only: the greedy pass is already clash-free, search only polishes it
@@ -324,5 +333,28 @@ export function solve(pieces: Piece[], env: Env, seed = 1): Solved {
   }
   // A pull piece that found no cell keeps its prior slot when that is still free: a pull never leaves a placed task unplaced.
   for (let i = 0; i < n; i++) if (S[i] < 0 && pieces[i].gaps && pieces[i].prior !== undefined && fits(i, pieces[i].prior!, S)) S[i] = pieces[i].prior!;
-  return { starts: new Map(pieces.map((p, i) => [p.id, S[i]])), score: full(S), greedyScore, log };
+  // Audit: what a windowed solve moved is held against the whole horizon (every 2 h, plus the slot taken): no bad slot leaves a ripple.
+  let audit: Audit | undefined;
+  if (env.win && env.audit) {
+    audit = { worst: 0, unplaced: 0, n: 0 };
+    for (let i = 0; i < n; i++) {
+      const p = pieces[i];
+      if (p.lock || S[i] === p.prior) continue;
+      audit.n++;
+      const x = view([], i), bk = listsOf(x), ends = endsOf(x), base = new Map<number, number>();
+      let top = -Infinity, mine = -Infinity;
+      for (const c of cells(p, now, env.rest)) {
+        if (c !== S[i] && (c / STEP) % 4 !== 0) continue;
+        const day = dayStart(c), items = bk.get(day) ?? [], e = c + du[i];
+        if (!pullOk(p, c) || !awake(p, c, day, B) || clash(bz.get(day) ?? [], c, e) || clash(items, c, e)) continue;
+        let b0 = base.get(day);
+        if (b0 === undefined) base.set(day, (b0 = dayCost(day, items)));
+        const v = val(i, c, env.util(p, c, ends)) - (dayCost(day, [...items, { start: c, end: e, g: p.task.parentId, k: p.task.kind, ex: exempt(p, day) }]) - b0);
+        if (v > top) top = v;
+        if (c === S[i]) mine = v;
+      }
+      if (S[i] < 0) { if (top > -Infinity && (p.prior !== undefined || env.must?.has(p.task.parentId ?? p.task.id))) audit.unplaced++; } // a piece that was waiting stays waiting unless the change is about it else if (mine > -Infinity) audit.worst = Math.max(audit.worst, top - mine);
+    }
+  }
+  return { starts: new Map(pieces.map((p, i) => [p.id, S[i]])), score: full(S), greedyScore, log, audit };
 }

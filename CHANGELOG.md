@@ -1,5 +1,15 @@
 # zen
 
+## 26.1.9
+
+### Patch Changes
+
+- Sắp xếp lại theo kiểu gợn sóng: một thay đổi chỉ lan ra đến đâu cần thiết. Zen xem những việc nằm sát chỗ đổi trong ngày đó trước (kể cả việc ngay trước và sau, vì giờ nghỉ, việc cùng loại và buổi trong ngày ảnh hưởng nhau), chưa ổn thì nhìn rộng ra một ngày, rồi ba ngày, và chỉ xếp lại cả lịch khi thật sự cần
+- Mỗi việc bị dời đều được kiểm lại với chỗ tốt nhất của nó trong 30 ngày; chỗ nào kém hơn mức cho phép thì mở rộng vùng xem thay vì chấp nhận
+- Zen học thêm thứ trong tuần: bạn hợp việc nào vào thứ mấy được ghi nhận dần theo thời gian (bắt đầu từ trung tính, không đoán trước)
+- Sửa điểm tiện ích sau giờ học bị lệch một giờ khi có giờ nghỉ sau tiết
+- "Đang sắp xếp" kể rõ hơn đang làm gì, bằng lời tự nhiên: vì sao xếp lại ("\"Báo cáo\" trùng với Giải tích, xem việc nào nhường"), đang xem việc quanh giờ nào, khi nào nhìn rộng ra và khi nào xong
+
 ## 26.1.8
 
 ### Patch Changes

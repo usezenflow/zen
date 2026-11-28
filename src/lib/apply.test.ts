@@ -94,7 +94,7 @@ it("swipe done marks the task and undo reverts", async () => {
   expect(JSON.parse(db.kv.get("stats.queue") ?? "[]")).toHaveLength(0); // the undone done's stat row is gone too
 });
 
-import { futureDlu, moveMine, removeImported, timetableScope } from "./apply";
+import { futureDlu, moveMine, removeImported, rippleScope } from "./apply";
 import { overlaps, keepBoth, pendingOverlaps } from "./overlap";
 
 const T = (o: Partial<Task>): Task => ({ id: "x", title: "x", kind: "study", source: "user", effort: 60, createdAt: NOW, ...o });
@@ -1086,13 +1086,16 @@ it("a task made longer never overlaps the one placed right after it", async () =
   expect(a.end! <= b.start! || b.end! <= a.start!).toBe(true);
 });
 
-it("a timetable change scopes the replan to the clash, a day around it and what waits, not the calendar", async () => {
+it("a ripple starts at the clash, widens by days, and leaves the calendar alone", () => {
   const D = 24 * H;
   for (let i = 0; i < 8; i++) db.tasks.set(`d${i}`, plan(`d${i}`, NOW + (i + 1) * D, 60)); // one task a day, days 1-8
   db.tasks.set("w", { ...plan("w", 0, 60), start: undefined, end: undefined } as Task); // waiting for a time
-  const hit = { start: NOW + 3 * D - H, end: NOW + 3 * D + 2 * H }; // a class over day 3
-  const scope = (await timetableScope([hit], [], 1, NOW))!;
-  expect([...scope].sort()).toEqual(["d1", "d2", "d3", "w"]); // d2 is the hit day (day 3), d1 and d3 its neighbours (days 2 and 4)
-  expect(await timetableScope([{ start: NOW + 40 * D, end: NOW + 40 * D + H }], [], 1, NOW)).toEqual(["w"]); // no clash: only what waits
-  expect(await timetableScope(Array.from({ length: 8 }, (_, i) => ({ start: NOW + (i + 1) * D, end: NOW + (i + 1) * D + H })), [], 1, NOW)).toBeUndefined(); // most of the calendar: a whole replan
+  const all = () => [...db.tasks.values()];
+  const hit = { start: NOW + 3 * D - H, end: NOW + 3 * D + 2 * H }; // a class over day 3 (d2)
+  expect(rippleScope(all(), [hit], [], 0, NOW)!.ids.sort()).toEqual(["d2", "w"]); // ring 0: the clash and what waits
+  expect(rippleScope(all(), [hit], [], 1, NOW)!.ids.sort()).toEqual(["d1", "d2", "d3", "w"]); // ring 1: a day either side
+  const w = rippleScope(all(), [hit], [], 0, NOW)!.win;
+  expect(w.from).toBe(new Date(NOW + 3 * D).setHours(0, 0, 0, 0)); // its own day only
+  expect(rippleScope(all(), [{ start: NOW + 40 * D, end: NOW + 40 * D + H }], [], 0, NOW)!.ids).toEqual(["w"]); // no clash: only what waits
+  expect(rippleScope(all(), Array.from({ length: 8 }, (_, i) => ({ start: NOW + (i + 1) * D, end: NOW + (i + 1) * D + H })), [], 0, NOW)).toBeUndefined(); // most of the calendar: plan it whole
 });
