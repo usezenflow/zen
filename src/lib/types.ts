@@ -145,6 +145,7 @@ export interface Rule { id: string; text: string; days: number[]; from: number; 
 export interface Move { id: string; title: string; from: number; to: number; why?: Reason[]; cause?: string; at: number; seen?: boolean; self?: boolean; briefed?: boolean } // self: from the user's own action just now, so it shows the trail but not the brief; briefed: a brief showed it once, never again (the trail stays)
 
 export interface Diff {
+  audit?: { worst: number; unplaced: number; n: number }; // a windowed (ripple) plan: how its moved pieces compare with their best slot anywhere (place.ts Audit)
   placed: Placement[];
   displaced: { id: string; from: number; to: number }[];
   split: { parentId: string; ids: string[] }[];

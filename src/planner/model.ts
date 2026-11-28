@@ -81,7 +81,7 @@ export function migrateModel(m: Model): Model {
   m.lead ??= {};
   for (const p of Object.values(m.placed)) {
     if (p.x.length === D) continue;
-    const k0 = (p.x.length - 6) / 2, x = new Array(D).fill(0);
+    const L = p.x.length, k0 = (L % 2 ? L - 13 : L - 6) / 2, x = new Array(D).fill(0); // odd widths carry the weekday columns
     if (Number.isInteger(k0) && k0 >= 0) p.x.forEach((v, i) => { x[mapFeat(i, k0)] = v; });
     p.x = x;
   }

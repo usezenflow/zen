@@ -2,9 +2,12 @@ import type { Kind } from "../lib/types";
 
 /** The task kinds, in feature order. Append only: a saved model keeps its columns by position. */
 export const KINDS: Kind[] = ["study", "exercise", "chores", "social", "other", "work", "errand", "finance", "self"];
-/** Feature vector: [1, weekend, busy, due, kind(K), after(K), energy, similar]. */
-export const D = 6 + 2 * KINDS.length;
+/** Feature vector: [1, weekend, busy, due, kind(K), after(K), energy, similar, weekday(7)]. The weekday one-hot is appended: a model saved without it keeps every column. */
+export const D = 13 + 2 * KINDS.length;
 export const ARMS = 24;
+/** The weekday columns (after similar) and their prior precision: they sum to the bias column, so a stiff prior keeps a few outcomes from reading as a weekday habit. */
+export const DOW0 = 6 + 2 * KINDS.length, LAMBDA_DOW = 200;
+const prec = (i: number) => (i >= DOW0 ? LAMBDA_DOW : LAMBDA);
 export const LAMBDA = 1;
 export const ALPHA = 0.12;
 export const N0 = 3;
@@ -36,7 +39,7 @@ export const kindCurve = (k: number, h: number) => 0.3 * [
 export function coldArms(v = 2): Arm[] {
   return Array.from({ length: ARMS }, (_, a) => {
     const A = new Array(D * D).fill(0);
-    for (let i = 0; i < D; i++) A[i * D + i] = LAMBDA;
+    for (let i = 0; i < D; i++) A[i * D + i] = prec(i);
     A[0] += N0;
     const b = new Array(D).fill(0);
     b[0] = N0 * (v === 1 ? bumps(a) : curve(a));
@@ -54,7 +57,7 @@ export const partIdx = (h: number) => (h < 11 ? 0 : h < 13 ? 1 : h < 18 ? 2 : 3)
 export function coldParts(): Arm[] {
   return Array.from({ length: PARTS }, () => {
     const A = new Array(D * D).fill(0);
-    for (let i = 0; i < D; i++) A[i * D + i] = LAMBDA;
+    for (let i = 0; i < D; i++) A[i * D + i] = prec(i);
     return { A, b: new Array(D).fill(0) };
   });
 }
@@ -75,7 +78,7 @@ export function decayArms(arms: Arm[], dtMs: number, parts?: Arm[]) {
 /** Feature i of a layout with k0 kinds, in this layout: kinds keep their place, the blocks after them shift. */
 export const mapFeat = (i: number, k0: number): number => {
   const k = KINDS.length;
-  return i < 4 + k0 ? i : i < 4 + 2 * k0 ? i + k - k0 : i + 2 * (k - k0);
+  return i < 4 + k0 ? i : i < 4 + 2 * k0 ? i + k - k0 : i + 2 * (k - k0); // the columns after (energy, similar, weekdays) all shift by the kinds added
 };
 
 /** Arms saved with fewer kinds move onto this layout: shared columns keep their evidence, new ones start at the prior. */
@@ -84,8 +87,10 @@ export function fitArms(arms: Arm[]): Arm[] {
   return arms.map((arm, a) => {
     const oD = Math.round(Math.sqrt(arm.A.length));
     if (oD === D) return arm;
-    if (oD < 6 || oD > D || (oD - 6) % 2 || arm.b.length !== oD) return cold[a]; // not a layout we know: start over
-    const k0 = (oD - 6) / 2, A = [...cold[a].A], b = [...cold[a].b];
+    // Even widths are the layout without weekdays (6 + 2k kinds); odd ones carry the 7 weekday columns (13 + 2k).
+    const dow = oD % 2 === 1, k0 = ((dow ? oD - 13 : oD - 6)) / 2;
+    if (oD > D || !Number.isInteger(k0) || k0 < 0 || arm.b.length !== oD) return cold[a]; // not a layout we know: start over
+    const A = [...cold[a].A], b = [...cold[a].b];
     for (let i = 0; i < oD; i++) {
       const ni = mapFeat(i, k0);
       b[ni] = arm.b[i];

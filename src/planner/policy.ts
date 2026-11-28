@@ -5,7 +5,7 @@ import { ALPHA, ARMS, D, LAMBDA, N0, type Primed, coldParts, decayArms, posterio
 import { grounded } from "./grounded";
 import { type Model, afterBuffer, cloneModel, newModel } from "./model";
 import { PART_NAMES } from "../lib/parts";
-import { type Busy, type End, type Rest, type Util, EJECT_CAP, SLOT, STEP, W_BATCH, W_HARD, W_SOFT, awake, backToBack, batchKind, cells, dayGone, fixedHours, solve, wakeEnd } from "./place";
+import { type Audit, type Busy, type End, type Rest, type Util, type Win, EJECT_CAP, SLOT, STEP, W_BATCH, W_HARD, W_SOFT, awake, backToBack, batchKind, cells, dayGone, fixedHours, solve, wakeEnd } from "./place";
 import { DEFAULT_BOUNDS, boundsOf } from "./bounds";
 import { day, dayLabel, when } from "../lib/when";
 import { minSitting, split } from "./split";
@@ -23,7 +23,7 @@ const LONG_SITTING = 180; // near a deadline sittings merge up to this; longer w
 const SLIP_SITTING = 30;
 
 type Gap = { from: number; to: number };
-export interface Opts { later?: string; hourOnly?: boolean; pull?: Gap | Gap[]; avoid?: { from: number; to: number }[]; only?: string[]; fill?: boolean; areas?: Area[]; zen?: Partial<Record<ZenRule, number>> } // only: ids (or a split parent's) that may move; every other placed piece holds, unscheduled ones wait // pull: time freed by a done or delete (one gap or several), from its start (or now) to its end; avoid: slots the user just left by hand // fill: place once, never move silently: a placed piece keeps its slot (only what clashes with held time gives way), no overload unlock, no bump; unplaced pieces take open cells
+export interface Opts { window?: Win; audit?: boolean; must?: string[]; /* ripple: see Env */ later?: string; hourOnly?: boolean; pull?: Gap | Gap[]; avoid?: { from: number; to: number }[]; only?: string[]; fill?: boolean; areas?: Area[]; zen?: Partial<Record<ZenRule, number>> } // only: ids (or a split parent's) that may move; every other placed piece holds, unscheduled ones wait // pull: time freed by a done or delete (one gap or several), from its start (or now) to its end; avoid: slots the user just left by hand // fill: place once, never move silently: a placed piece keeps its slot (only what clashes with held time gives way), no overload unlock, no bump; unplaced pieces take open cells
 /** A block that ended this long ago is still busy (the user may be finishing it); missed after. */
 export const GRACE = 15 * MIN;
 /** The short try ("Thử 15p"): how long the now card ramps, and what the start notification promises. One number for both. */
@@ -80,7 +80,8 @@ export function plan(tasks: Task[], busy: Busy[], model: Model, now: number, opt
     const next = planPlain(ts, busy, model, now, { ...opts, only: [...late.keys(), ...(opts.only ?? [])] });
     // a scoped solve reports only what it re-placed: keep the earlier rounds' placements of everything else
     const redo = new Set(next.diff.placed.map((p) => p.id)), gone = (id: string) => redo.has(id) || next.diff.unplaced?.some((u) => u.id === id);
-    res = { model: next.model, diff: { ...next.diff,
+    const a0 = res.diff.audit, a1 = next.diff.audit;
+    res = { model: next.model, diff: { ...next.diff, audit: a0 && a1 ? { worst: Math.max(a0.worst, a1.worst), unplaced: a0.unplaced + a1.unplaced, n: a0.n + a1.n } : a0 ?? a1,
       placed: [...res.diff.placed.filter((p) => !gone(p.id)), ...next.diff.placed],
       displaced: [...res.diff.displaced.filter((p) => !gone(p.id)), ...next.diff.displaced],
       split: [...res.diff.split.filter((s) => !next.diff.split.some((n) => n.parentId === s.parentId)), ...next.diff.split],
@@ -393,7 +394,7 @@ function planOnce(tasks: Task[], busy: Busy[], model: Model, now: number, opts: 
   interface Batch { lo: number; n: number; prim: Primed; masked: Uint8Array }
   const batches = new Map<string, Batch>();
   for (const p of pieces) {
-    const cs = cells(p, now), n = cs.length;
+    const cs = cells(p, now, undefined, opts.window), n = cs.length;
     if (!n) continue; // past the 30-day horizon: no cell to score, the solver leaves it unplaced
     const c0 = ctx(p, []);
     const X = new Float64Array(n * D), arm = new Uint8Array(n), masked = new Uint8Array(n);
@@ -428,8 +429,8 @@ function planOnce(tasks: Task[], busy: Busy[], model: Model, now: number, opts: 
   };
   const linUtil: Util = (p, s, ends) => {
     if (spanLater(p, s) || hits(p, s).length || !awake(p, s, undefined, B)) return BLOCK;
-    const b = batches.get(p.id)!, i = gridAt(b, s);
-    if (i >= 0) {
+    const b = batches.get(p.id), i = b ? gridAt(b, s) : -1; // no batch: a ripple's window left it no cell, the audit scores one off the grid
+    if (b && i >= 0) {
       let best: End | undefined;
       if (!opts.hourOnly) for (const e of ends) if (e.end <= s && e.end >= s - HOUR && (!best || e.end > best.end)) best = e;
       return ucbAt(prep, b.prim, i, best ? KINDS.indexOf(best.kind) : -1, alphaOf(p));
@@ -450,7 +451,7 @@ function planOnce(tasks: Task[], busy: Busy[], model: Model, now: number, opts: 
     const t = (a.targetPct ?? 0) / 100, over = share && t > 0 ? Math.min(1, Math.max(0, (share[a.id] - t) / t)) : 0;
     return [p.id, 0.5 * (under[a.id] ?? 0) - 0.5 * (opts.zen?.balance ?? 0) * over] as const;
   }));
-  const solved = solve(pieces, { areaBoost, busy: allBusy, fixedEnds, now, util: linUtil, utilAll: linAll, bounds: B, rest, cap: capH, exempt, lec: half, behind: behindOf(tasks, now), zen: opts.zen },[...pieces.map((p) => p.id)].sort().join("|").split("").reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261)); // same pieces, same plan
+  const solved = solve(pieces, { win: opts.window, audit: opts.audit, must: opts.must && new Set(opts.must), areaBoost, busy: allBusy, fixedEnds, now, util: linUtil, utilAll: linAll, bounds: B, rest, cap: capH, exempt, lec: half, behind: behindOf(tasks, now), zen: opts.zen },[...pieces.map((p) => p.id)].sort().join("|").split("").reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261)); // same pieces, same plan
   const fin = new Map(solved.starts), at = (p: Piece) => fin.get(p.id)!;
   // Cause-free moves: placed pieces the solver moved that are not pinned, missed or "later". Only the 5 most valuable keep their move.
   // shortcut: 5 is a constant, upgrade to a per-user budget once undo rate is tracked
@@ -615,7 +616,7 @@ function planOnce(tasks: Task[], busy: Busy[], model: Model, now: number, opts: 
     return { why: three.length ? three : [guessOf(p, s)], explore };
   };
 
-  const diff: Diff = { placed: [], displaced: [], split: splits };
+  const diff: Diff = { placed: [], displaced: [], split: splits, audit: solved.audit };
   const missed: Piece[] = [];
   let top: { score: number; piece: Piece; start: number; why: keyof typeof tpl; prev?: string } | undefined;
   for (const p of pieces) {

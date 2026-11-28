@@ -8,7 +8,7 @@ import { plain, t } from "./i18n";
 import { digestNotices, marksNotice, type Digest } from "./dlu/materialize";
 import { pushWidgetsNow } from "./widgets";
 import { ensureChannels, pushReminders, recordOpen, soundOf } from "./reminders";
-import { ingest, keepSweep, loadClassMult, loadGone, replan, serial, timetableScope, topUp, waiting, type Result } from "./apply";
+import { ingest, keepSweep, loadClassMult, loadGone, replan, serial, topUp, waiting, type Result } from "./apply";
 import type { Notice, Task } from "./types";
 import type { ParsedMarks } from "./dlu/parse/student";
 import * as queue from "./queue";
@@ -200,8 +200,8 @@ export function drain(opts: { budget?: number } = {}): Promise<Synced | undefine
     const acc: Acc = { digest: { exams: [], assignments: [], rooms: [], moved: [], due: [], makeup: [], cancelled: [], lectures: [] }, extra: [], changed: false, spans: [], ids: [],
       hadTimetable: tasks.some((x) => x.source === "dlu" && x.fixed === "lecture" && !x.deletedAt && x.start! > now) };
     await queue.work((j) => run(j, acc), opts.budget);
-    // A first timetable plans everything; later changes plan the days they touch and a day around them (timetableScope).
-    if (acc.changed) await replan(Date.now(), undefined, "timetable", acc.hadTimetable ? await timetableScope(acc.spans, acc.ids).catch(() => undefined) : undefined, false).catch(() => {}); // stored already: a failed replan is retried by the next tick
+    // A first timetable plans everything; later changes ripple out from the days they touch (apply.ts rippleScope).
+    if (acc.changed) await replan(Date.now(), undefined, "timetable", undefined, false, acc.hadTimetable ? { spans: acc.spans, ids: acc.ids } : undefined).catch(() => {}); // stored already: a failed replan is retried by the next tick
     const ls = acc.digest.lectures!;
     acc.digest.timetable = !acc.hadTimetable && ls.length >= 3 ? { n: ls.length, first: Math.min(...ls) } : undefined;
     // lectures of a timetable still coming in (this drain, or the weeks the first drain left queued) are not makeups
