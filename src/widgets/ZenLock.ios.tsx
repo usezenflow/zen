@@ -14,7 +14,7 @@ const ZenLock = (p0: WidgetData, env: WidgetEnvironment) => {
   const p = p0 ?? ({ short: "", home: "zen:///", tomorrow: "" } as WidgetData);
   const FACE = {
     regular: "BeVietnamPro-Regular", medium: "BeVietnamPro-Medium", semibold: "BeVietnamPro-SemiBold",
-    d700: "BricolageGrotesque-Bold",
+    title: "Lexend-Light", big: "Lexend-ExtraLight",
   } as const;
   const f = (size: number, face: keyof typeof FACE) => font({ family: FACE[face], size });
   const n = p.next;
@@ -35,13 +35,13 @@ const ZenLock = (p0: WidgetData, env: WidgetEnvironment) => {
             modifiers={[gaugeStyle("circularCapacity"), foregroundStyle("#ffffff")]}
             currentValueLabel={
               <VStack spacing={-2}>
-                <Text modifiers={[f(18.5, "d700"), kerning(-0.4)]}>{n.mins}</Text>
-                <Text modifiers={[f(11, "medium"), opacity(0.8)]}>{n.at}</Text>
+                <Text modifiers={[f(18.5, "big"), kerning(-0.4)]}>{n.mins}</Text>
+                <Text modifiers={[f(11, "regular"), opacity(0.8)]}>{n.at}</Text>
               </VStack>
             }
           />
         ) : (
-          <Text modifiers={[f(17.5, "d700"), kerning(-0.4), lineLimit(1)]}>{p.short ?? ""}</Text>
+          <Text modifiers={[f(17.5, "title"), kerning(-0.4), lineLimit(1)]}>{p.short ?? ""}</Text>
         )}
       </ZStack>
     );
@@ -51,7 +51,7 @@ const ZenLock = (p0: WidgetData, env: WidgetEnvironment) => {
     <ZStack alignment="leading" modifiers={base}>
       <AccessoryWidgetBackground modifiers={[clipShape("roundedRectangle", 17.5)]} />
       <VStack alignment="leading" spacing={0} modifiers={[padding({ vertical: 10, horizontal: 13.75 }), frame({ maxWidth: Infinity, alignment: "leading" })]}>
-        <Text modifiers={[f(16.5, "d700"), kerning(-0.35), lineHeight(21.5), lineLimit(1)]}>{n ? n.title : "Xong hết hôm nay"}</Text>
+        <Text modifiers={[f(16.5, "title"), kerning(-0.35), lineHeight(21.5), lineLimit(1)]}>{n ? n.title : "Xong hết hôm nay"}</Text>
         <Text modifiers={[f(14.5, "regular"), opacity(0.82), lineHeight(19.5), lineLimit(2)]}>{n ? n.rect : p.tomorrow || p.short || ""}</Text>
       </VStack>
     </ZStack>

@@ -1,13 +1,13 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from "react-native";
+import { Icon } from "@/components/art";
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { fadeIn, fadeOut, glide, Tap, settle } from "@/components/tap";
 import { t } from "@/lib/i18n";
 import { connect, syncNow, syncStatus } from "@/lib/sync";
 import { useTheme, font, ff } from "@/lib/theme";
 
-const RED = "#ff2f52";
 const API_KEY = process.env.EXPO_PUBLIC_DLU_API_KEY ?? "";
 // unset falls back to the campus defaults in dlu/client.ts
 const PORTAL_URL = process.env.EXPO_PUBLIC_DLU_PORTAL_URL || undefined;
@@ -15,7 +15,7 @@ const LMS_URL = process.env.EXPO_PUBLIC_DLU_LMS_URL || undefined;
 type Check = "ok" | "wrong" | "slow" | "off";
 export type Res = { portal: Check; lms: Check };
 
-function Field({ label, note, bad, ...p }: { label: string; note?: string; bad?: boolean } & React.ComponentProps<typeof TextInput>) {
+function Field({ label, hint, note, bad, slow, ...p }: { label: string; hint?: string; note?: string; bad?: boolean; slow?: boolean } & React.ComponentProps<typeof TextInput>) {
   const th = useTheme();
   const x = useSharedValue(0);
   // A wrong password shakes its field, like the iOS passcode screen.
@@ -27,11 +27,17 @@ function Field({ label, note, bad, ...p }: { label: string; note?: string; bad?:
   const shake = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
   return (
     <>
-      <Animated.View layout={glide} style={[s.field, { borderColor: bad ? RED : th.line }, shake]}>
-        <Text style={[s.lab, { color: th.muted }]}>{label}</Text>
-        <TextInput {...p} accessibilityLabel={label} style={[s.input, { color: th.ink }]} placeholder={t("fieldPh")} placeholderTextColor={th.muted} selectionColor={th.seal} cursorColor={th.seal} autoCapitalize="none" autoCorrect={false} />
+      {/* .fld: a raised field on a hairline; a refused password gets the 1.5 red ring, its line below says why */}
+      <Animated.View layout={glide} style={[s.field, { backgroundColor: th.raise, borderColor: bad ? th.err : th.line, borderWidth: bad ? 1.5 : 1 }, shake]}>
+        <Text style={[s.lab, { color: th.muted }]}>{hint ? `${label} · ${hint}` : label}</Text>
+        <TextInput {...p} accessibilityLabel={label} style={[s.input, { color: th.ink }]} placeholder={t("fieldPh")} placeholderTextColor={th.muted} selectionColor={th.pick} cursorColor={th.pick} autoCapitalize="none" autoCorrect={false} />
       </Animated.View>
-      {note ? <Animated.Text key={note} entering={fadeIn} exiting={fadeOut} layout={glide} style={[s.note, { color: bad ? RED : th.muted, fontFamily: ff(bad ? "500" : "500") }]}>{note}</Animated.Text> : null}
+      {note ? (
+        <Animated.View key={note} entering={fadeIn} exiting={fadeOut} layout={glide} style={s.note} accessibilityLiveRegion="polite">
+          <Icon name={bad ? "alert" : "clock"} size={16} color={bad ? th.err : th.muted} w={2} />
+          <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, fontFamily: ff("500"), color: bad ? th.err : th.muted }}>{note}</Text>
+        </Animated.View>
+      ) : null}
     </>
   );
 }
@@ -73,14 +79,15 @@ export function ConnectForm({ initialId, focus, hideId, only, onResult, onFirst 
     <View>
       {!hideId && <Field label={t("studentId")} value={id} onChangeText={setId} keyboardType="number-pad" />}
       {only !== "lms" && <Field label={t("portalPwLab")} value={pw} onChangeText={setPw} secureTextEntry autoFocus={focus === "portal"}
-        bad={res?.portal === "wrong"} note={note(res?.portal, t("wrongPortal"), t("slowPortal"))} />}
-      {only !== "portal" && <Field label={t("lmsPwLab")} value={lms} onChangeText={setLms} secureTextEntry autoFocus={focus === "lms"}
-        bad={res?.lms === "wrong"} note={note(res?.lms, t("wrongLms"), t("slowLms"))} />}
+        bad={res?.portal === "wrong"} slow={res?.portal === "slow"} note={note(res?.portal, t("wrongPortal"), t("slowPortal"))} />}
+      {only !== "portal" && <Field label={t("lmsPwLab")} hint={only === "lms" ? undefined : t("optional")} value={lms} onChangeText={setLms} secureTextEntry autoFocus={focus === "lms"}
+        bad={res?.lms === "wrong"} slow={res?.lms === "slow"} note={note(res?.lms, t("wrongLms"), t("slowLms"))} />}
       <Animated.View layout={glide}>
+        {/* .pill.solid.wide: one solid action, full width */}
         <Tap onPress={() => void go().catch(() => {})} disabled={busy} style={[s.btn, { backgroundColor: th.ink }]}>
           {busy
-            ? <Animated.View key="busy" entering={fadeIn}><ActivityIndicator color={th.bg} /></Animated.View>
-            : <Animated.Text key={retry ? "retry" : "go"} entering={fadeIn} style={{ fontSize: 16, fontFamily: ff("600"), color: th.bg }}>{retry ? t("retry") : t("connect")}</Animated.Text>}
+            ? <Animated.View key="busy" entering={fadeIn}><ActivityIndicator color={th.onAccent} /></Animated.View>
+            : <Animated.Text key={retry ? "retry" : "go"} entering={fadeIn} style={{ fontSize: font.label, fontFamily: ff("500"), color: th.onAccent }}>{retry ? t("retry") : t("connect")}</Animated.Text>}
         </Tap>
       </Animated.View>
     </View>
@@ -88,9 +95,9 @@ export function ConnectForm({ initialId, focus, hideId, only, onResult, onFirst 
 }
 
 const s = StyleSheet.create({
-  field: { height: 60, marginTop: 8, paddingHorizontal: 22, borderRadius: 99, borderWidth: 1, justifyContent: "center", gap: 1 },
-  lab: { fontSize: 13, fontFamily: ff("500") },
-  input: { fontSize: font.base, lineHeight: Math.round(font.base * 1.3), height: Math.round(font.base * 1.3), fontFamily: ff("500"), padding: 0 },
-  note: { marginTop: 8, marginLeft: 22, fontFamily: ff("500"), fontSize: 17 }, // ui.css .errt: 17px, weight 500
-  btn: { marginTop: 18, height: 50, borderRadius: 99, alignItems: "center", justifyContent: "center" },
+  field: { minHeight: 60, marginTop: 10, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 16, justifyContent: "center", gap: 2 },
+  lab: { fontSize: 13, lineHeight: 17, fontFamily: ff("500") },
+  input: { fontSize: font.base, lineHeight: Math.round(font.base * 1.3), height: Math.round(font.base * 1.3), fontFamily: ff("400"), letterSpacing: 0.85, padding: 0 }, // .fld b: 17px, tracking .05em
+  note: { marginTop: 6, marginHorizontal: 4, flexDirection: "row", alignItems: "center", gap: 6 }, // .fld-e
+  btn: { marginTop: 22, height: 52, borderRadius: 99, alignItems: "center", justifyContent: "center" },
 });

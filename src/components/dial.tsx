@@ -1,9 +1,9 @@
 import { BlurView } from "expo-blur";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import Animated, { FadeOut, ZoomIn } from "react-native-reanimated";
+import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import Animated, { Extrapolation, FadeOut, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, ZoomIn, type SharedValue } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { useDrop } from "@/components/outside";
 import { EASE, Hit } from "@/components/tap";
 import { t } from "@/lib/i18n";
@@ -26,13 +26,19 @@ const MINS = Array.from({ length: 12 }, (_, i) => i * 5);
 
 export type Anchor = { x: number; y: number; w: number; h: number };
 
+// The dial's glass and what sits on it (currents .toast glass): night navy or day paper over the blur, a light hairline ring;
+// chips and the selection band take a faint wash that reads on the glass in both worlds (the page's chip colour vanishes at night).
+const glass = (dark: boolean) => (dark ? "rgba(10,16,27,0.62)" : "rgba(251,250,247,0.72)");
+const ring = (dark: boolean) => (dark ? "rgba(255,255,255,0.1)" : "rgba(19,33,58,0.08)");
+const wash = (dark: boolean) => (dark ? "rgba(233,238,247,0.09)" : "rgba(19,33,58,0.06)");
+
 /** A row of preset pills (views.html .pre). */
 function Presets({ items, style, pill }: { items: { label: string; off?: boolean; on?: boolean; onPress: () => void }[]; style?: object; pill?: object }) {
   const th = useTheme();
   return (
     <View style={[s.pre, style]}>
       {items.map((x) => (
-        <Hit key={x.label} disabled={x.off} onPress={x.onPress} accessibilityRole="button" accessibilityLabel={x.label} style={[s.pill, pill, { backgroundColor: x.on ? th.ink : th.chip }, x.off && { opacity: 0.4 }]}>
+        <Hit key={x.label} disabled={x.off} onPress={x.onPress} accessibilityRole="button" accessibilityLabel={x.label} style={[s.pill, pill, { backgroundColor: x.on ? th.ink : wash(th.dark) }, x.off && { opacity: 0.4 }]}>
           <Text style={[s.pt, { color: x.on ? th.bg : th.ink }]} numberOfLines={1}>{x.label}</Text>
         </Hit>
       ))}
@@ -53,7 +59,7 @@ function Drop({ anchor, w, h, side, onClose, children }: { anchor: Anchor; w: nu
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="close" />
       <Animated.View entering={ZoomIn.duration(180).easing(EASE)} exiting={FadeOut.duration(120)} style={[s.card, { top, left, width: w, height: h, transformOrigin: `${top === below ? "top" : "bottom"} ${side}` }]}>
         <BlurView intensity={60} tint={th.dark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: th.dark ? "rgba(44,44,46,0.78)" : "rgba(250,250,248,0.8)" }]} />
+        <View style={[StyleSheet.absoluteFill, s.glass, { backgroundColor: glass(th.dark), borderColor: ring(th.dark) }]} />
         {children}
       </Animated.View>
     </Modal>
@@ -63,53 +69,52 @@ function Drop({ anchor, w, h, side, onClose, children }: { anchor: Anchor; w: nu
 type St = { h: number; m: number; touched: boolean };
 const ITEM = 36, ROWS = 5, WH = ITEM * ROWS, REPS = 7, MID = 3;
 
+/** One row of a drum: it thins and shrinks with its distance from the band, as iOS's drums do. Drawn per row on the UI thread,
+ *  so the fade sits on the glass itself rather than painted over it in one colour. */
+function DrumRow({ r, y, text, dim, children }: { r: number; y: SharedValue<number>; text: object; dim: boolean; children: string }) {
+  const st = useAnimatedStyle(() => {
+    const d = Math.abs(r * ITEM - y.get()) / ITEM; // rows from the band
+    return { opacity: interpolate(d, [0, 1, 2, 2.6], [1, 0.55, 0.22, 0], Extrapolation.CLAMP) * (dim ? 0.35 : 1), transform: [{ scale: interpolate(d, [0, 2], [1, 0.86], Extrapolation.CLAMP) }] };
+  });
+  return <Animated.Text style={[text, st]}>{children}</Animated.Text>;
+}
+
 /** One iOS-style drum: `n` values rolling in a loop (the last is followed by the first), snapping to a row; the one under the band is `sel`. `dis` rows take no pick, the drum springs back. */
 function Wheel({ n, sel, label, dis, a11y, onPick }: { n: number; sel: number; label: (i: number) => string; dis: (i: number) => boolean; a11y: string; onPick: (i: number) => void }) {
   const th = useTheme();
-  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  const ref = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
   const cur = useRef(sel); // the row under the band right now, while rolling
   const at = (i: number, k = MID) => (k * n + i) * ITEM;
+  const y = useSharedValue(at(sel));
   useEffect(() => { if (cur.current !== sel) { cur.current = sel; ref.current?.scrollTo({ y: at(sel), animated: false }); } }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps -- at() only reads n
-  const settle = (y: number) => {
-    const row = Math.round(y / ITEM), k = ((row % n) + n) % n;
+  const settle = (off: number) => {
+    const row = Math.round(off / ITEM), k = ((row % n) + n) % n;
     if (dis(k)) { cur.current = sel; ref.current?.scrollTo({ y: at(sel, Math.floor(row / n)), animated: true }); return; }
     cur.current = k;
     onPick(k);
     if (row !== MID * n + k) ref.current?.scrollTo({ y: at(k), animated: false }); // back to the middle copy, so it never runs out
   };
+  const rolled = (off: number) => { const k = ((Math.round(off / ITEM) % n) + n) % n; if (k !== cur.current) { cur.current = k; tick(); } };
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (e) => { y.set(e.contentOffset.y); scheduleOnRN(rolled, e.contentOffset.y); },
+    onMomentumEnd: (e) => { scheduleOnRN(settle, e.contentOffset.y); },
+    onEndDrag: (e) => { if (Math.abs(e.velocity?.y ?? 0) < 0.05) scheduleOnRN(settle, e.contentOffset.y); },
+  });
   return (
-    <ScrollView
+    <Animated.ScrollView
       ref={ref} style={s.wheel} showsVerticalScrollIndicator={false} snapToInterval={ITEM} decelerationRate="fast" scrollEventThrottle={16}
-      contentOffset={{ x: 0, y: at(sel) }} contentContainerStyle={{ paddingVertical: ITEM * 2 }}
-      onScroll={(e) => { const k = ((Math.round(e.nativeEvent.contentOffset.y / ITEM) % n) + n) % n; if (k !== cur.current) { cur.current = k; tick(); } }}
-      onMomentumScrollEnd={(e) => settle(e.nativeEvent.contentOffset.y)}
-      onScrollEndDrag={(e) => { if (Math.abs(e.nativeEvent.velocity?.y ?? 0) < 0.05) settle(e.nativeEvent.contentOffset.y); }}
+      contentOffset={{ x: 0, y: at(sel) }} contentContainerStyle={{ paddingVertical: ITEM * 2 }} onScroll={onScroll}
     >
       {Array.from({ length: REPS * n }, (_, r) => {
         const i = r % n, mid = Math.floor(r / n) === MID, d = dis(i);
         return (
           <Pressable key={r} disabled={d} onPress={() => { cur.current = i; ref.current?.scrollTo({ y: at(i), animated: true }); onPick(i); }}
             accessible={mid} accessibilityRole="button" accessibilityLabel={`${a11y} ${label(i)}`} accessibilityState={{ selected: i === sel, disabled: d }} style={s.row}>
-            <Text style={[s.rd, { color: th.ink, opacity: d ? 0.3 : 1 }]}>{label(i)}</Text>
+            <DrumRow r={r} y={y} dim={d} text={[s.rd, { color: th.ink }]}>{label(i)}</DrumRow>
           </Pressable>
         );
       })}
-    </ScrollView>
-  );
-}
-
-/** The fade of an iOS drum: the rows thin out toward the top and the bottom, drawn over them in the card's colour so it holds while they roll. */
-function Fade({ bg }: { bg: string }) {
-  return (
-    <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height={WH}>
-      <Defs>
-        <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={`rgb(${bg})`} stopOpacity={0.95} /><Stop offset="0.4" stopColor={`rgb(${bg})`} stopOpacity={0} />
-          <Stop offset="0.6" stopColor={`rgb(${bg})`} stopOpacity={0} /><Stop offset="1" stopColor={`rgb(${bg})`} stopOpacity={0.95} />
-        </LinearGradient>
-      </Defs>
-      <Rect width="100%" height={WH} fill="url(#fade)" />
-    </Svg>
+    </Animated.ScrollView>
   );
 }
 
@@ -143,11 +148,10 @@ function Clock({ anchor, height, side, value, due, min, past, presets, onChange,
     <Drop anchor={anchor} w={TW} h={height} side={side} onClose={close}>
       <View style={s.pad}>
         <View style={s.face}>
-          <View pointerEvents="none" style={[s.band, { backgroundColor: th.chip }]} />
+          <View pointerEvents="none" style={[s.band, { backgroundColor: wash(th.dark) }]} />
           <Wheel n={24} sel={h} a11y="hour" label={pad} dis={hourOff} onPick={(i) => setSt((p) => (hourOff(i) ? p : { h: i, m: fit(i, p.m), touched: true }))} />
           <Text style={[s.rd, { color: th.ink }]}>:</Text>
           <Wheel n={mins.length} sel={mi} a11y="minute" label={(i) => pad(mins[i])} dis={(i) => off(h, mins[i])} onPick={(i) => setSt((p) => (off(p.h, mins[i]) ? p : { ...p, m: mins[i], touched: true }))} />
-          <Fade bg={th.dark ? "44,44,46" : "250,250,248"} />
         </View>
         <Presets style={s.dpre} pill={s.dpill} items={presets ? presets.map((x) => ({ label: x.label, on: x.on, onPress: () => { onChange(x.at); onClose(); } })) : [
           ...relative(value, now, past, min, (d) => { onChange(d); onClose(); }),
@@ -197,8 +201,8 @@ function Month({ value, min, past, parts, onPick }: { value: Date; min?: Date; p
       <View style={s.mh}>
         <Text style={[s.mt, { color: th.ink }]}>{`Tháng ${m + 1} ${y}`}</Text>
         <View style={s.arrows}>
-          <Hit onPress={() => step(-1)} accessibilityLabel="‹" style={s.arrowB}><Text style={[s.arrow, { color: th.seal }]}>‹</Text></Hit>
-          <Hit onPress={() => step(1)} accessibilityLabel="›" style={s.arrowB}><Text style={[s.arrow, { color: th.seal }]}>›</Text></Hit>
+          <Hit onPress={() => step(-1)} accessibilityLabel="‹" style={s.arrowB}><Text style={[s.arrow, { color: th.pick }]}>‹</Text></Hit>
+          <Hit onPress={() => step(1)} accessibilityLabel="›" style={s.arrowB}><Text style={[s.arrow, { color: th.pick }]}>›</Text></Hit>
         </View>
       </View>
       <View style={s.gr}>
@@ -208,8 +212,8 @@ function Month({ value, min, past, parts, onPick }: { value: Date; min?: Date; p
           const on = ts === sel && !out;
           return (
             <Pressable key={i} disabled={off} onPress={() => onPick(d)} style={s.dc} accessibilityLabel={`${d.getDate()}/${d.getMonth() + 1}`} accessibilityState={{ disabled: off, selected: on }}>
-              <View style={[s.dot, on && { backgroundColor: th.seal }]}>
-                <Text style={[s.dn, { color: on ? "#fff" : out || off ? th.muted : ts === today ? th.seal : th.ink }, (out || off) && { opacity: 0.5 }, (on || ts === today) && { fontFamily: ff("500") }]}>{d.getDate()}</Text>
+              <View style={[s.dot, on && { backgroundColor: th.pick }]}>
+                <Text style={[s.dn, { color: on ? "#fff" : out || off ? th.muted : ts === today ? th.pick : th.ink }, (out || off) && { opacity: 0.5 }, (on || ts === today) && { fontFamily: ff("500") }]}>{d.getDate()}</Text>
               </View>
             </Pressable>
           );
@@ -232,7 +236,8 @@ export function DateDrop({ open, anchor, value, min, past, parts, side = "left",
 }
 
 const s = StyleSheet.create({
-  card: { position: "absolute", borderRadius: 16, overflow: "hidden", boxShadow: "0 0 0 0.5px rgba(0,0,0,0.08), 0 18px 40px -8px rgba(0,0,0,0.28)" },
+  card: { position: "absolute", borderRadius: 22, overflow: "hidden", boxShadow: "0 18px 40px -16px rgba(0,0,0,0.45)" }, // the menu's radius family
+  glass: { borderRadius: 22, borderWidth: 1 },
   pad: { paddingHorizontal: PADX, paddingVertical: PADY },
   rd: { fontSize: 24, fontFamily: ff("500"), fontVariant: ["tabular-nums"] },
   face: { height: WH, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },

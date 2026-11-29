@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 540" width="1000" height="540" font-family="Lexend, 'Be Vietnam Pro', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>zen · system context</title>
+<style>
+.tag{font-size:9.5px;letter-spacing:.8px;text-anchor:middle}
+.ttl{font-size:15px;font-weight:600;text-anchor:middle}
+.dsc{font-size:11.5px;text-anchor:middle}
+.num{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle}
+.bnd{fill:#6b7180;font-size:10.5px;font-weight:600;letter-spacing:1px}
+.leg text{fill:#6b7180;font-size:11px}
+</style>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#9aa0ab"/></marker></defs>
+<rect width="1000" height="540" fill="#faf9f6"/>
+<circle cx="32" cy="27" r="7" fill="#ff8a5c"/>
+<text x="48" y="33" fill="#14223f" font-size="19" font-weight="600">zen · system context</text>
+<g transform="translate(570,26)" class="leg"><rect x="0" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/><text x="20" y="1">core</text><rect x="64" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#14223f" stroke-width="1.3"/><text x="84" y="1">part of zen</text><rect x="164" y="-9" width="14" height="12" rx="4" fill="#efede7" stroke="#b9b5aa" stroke-dasharray="3 2"/><text x="184" y="1">outside</text><circle cx="257" cy="-3" r="7" fill="#ff8a5c"/><text x="257" y="0.5" class="num" style="font-size:9px">1</text><text x="270" y="1">see the table below</text></g>
+<path d="M500,170 L500,240" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="500.0" cy="205.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="500.0" y="209.0" class="num">1</text>
+<path d="M370,300 L270,300" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="320.0" cy="300.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="320.0" y="304.0" class="num">2</text>
+<path d="M630,300 L730,300" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="680.0" cy="300.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="680.0" y="304.0" class="num">3</text>
+<path d="M440,360 L440.0,380.0 Q440,390 430.0,390.0 L265.0,390.0 Q255,390 255.0,400.0 L255,420" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="347.5" cy="390.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="347.5" y="394.0" class="num">4</text>
+<path d="M560,360 L560.0,380.0 Q560,390 570.0,390.0 L735.0,390.0 Q745,390 745.0,400.0 L745,420" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="652.5" cy="390.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="652.5" y="394.0" class="num">5</text>
+<circle cx="500.0" cy="84" r="14" fill="#ff8a5c"/>
+<rect x="400" y="94" width="200" height="76" rx="38.0" fill="#fff" stroke="#14223f" stroke-width="1.4"/>
+<text x="500.0" y="122" class="tag" fill="#6b7180">PERSON</text>
+<text x="500.0" y="142" class="ttl" fill="#14223f">You</text>
+<text x="500.0" y="161" class="dsc" fill="#6b7180">Says or types what needs doing</text>
+<rect x="370" y="240" width="260" height="120" rx="16" fill="#14223f"/>
+<circle cx="614" cy="256" r="5" fill="#ff8a5c"/>
+<text x="500.0" y="264" class="tag" fill="#c9cfdb">SOFTWARE SYSTEM</text>
+<text x="500.0" y="284" class="ttl" fill="#fff">zen</text>
+<text x="500.0" y="303" class="dsc" fill="#c9cfdb">Reads intentions, places them</text>
+<text x="500.0" y="318" class="dsc" fill="#c9cfdb">in free time, learns from what</text>
+<text x="500.0" y="333" class="dsc" fill="#c9cfdb">you keep, move and finish</text>
+<rect x="40" y="255" width="230" height="90" rx="16" fill="#efede7" stroke="#b9b5aa" stroke-width="1.3" stroke-dasharray="5 4"/>
+<text x="155.0" y="279" class="tag" fill="#6b7180">IOS · ANDROID</text>
+<text x="155.0" y="299" class="ttl" fill="#4a5162">Speech recognizer</text>
+<text x="155.0" y="318" class="dsc" fill="#6b7180">On device when the</text>
+<text x="155.0" y="333" class="dsc" fill="#6b7180">language pack is installed</text>
+<rect x="730" y="255" width="230" height="90" rx="16" fill="#efede7" stroke="#b9b5aa" stroke-width="1.3" stroke-dasharray="5 4"/>
+<text x="845.0" y="279" class="tag" fill="#6b7180">OPTIONAL</text>
+<text x="845.0" y="299" class="ttl" fill="#4a5162">Calendars and LMS</text>
+<text x="845.0" y="318" class="dsc" fill="#6b7180">School portal and Moodle today</text>
+<rect x="130" y="420" width="250" height="90" rx="16" fill="#efede7" stroke="#b9b5aa" stroke-width="1.3" stroke-dasharray="5 4"/>
+<text x="255.0" y="444" class="tag" fill="#6b7180">IOS · ANDROID</text>
+<text x="255.0" y="464" class="ttl" fill="#4a5162">Phone OS</text>
+<text x="255.0" y="483" class="dsc" fill="#6b7180">Share sheet, notifications,</text>
+<text x="255.0" y="498" class="dsc" fill="#6b7180">home and lock screen widgets</text>
+<rect x="620" y="420" width="250" height="90" rx="16" fill="#efede7" stroke="#b9b5aa" stroke-width="1.3" stroke-dasharray="5 4"/>
+<text x="745.0" y="444" class="tag" fill="#6b7180">OUTSIDE</text>
+<text x="745.0" y="464" class="ttl" fill="#4a5162">GitHub Releases</text>
+<text x="745.0" y="483" class="dsc" fill="#6b7180">New builds and release notes</text>
+</svg>

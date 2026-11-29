@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 732" width="1120" height="732" font-family="Lexend, 'Be Vietnam Pro', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>code · model build and speech bench</title>
+<style>
+.tag{font-size:9.5px;letter-spacing:.8px;text-anchor:middle}
+.ttl{font-size:15px;font-weight:600;text-anchor:middle}
+.dsc{font-size:11.5px;text-anchor:middle}
+.num{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle}
+.bnd{fill:#6b7180;font-size:10.5px;font-weight:600;letter-spacing:1px}
+.leg text{fill:#6b7180;font-size:11px}
+.cf{font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:12.5px;font-weight:700}
+.cn{fill:#6b7180;font-size:11.5px}
+.fn{fill:#14223f;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:11.5px}
+.fw{fill:#6b7180;font-size:11.5px}
+.eh{fill:#fff;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:12.5px;font-weight:700}
+.ef{fill:#14223f;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:11.5px}
+.et{fill:#6b7180;font-size:11px}
+.key{fill:#ff8a5c;font-size:9.5px;font-weight:700}
+.card{fill:#14223f;font-size:12px;font-weight:700}
+.rel{fill:#6b7180;font-size:11px;text-anchor:middle;paint-order:stroke;stroke:#faf9f6;stroke-width:5px}
+</style>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#9aa0ab"/></marker></defs>
+<rect width="1120" height="732" fill="#faf9f6"/>
+<circle cx="32" cy="27" r="7" fill="#ff8a5c"/>
+<text x="48" y="33" fill="#14223f" font-size="19" font-weight="600">code · model build and speech bench</text>
+<g transform="translate(690,26)" class="leg"><rect x="0" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/><text x="20" y="1">start here</text><rect x="88" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#14223f" stroke-width="1.2"/><text x="108" y="1">file</text><rect x="146" y="-9" width="14" height="12" rx="4" fill="#efede7" stroke="#b9b5aa" stroke-dasharray="3 2"/><text x="166" y="1">elsewhere</text><circle cx="245" cy="-3" r="7" fill="#ff8a5c"/><text x="245" y="0.5" class="num" style="font-size:9px">1</text><text x="258" y="1">reading order</text></g>
+<path d="M360,108.0 L400,108.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="380.0" cy="108.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="380.0" y="112.0" class="num">1</text>
+<path d="M760,108.0 L720,108.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="740.0" cy="108.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="740.0" y="112.0" class="num">2</text>
+<path d="M430,176 L430.0,192.0 Q430,202 420.0,202.0 L210.0,202.0 Q200,202 200.0,212.0 L200,234" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="315.0" cy="202.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="315.0" y="206.0" class="num">3</text>
+<path d="M200.0,348 L200.0,406" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="200.0" cy="377.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="200.0" y="381.0" class="num">4</text>
+<path d="M720,273.0 L760,273.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="740.0" cy="273.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="740.0" y="277.0" class="num">5</text>
+<path d="M820,312 L820.0,328.0 Q820,338 810.0,338.0 L700.0,338.0 Q690,338 690.0,348.0 L690,406" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="755.0" cy="338.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="755.0" y="342.0" class="num">6</text>
+<path d="M720,434.0 L760,434.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="740.0" cy="434.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="740.0" y="438.0" class="num">7</text>
+<path d="M400,588.0 L360,588.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="380.0" cy="588.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="380.0" y="592.0" class="num">8</text>
+<rect x="40" y="80" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="54" y="101" class="cf" fill="#4a5162">Word lists</text>
+<text x="54" y="119" class="cn">Viet74K, word frequencies, English 10k</text>
+<rect x="400" y="80" width="320" height="96" rx="12" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/>
+<circle cx="706" cy="95" r="4.5" fill="#ff8a5c"/>
+<text x="414" y="101" class="cf" fill="#14223f">scripts/embed/build_vocab.py</text>
+<text x="414" y="119" class="cn">Start here: README.md</text>
+<line x1="414" y1="128" x2="706" y2="128" stroke="#e6e3dc"/>
+<text x="414" y="146" class="fn">vocab.json</text><text x="514" y="146" class="fw">18k folded keys</text>
+<text x="414" y="164" class="fn">teacher.npy</text><text x="514" y="164" class="fw">e5 vector per key</text>
+<rect x="760" y="80" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="774" y="101" class="cf" fill="#4a5162">multilingual-e5-small</text>
+<text x="774" y="119" class="cn">The teacher, 384 dims</text>
+<rect x="40" y="234" width="320" height="114" rx="12" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/>
+<circle cx="346" cy="249" r="4.5" fill="#ff8a5c"/>
+<text x="54" y="255" class="cf" fill="#14223f">scripts/embed/build_model.py</text>
+<text x="54" y="273" class="cn">Distil</text>
+<line x1="54" y1="282" x2="346" y2="282" stroke="#e6e3dc"/>
+<text x="54" y="300" class="fn">PCA → 96</text><text x="172.25" y="300" class="fw">58% of the variance</text>
+<text x="54" y="318" class="fn">SIF weights</text><text x="172.25" y="318" class="fw">rare words count more</text>
+<text x="54" y="336" class="fn">int8 + trigrams</text><text x="172.25" y="336" class="fw">small, handles new words</text>
+<rect x="400" y="234" width="320" height="96" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="414" y="255" class="cf" fill="#14223f">scripts/embed/gen.ts · noise.ts</text>
+<text x="414" y="273" class="cn">Training titles</text>
+<line x1="414" y1="282" x2="706" y2="282" stroke="#e6e3dc"/>
+<text x="414" y="300" class="fn">gen</text><text x="518.35" y="300" class="fw">training phrasings</text>
+<text x="414" y="318" class="fn">typo · noised</text><text x="518.35" y="318" class="fw">variants</text>
+<rect x="760" y="234" width="320" height="78" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="774" y="255" class="cf" fill="#14223f">scripts/embed/features.ts</text>
+<text x="774" y="273" class="cn">Titles to vectors</text>
+<line x1="774" y1="282" x2="1066" y2="282" stroke="#e6e3dc"/>
+<text x="774" y="300" class="fn">embed()</text><text x="874" y="300" class="fw">the runtime one</text>
+<rect x="40" y="406" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="54" y="427" class="cf" fill="#4a5162">src/lib/nlu/model/embed.json</text>
+<text x="54" y="445" class="cn">2.85 MB, loaded by embed.ts</text>
+<rect x="400" y="406" width="320" height="96" rx="12" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/>
+<circle cx="706" cy="421" r="4.5" fill="#ff8a5c"/>
+<text x="414" y="427" class="cf" fill="#14223f">scripts/embed/train_heads.py</text>
+<text x="414" y="445" class="cn">The kind classifier</text>
+<line x1="414" y1="454" x2="706" y2="454" stroke="#e6e3dc"/>
+<text x="414" y="472" class="fn">softmax</text><text x="514" y="472" class="fw">31 classes + none</text>
+<text x="414" y="490" class="fn">threshold</text><text x="514" y="490" class="fw">≥ 90% precision</text>
+<rect x="760" y="406" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="774" y="427" class="cf" fill="#4a5162">src/lib/nlu/model/heads.json</text>
+<text x="774" y="445" class="cn">34 KB, loaded by classify.ts</text>
+<rect x="40" y="560" width="320" height="114" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="54" y="581" class="cf" fill="#14223f">scripts/stt-bench/score.ts</text>
+<text x="54" y="599" class="cn">Speech bench</text>
+<line x1="54" y1="608" x2="346" y2="608" stroke="#e6e3dc"/>
+<text x="54" y="626" class="fn">edits</text><text x="154" y="626" class="fw">word errors</text>
+<text x="54" y="644" class="fn">matches</text><text x="154" y="644" class="fw">the task came out right</text>
+<text x="54" y="662" class="fn">score</text><text x="154" y="662" class="fw">per engine</text>
+<rect x="400" y="560" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="414" y="581" class="cf" fill="#4a5162">manifest.json · run.json</text>
+<text x="414" y="599" class="cn">Clips recorded on the device</text>
+</svg>

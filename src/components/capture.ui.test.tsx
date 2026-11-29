@@ -16,8 +16,8 @@ const nodes = (j: unknown): J[] => (!j || typeof j === "string" ? [] : Array.isA
 const all = () => nodes(screen.toJSON());
 const styleOf = (n: J) => StyleSheet.flatten(n.props.style) ?? {};
 const images = () => screen.queryAllByTestId("image");
-const scans = () => all().filter((n) => typeof styleOf(n).top === "string" && styleOf(n).height === 2); // the sweep line
-const MARK = "rgba(217,67,43,0.18)";
+const scans = () => all().filter((n) => styleOf(n).top === "34%" && styleOf(n).height === 120); // the current's band over the picture
+const MARK = "rgba(79,141,255,0.16)";
 const lit = () => all().filter((n) => n.type === "Text" && styleOf(n).backgroundColor === MARK).map((n) => (n.children ?? []).join(""));
 
 describe("Veil", () => {

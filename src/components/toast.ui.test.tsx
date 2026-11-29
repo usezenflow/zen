@@ -51,10 +51,10 @@ it("no action and no alternative: no action row", async () => {
 /** The nearest host ancestor carrying `accessibilityRole` (the alert View is not itself accessible, so role queries skip it). */
 const roleOf = (el: { parent: unknown; props: Record<string, unknown> } | null): unknown => (!el ? undefined : el.props.accessibilityRole ?? roleOf(el.parent as never));
 
-it("an error is an alert, vermilion with white text", async () => {
+it("an error is an alert, with ink text and a red dot", async () => {
   await render(<Toast text="Không nghe được" error />, root);
   expect(roleOf(screen.getByText("Không nghe được") as never)).toBe("alert");
-  expect(StyleSheet.flatten(screen.getByText("Không nghe được").props.style).color).toBe("#fff");
+  expect(StyleSheet.flatten(screen.getByText("Không nghe được").props.style).color).toBe("#13213a"); // light ink
 });
 
 describe("swipe to dismiss", () => {

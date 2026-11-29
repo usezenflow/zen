@@ -9,31 +9,23 @@ const of = (type: string) => nodes(screen.toJSON()).filter((n) => n.type === typ
 const paint = (c: string) => ({ type: 0, payload: processColor(c) });
 
 describe("Logo", () => {
-  it("color is the whole mark in koi orange (ui.js LOGO); mono and white use their own ink for body and tails", async () => {
-    for (const [mode, accent] of [["color", "#ff8a5c"], ["mono", "#123456"], ["white", "#fff"]] as const) {
+  // The logo is the Z serpent (currents.js MARKS.serpent): one ink body and a koi head; mono drops the koi, white is for art.
+  it("is the serpent: an ink body and a koi head; mono and white paint the head in their own ink", async () => {
+    for (const [mode, body, head] of [["color", "#123456", "#ff8a5c"], ["mono", "#123456", "#123456"], ["white", "#fff", "#ff8a5c"]] as const) {
       await render(<Logo mode={mode} color="#123456" />);
-      const [body, , up, lo] = of("RNSVGPath");
-      expect(body.props.fill).toEqual(paint(mode === "white" ? "#fff" : mode === "color" ? "#ff8a5c" : "#123456"));
-      expect(up.props.fill).toEqual(paint(accent));
-      expect(lo.props.fill).toEqual(paint(accent));
+      const strokes = of("RNSVGPath").filter((p) => p.props.stroke);
+      expect(strokes.at(-1)!.props.stroke).toEqual(paint(body));
+      expect(of("RNSVGCircle")[0].props.fill).toEqual(paint(head));
     }
   });
-  it("color and mono carry the dry-brush mask; line is an outline with no mask", async () => {
-    await render(<Logo mode="color" />);
-    expect(of("RNSVGMask")).toHaveLength(1);
-    await render(<Logo mode="line" color="#123456" size={20} />);
-    expect(of("RNSVGMask")).toHaveLength(0);
-    expect(of("RNSVGPath")[0].props).toMatchObject({ fill: null, strokeWidth: 7 }); // 140 / 20
-    await render(<Logo mode="line" size={100} />);
-    expect(of("RNSVGPath")[0].props.strokeWidth).toBe(3); // floor
-  });
-  it("without a state is a plain svg of its size; load and err get the wider animated canvas", async () => {
+  it("is an svg of its own size in every state; load is the turning coil and err the murmuration", async () => {
     await render(<Logo size={40} />);
     expect(of("RNSVGSvgView")[0].props.width).toBe(40);
-    for (const state of ["load", "err"] as const) {
-      await render(<Logo size={40} state={state} />);
-      expect(of("RNSVGSvgView")[0].props.width).toBe(72);
-    }
+    await render(<Logo size={40} state="load" />);
+    expect(of("RNSVGSvgView")[0].props.width).toBe(40);
+    expect(of("RNSVGPath")[0].props.strokeWidth).toBe(6); // the coil's body
+    await render(<Logo size={40} state="err" />);
+    expect(of("RNSVGCircle").length).toBeGreaterThan(40); // 46 specks and the koi
   });
 });
 

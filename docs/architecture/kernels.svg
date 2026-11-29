@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 600" width="1180" height="600" font-family="Lexend, 'Be Vietnam Pro', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>zen · the 24-hour kernels</title>
+<style>
+.tag{font-size:9.5px;letter-spacing:.8px;text-anchor:middle}
+.ttl{font-size:15px;font-weight:600;text-anchor:middle}
+.dsc{font-size:11.5px;text-anchor:middle}
+.num{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle}
+.bnd{fill:#6b7180;font-size:10.5px;font-weight:600;letter-spacing:1px}
+.leg text{fill:#6b7180;font-size:11px}
+.cf{font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:12.5px;font-weight:700}
+.cn{fill:#6b7180;font-size:11.5px}
+.fn{fill:#14223f;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:11.5px}
+.fw{fill:#6b7180;font-size:11.5px}
+.eh{fill:#fff;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:12.5px;font-weight:700}
+.ef{fill:#14223f;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:11.5px}
+.et{fill:#6b7180;font-size:11px}
+.key{fill:#ff8a5c;font-size:9.5px;font-weight:700}
+.card{fill:#14223f;font-size:12px;font-weight:700}
+.rel{fill:#6b7180;font-size:11px;text-anchor:middle;paint-order:stroke;stroke:#faf9f6;stroke-width:5px}
+</style>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#9aa0ab"/></marker></defs>
+<rect width="1180" height="600" fill="#faf9f6"/>
+<circle cx="32" cy="27" r="7" fill="#ff8a5c"/>
+<text x="48" y="33" fill="#14223f" font-size="19" font-weight="600">zen · the 24-hour kernels</text>
+
+<rect x="40" y="70" width="540" height="230" rx="14" fill="#fff" stroke="#e6e3dc"/>
+<text x="56" y="94" fill="#14223f" font-size="14" font-weight="600">1 · The prior, per hour arm</text>
+<text x="56" y="112" fill="#6b7180" font-size="11.5">linucb.ts curve, kindCurve · before any evidence</text>
+<line x1="76.0" y1="128" x2="76.0" y2="270" stroke="#f0eee8"/>
+<text x="76.0" y="286" fill="#6b7180" font-size="10.5" text-anchor="middle">00:00</text>
+<line x1="198.0" y1="128" x2="198.0" y2="270" stroke="#f0eee8"/>
+<text x="198.0" y="286" fill="#6b7180" font-size="10.5" text-anchor="middle">06:00</text>
+<line x1="320.0" y1="128" x2="320.0" y2="270" stroke="#f0eee8"/>
+<text x="320.0" y="286" fill="#6b7180" font-size="10.5" text-anchor="middle">12:00</text>
+<line x1="442.0" y1="128" x2="442.0" y2="270" stroke="#f0eee8"/>
+<text x="442.0" y="286" fill="#6b7180" font-size="10.5" text-anchor="middle">18:00</text>
+<line x1="564.0" y1="128" x2="564.0" y2="270" stroke="#f0eee8"/>
+<text x="564.0" y="286" fill="#6b7180" font-size="10.5" text-anchor="middle">24:00</text>
+<line x1="76" y1="222.66666666666666" x2="564" y2="222.66666666666666" stroke="#c9c5bb"/>
+<circle cx="76.0" cy="241.2" r="2.6" fill="#14223f"/>
+<circle cx="96.3" cy="240.5" r="2.6" fill="#14223f"/>
+<circle cx="116.7" cy="238.9" r="2.6" fill="#14223f"/>
+<circle cx="137.0" cy="235.4" r="2.6" fill="#14223f"/>
+<circle cx="157.3" cy="228.8" r="2.6" fill="#14223f"/>
+<circle cx="177.7" cy="218.0" r="2.6" fill="#14223f"/>
+<circle cx="198.0" cy="202.7" r="2.6" fill="#14223f"/>
+<circle cx="218.3" cy="184.2" r="2.6" fill="#14223f"/>
+<circle cx="238.7" cy="165.8" r="2.6" fill="#14223f"/>
+<circle cx="259.0" cy="152.0" r="2.6" fill="#14223f"/>
+<circle cx="279.3" cy="146.9" r="2.6" fill="#14223f"/>
+<circle cx="299.7" cy="152.0" r="2.6" fill="#14223f"/>
+<circle cx="320.0" cy="194.2" r="2.6" fill="#14223f"/>
+<circle cx="340.3" cy="184.2" r="2.6" fill="#14223f"/>
+<circle cx="360.7" cy="165.8" r="2.6" fill="#14223f"/>
+<circle cx="381.0" cy="152.0" r="2.6" fill="#14223f"/>
+<circle cx="401.3" cy="146.9" r="2.6" fill="#14223f"/>
+<circle cx="421.7" cy="152.0" r="2.6" fill="#14223f"/>
+<circle cx="442.0" cy="184.7" r="2.6" fill="#14223f"/>
+<circle cx="462.3" cy="184.2" r="2.6" fill="#14223f"/>
+<circle cx="482.7" cy="202.7" r="2.6" fill="#14223f"/>
+<circle cx="503.0" cy="218.0" r="2.6" fill="#14223f"/>
+<circle cx="523.3" cy="228.8" r="2.6" fill="#14223f"/>
+<circle cx="543.7" cy="235.4" r="2.6" fill="#14223f"/>
+<polyline points="76.0,241.2 96.3,240.5 116.7,238.9 137.0,235.4 157.3,228.8 177.7,218.0 198.0,202.7 218.3,184.2 238.7,165.8 259.0,152.0 279.3,146.9 299.7,152.0 320.0,194.2 340.3,184.2 360.7,165.8 381.0,152.0 401.3,146.9 421.7,152.0 442.0,184.7 462.3,184.2 482.7,202.7 503.0,218.0 523.3,228.8 543.7,235.4" fill="none" stroke="#14223f" stroke-width="2"/>
+<text x="452.1666666666667" y="94" fill="#14223f" font-size="11.5" font-weight="600" text-anchor="end">every task (bias)</text>
+<circle cx="76.0" cy="222.7" r="2.6" fill="#ff8a5c"/>
+<circle cx="96.3" cy="222.5" r="2.6" fill="#ff8a5c"/>
+<circle cx="116.7" cy="221.8" r="2.6" fill="#ff8a5c"/>
+<circle cx="137.0" cy="218.7" r="2.6" fill="#ff8a5c"/>
+<circle cx="157.3" cy="210.0" r="2.6" fill="#ff8a5c"/>
+<circle cx="177.7" cy="193.5" r="2.6" fill="#ff8a5c"/>
+<circle cx="198.0" cy="174.6" r="2.6" fill="#ff8a5c"/>
+<circle cx="218.3" cy="165.9" r="2.6" fill="#ff8a5c"/>
+<circle cx="238.7" cy="174.6" r="2.6" fill="#ff8a5c"/>
+<circle cx="259.0" cy="193.5" r="2.6" fill="#ff8a5c"/>
+<circle cx="279.3" cy="210.0" r="2.6" fill="#ff8a5c"/>
+<circle cx="299.7" cy="218.7" r="2.6" fill="#ff8a5c"/>
+<circle cx="320.0" cy="221.8" r="2.6" fill="#ff8a5c"/>
+<circle cx="340.3" cy="218.7" r="2.6" fill="#ff8a5c"/>
+<circle cx="360.7" cy="210.0" r="2.6" fill="#ff8a5c"/>
+<circle cx="381.0" cy="193.5" r="2.6" fill="#ff8a5c"/>
+<circle cx="401.3" cy="174.6" r="2.6" fill="#ff8a5c"/>
+<circle cx="421.7" cy="165.9" r="2.6" fill="#ff8a5c"/>
+<circle cx="442.0" cy="174.6" r="2.6" fill="#ff8a5c"/>
+<circle cx="462.3" cy="193.5" r="2.6" fill="#ff8a5c"/>
+<circle cx="482.7" cy="210.0" r="2.6" fill="#ff8a5c"/>
+<circle cx="503.0" cy="218.7" r="2.6" fill="#ff8a5c"/>
+<circle cx="523.3" cy="221.8" r="2.6" fill="#ff8a5c"/>
+<circle cx="543.7" cy="222.5" r="2.6" fill="#ff8a5c"/>
+<polyline points="76.0,222.7 96.3,222.5 116.7,221.8 137.0,218.7 157.3,210.0 177.7,193.5 198.0,174.6 218.3,165.9 238.7,174.6 259.0,193.5 279.3,210.0 299.7,218.7 320.0,221.8 340.3,218.7 360.7,210.0 381.0,193.5 401.3,174.6 421.7,165.9 442.0,174.6 462.3,193.5 482.7,210.0 503.0,218.7 523.3,221.8 543.7,222.5" fill="none" stroke="#ff8a5c" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="564.0" y="94" fill="#ff8a5c" font-size="11.5" font-weight="600" text-anchor="end">+ exercise</text>
+<rect x="600" y="70" width="540" height="230" rx="14" fill="#fff" stroke="#e6e3dc"/>
+<text x="616" y="94" fill="#14223f" font-size="14" font-weight="600">2 · Energy</text>
+<text x="616" y="112" fill="#6b7180" font-size="11.5">features.ts energy (σ 3 h, the planner) and energyFn (σ 1.5 h, Mặt hồ)</text>
+<line x1="636.0" y1="128" x2="636.0" y2="270" stroke="#f0eee8"/>
+<text x="636.0" y="286" fill="#6b7180" font-size="10.5" text-anchor="middle">00:00</text>
+<line x1="758.0" y1="128" x2="758.0" y2="270" stroke="#f0eee8"/>
+<text x="758.0" y="286" fill="#6b7180" font-size="10.5" text-anchor="middle">06:00</text>
+<line x1="880.0" y1="128" x2="880.0" y2="270" stroke="#f0eee8"/>
+<text x="880.0" y="286" fill="#6b7180" font-size="10.5" text-anchor="middle">12:00</text>
+<line x1="1002.0" y1="128" x2="1002.0" y2="270" stroke="#f0eee8"/>
+<text x="1002.0" y="286" fill="#6b7180" font-size="10.5" text-anchor="middle">18:00</text>
+<line x1="1124.0" y1="128" x2="1124.0" y2="270" stroke="#f0eee8"/>
+<text x="1124.0" y="286" fill="#6b7180" font-size="10.5" text-anchor="middle">24:00</text>
+<line x1="839.3333333333334" y1="128" x2="839.3333333333334" y2="270" stroke="#ff8a5c" stroke-dasharray="2 3"/><text x="843.3333333333334" y="138" fill="#ff8a5c" font-size="10.5">your peak</text>
+<polyline points="636.0,269.5 641.1,269.3 646.2,269.1 651.2,268.8 656.3,268.5 661.4,268.1 666.5,267.6 671.6,266.9 676.7,266.1 681.8,265.2 686.8,264.1 691.9,262.7 697.0,261.1 702.1,259.2 707.2,257.1 712.2,254.6 717.3,251.7 722.4,248.5 727.5,244.8 732.6,240.8 737.7,236.3 742.8,231.4 747.8,226.1 752.9,220.4 758.0,214.4 763.1,208.1 768.2,201.5 773.2,194.8 778.3,188.0 783.4,181.2 788.5,174.4 793.6,167.9 798.7,161.7 803.8,155.9 808.8,150.7 813.9,146.0 819.0,142.1 824.1,138.9 829.2,136.6 834.2,135.2 839.3,134.8 844.4,135.2 849.5,136.6 854.6,138.9 859.7,142.1 864.8,146.0 869.8,150.7 874.9,155.9 880.0,161.7 885.1,167.9 890.2,174.4 895.2,181.2 900.3,188.0 905.4,194.8 910.5,201.5 915.6,208.1 920.7,214.4 925.8,220.4 930.8,226.1 935.9,231.4 941.0,236.3 946.1,240.8 951.2,244.8 956.2,248.5 961.3,251.7 966.4,254.6 971.5,257.1 976.6,259.2 981.7,261.1 986.8,262.7 991.8,264.1 996.9,265.2 1002.0,266.1 1007.1,266.9 1012.2,267.6 1017.2,268.1 1022.3,268.5 1027.4,268.8 1032.5,269.1 1037.6,269.3 1042.7,269.5 1047.8,269.6 1052.8,269.7 1057.9,269.8 1063.0,269.8 1068.1,269.9 1073.2,269.9 1078.2,269.9 1083.3,270.0 1088.4,269.9 1093.5,269.9 1098.6,269.9 1103.7,269.8 1108.8,269.8 1113.8,269.7 1118.9,269.6 1124.0,269.5" fill="none" stroke="#14223f" stroke-width="2"/>
+<text x="1032.5" y="94" fill="#14223f" font-size="11.5" font-weight="600" text-anchor="end">planner</text>
+<polyline points="636.0,169.9 641.1,173.9 646.2,179.5 651.2,186.4 656.3,194.3 661.4,203.0 666.5,212.0 671.6,220.9 676.7,229.5 681.8,237.3 686.8,244.3 691.9,250.2 697.0,255.2 702.1,259.2 707.2,262.2 712.2,264.5 717.3,266.2 722.4,267.2 727.5,267.7 732.6,267.8 737.7,267.4 742.8,266.4 747.8,264.9 752.9,262.5 758.0,259.2 763.1,254.7 768.2,248.9 773.2,241.6 778.3,232.8 783.4,222.4 788.5,210.7 793.6,198.1 798.7,185.0 803.8,172.0 808.8,160.0 813.9,149.6 819.0,141.6 824.1,136.5 829.2,134.8 834.2,136.5 839.3,141.6 844.4,149.6 849.5,160.0 854.6,172.0 859.7,185.0 864.8,198.1 869.8,210.8 874.9,222.4 880.0,232.8 885.1,241.6 890.2,248.9 895.2,254.8 900.3,259.3 905.4,262.6 910.5,265.1 915.6,266.8 920.7,268.0 925.8,268.7 930.8,269.2 935.9,269.6 941.0,269.7 946.1,269.9 951.2,269.9 956.2,269.9 961.3,269.9 966.4,269.9 971.5,269.8 976.6,269.7 981.7,269.5 986.8,269.1 991.8,268.6 996.9,267.9 1002.0,266.9 1007.1,265.4 1012.2,263.5 1017.2,260.9 1022.3,257.8 1027.4,253.9 1032.5,249.3 1037.6,244.0 1042.7,238.0 1047.8,231.6 1052.8,224.9 1057.9,218.0 1063.0,211.0 1068.1,204.2 1073.2,197.7 1078.2,191.5 1083.3,185.7 1088.4,180.5 1093.5,175.9 1098.6,172.0 1103.7,169.0 1108.8,167.2 1113.8,166.6 1118.9,167.4 1124.0,169.9" fill="none" stroke="#ff8a5c" stroke-width="2"/>
+<text x="1124.0" y="94" fill="#ff8a5c" font-size="11.5" font-weight="600" text-anchor="end">Mặt hồ</text>
+<rect x="40" y="320" width="540" height="230" rx="14" fill="#fff" stroke="#e6e3dc"/>
+<text x="56" y="344" fill="#14223f" font-size="14" font-weight="600">3 · Similar tasks near this hour</text>
+<text x="56" y="362" fill="#6b7180" font-size="11.5">features.ts simAt (σ 1 h) · alike titles' rewards, by hour</text>
+<line x1="76.0" y1="378" x2="76.0" y2="520" stroke="#f0eee8"/>
+<text x="76.0" y="536" fill="#6b7180" font-size="10.5" text-anchor="middle">00:00</text>
+<line x1="198.0" y1="378" x2="198.0" y2="520" stroke="#f0eee8"/>
+<text x="198.0" y="536" fill="#6b7180" font-size="10.5" text-anchor="middle">06:00</text>
+<line x1="320.0" y1="378" x2="320.0" y2="520" stroke="#f0eee8"/>
+<text x="320.0" y="536" fill="#6b7180" font-size="10.5" text-anchor="middle">12:00</text>
+<line x1="442.0" y1="378" x2="442.0" y2="520" stroke="#f0eee8"/>
+<text x="442.0" y="536" fill="#6b7180" font-size="10.5" text-anchor="middle">18:00</text>
+<line x1="564.0" y1="378" x2="564.0" y2="520" stroke="#f0eee8"/>
+<text x="564.0" y="536" fill="#6b7180" font-size="10.5" text-anchor="middle">24:00</text>
+<line x1="76" y1="459.1428571428571" x2="564" y2="459.1428571428571" stroke="#c9c5bb"/>
+<line x1="360.6666666666667" y1="378" x2="360.6666666666667" y2="520" stroke="#ff8a5c" stroke-dasharray="2 3"/><text x="364.6666666666667" y="388" fill="#ff8a5c" font-size="10.5">pushed off</text>
+<line x1="482.6666666666667" y1="378" x2="482.6666666666667" y2="520" stroke="#ff8a5c" stroke-dasharray="2 3"/><text x="486.6666666666667" y="388" fill="#ff8a5c" font-size="10.5">done</text>
+<line x1="503.0" y1="378" x2="503.0" y2="520" stroke="#ff8a5c" stroke-dasharray="2 3"/><text x="507.0" y="388" fill="#ff8a5c" font-size="10.5"></text>
+<polyline points="76.0,458.8 81.1,459.0 86.2,459.1 91.2,459.1 96.3,459.1 101.4,459.1 106.5,459.1 111.6,459.1 116.7,459.1 121.8,459.1 126.8,459.1 131.9,459.1 137.0,459.1 142.1,459.1 147.2,459.1 152.2,459.1 157.3,459.1 162.4,459.1 167.5,459.1 172.6,459.1 177.7,459.1 182.8,459.1 187.8,459.1 192.9,459.1 198.0,459.1 203.1,459.1 208.2,459.1 213.2,459.1 218.3,459.1 223.4,459.1 228.5,459.1 233.6,459.1 238.7,459.1 243.8,459.1 248.8,459.1 253.9,459.1 259.0,459.1 264.1,459.1 269.2,459.1 274.2,459.1 279.3,459.2 284.4,459.2 289.5,459.2 294.6,459.3 299.7,459.5 304.8,459.9 309.8,460.6 314.9,461.8 320.0,463.7 325.1,466.5 330.2,470.1 335.2,474.6 340.3,479.6 345.4,484.7 350.5,489.0 355.6,491.9 360.7,493.0 365.8,491.9 370.8,489.0 375.9,484.7 381.0,479.6 386.1,474.6 391.2,470.1 396.2,466.4 401.3,463.7 406.4,461.8 411.5,460.5 416.6,459.7 421.7,459.0 426.8,458.3 431.8,457.3 436.9,455.7 442.0,453.2 447.1,449.4 452.2,444.3 457.2,437.8 462.3,430.1 467.4,421.8 472.5,413.6 477.6,406.6 482.7,401.5 487.8,399.0 492.8,399.5 497.9,402.7 503.0,408.2 508.1,415.2 513.2,423.0 518.2,430.9 523.3,438.0 528.4,444.2 533.5,449.1 538.6,452.7 543.7,455.2 548.8,456.9 553.8,457.9 558.9,458.5 564.0,458.8" fill="none" stroke="#14223f" stroke-width="2"/>
+<rect x="600" y="320" width="540" height="230" rx="14" fill="#fff" stroke="#e6e3dc"/>
+<text x="616" y="344" fill="#14223f" font-size="14" font-weight="600">4 · A drag teaches the hours around it</text>
+<text x="616" y="362" fill="#6b7180" font-size="11.5">policy.ts kernel (σ 0.75 h, ×3) · 14:00 → 21:00</text>
+<line x1="636.0" y1="378" x2="636.0" y2="520" stroke="#f0eee8"/>
+<text x="636.0" y="536" fill="#6b7180" font-size="10.5" text-anchor="middle">00:00</text>
+<line x1="758.0" y1="378" x2="758.0" y2="520" stroke="#f0eee8"/>
+<text x="758.0" y="536" fill="#6b7180" font-size="10.5" text-anchor="middle">06:00</text>
+<line x1="880.0" y1="378" x2="880.0" y2="520" stroke="#f0eee8"/>
+<text x="880.0" y="536" fill="#6b7180" font-size="10.5" text-anchor="middle">12:00</text>
+<line x1="1002.0" y1="378" x2="1002.0" y2="520" stroke="#f0eee8"/>
+<text x="1002.0" y="536" fill="#6b7180" font-size="10.5" text-anchor="middle">18:00</text>
+<line x1="1124.0" y1="378" x2="1124.0" y2="520" stroke="#f0eee8"/>
+<text x="1124.0" y="536" fill="#6b7180" font-size="10.5" text-anchor="middle">24:00</text>
+<line x1="636" y1="428.11764705882354" x2="1124" y2="428.11764705882354" stroke="#c9c5bb"/>
+<line x1="920.6666666666667" y1="378" x2="920.6666666666667" y2="520" stroke="#ff8a5c" stroke-dasharray="2 3"/><text x="924.6666666666667" y="388" fill="#ff8a5c" font-size="10.5">from</text>
+<line x1="1063.0" y1="378" x2="1063.0" y2="520" stroke="#ff8a5c" stroke-dasharray="2 3"/><text x="1067.0" y="388" fill="#ff8a5c" font-size="10.5">to</text>
+<polyline points="636.0,428.1 641.1,428.1 646.2,428.1 651.2,428.1 656.3,428.1 661.4,428.1 666.5,428.1 671.6,428.1 676.7,428.1 681.8,428.1 686.8,428.1 691.9,428.1 697.0,428.1 702.1,428.1 707.2,428.1 712.2,428.1 717.3,428.1 722.4,428.1 727.5,428.1 732.6,428.1 737.7,428.1 742.8,428.1 747.8,428.1 752.9,428.1 758.0,428.1 763.1,428.1 768.2,428.1 773.2,428.1 778.3,428.1 783.4,428.1 788.5,428.1 793.6,428.1 798.7,428.1 803.8,428.1 808.8,428.1 813.9,428.1 819.0,428.1 824.1,428.1 829.2,428.1 834.2,428.1 839.3,428.1 844.4,428.1 849.5,428.1 854.6,428.1 859.7,428.1 864.8,428.2 869.8,428.4 874.9,429.0 880.0,430.5 885.1,433.6 890.2,439.4 895.2,448.9 900.3,462.5 905.4,478.8 910.5,495.0 915.6,507.1 920.7,511.6 925.8,507.1 930.8,495.0 935.9,478.8 941.0,462.5 946.1,448.9 951.2,439.4 956.2,433.6 961.3,430.5 966.4,429.0 971.5,428.4 976.6,428.2 981.7,428.1 986.8,428.1 991.8,428.1 996.9,428.1 1002.0,428.1 1007.1,428.1 1012.2,428.0 1017.2,427.7 1022.3,426.9 1027.4,425.4 1032.5,422.5 1037.6,417.7 1042.7,410.9 1047.8,402.8 1052.8,394.7 1057.9,388.6 1063.0,386.4 1068.1,388.6 1073.2,394.7 1078.2,402.8 1083.3,410.9 1088.4,417.7 1093.5,422.5 1098.6,425.4 1103.7,426.9 1108.8,427.7 1113.8,428.0 1118.9,428.1 1124.0,428.1" fill="none" stroke="#14223f" stroke-width="2"/>
+<text x="40" y="582" fill="#6b7180" font-size="12">Every distance is measured on a 24-hour circle (cdist), so 23:30 and 00:30 are one hour apart: see the two late-night ticks in panel 2.</text>
+</svg>

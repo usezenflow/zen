@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 692" width="1120" height="692" font-family="Lexend, 'Be Vietnam Pro', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>code · outputs</title>
+<style>
+.tag{font-size:9.5px;letter-spacing:.8px;text-anchor:middle}
+.ttl{font-size:15px;font-weight:600;text-anchor:middle}
+.dsc{font-size:11.5px;text-anchor:middle}
+.num{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle}
+.bnd{fill:#6b7180;font-size:10.5px;font-weight:600;letter-spacing:1px}
+.leg text{fill:#6b7180;font-size:11px}
+.cf{font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:12.5px;font-weight:700}
+.cn{fill:#6b7180;font-size:11.5px}
+.fn{fill:#14223f;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:11.5px}
+.fw{fill:#6b7180;font-size:11.5px}
+.eh{fill:#fff;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:12.5px;font-weight:700}
+.ef{fill:#14223f;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:11.5px}
+.et{fill:#6b7180;font-size:11px}
+.key{fill:#ff8a5c;font-size:9.5px;font-weight:700}
+.card{fill:#14223f;font-size:12px;font-weight:700}
+.rel{fill:#6b7180;font-size:11px;text-anchor:middle;paint-order:stroke;stroke:#faf9f6;stroke-width:5px}
+</style>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#9aa0ab"/></marker></defs>
+<rect width="1120" height="692" fill="#faf9f6"/>
+<circle cx="32" cy="27" r="7" fill="#ff8a5c"/>
+<text x="48" y="33" fill="#14223f" font-size="19" font-weight="600">code · outputs</text>
+<g transform="translate(690,26)" class="leg"><rect x="0" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/><text x="20" y="1">start here</text><rect x="88" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#14223f" stroke-width="1.2"/><text x="108" y="1">file</text><rect x="146" y="-9" width="14" height="12" rx="4" fill="#efede7" stroke="#b9b5aa" stroke-dasharray="3 2"/><text x="166" y="1">elsewhere</text><circle cx="245" cy="-3" r="7" fill="#ff8a5c"/><text x="245" y="0.5" class="num" style="font-size:9px">1</text><text x="258" y="1">reading order</text></g>
+<path d="M560.0,136 L560.0,194" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="560.0" cy="165.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="560.0" y="169.0" class="num">1</text>
+<path d="M430,136 L430.0,152.0 Q430,162 420.0,162.0 L210.0,162.0 Q200,162 200.0,172.0 L200,194" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="315.0" cy="162.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="315.0" y="166.0" class="num">2</text>
+<path d="M690,136 L690.0,152.0 Q690,162 700.0,162.0 L910.0,162.0 Q920,162 920.0,172.0 L920,194" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="805.0" cy="162.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="805.0" y="166.0" class="num">3</text>
+<path d="M200.0,308 L200.0,366" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="200.0" cy="337.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="200.0" y="341.0" class="num">4</text>
+<path d="M560.0,290 L560.0,366" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="560.0" cy="328.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="560.0" y="332.0" class="num">5</text>
+<path d="M560.0,462 L560.0,520" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="560.0" cy="491.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="560.0" y="495.0" class="num">6</text>
+<path d="M400,548 L390.0,548.0 Q380,548 380.0,538.0 L380.0,282.0 Q380,272 390.0,272.0 L400,272" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="380.0" cy="410.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="380.0" y="414.0" class="num">7</text>
+<path d="M920.0,290 L920.0,366" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="920.0" cy="328.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="920.0" y="332.0" class="num">8</text>
+<rect x="400" y="80" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="414" y="101" class="cf" fill="#4a5162">apply · sync · store writes</text>
+<text x="414" y="119" class="cn">After every change and every sync</text>
+<rect x="40" y="194" width="320" height="114" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="54" y="215" class="cf" fill="#14223f">lib/reminders.ts · nudges.ts</text>
+<text x="54" y="233" class="cn">Notifications</text>
+<line x1="54" y1="242" x2="346" y2="242" stroke="#e6e3dc"/>
+<text x="54" y="260" class="fn">pushReminders</text><text x="158.35000000000002" y="260" class="fw">next starts, learned lead</text>
+<text x="54" y="278" class="fn">learnedLead</text><text x="158.35000000000002" y="278" class="fw">how early you open</text>
+<text x="54" y="296" class="fn">pushNudges</text><text x="158.35000000000002" y="296" class="fw">overdue actions</text>
+<rect x="400" y="194" width="320" height="96" rx="12" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/>
+<circle cx="706" cy="209" r="4.5" fill="#ff8a5c"/>
+<text x="414" y="215" class="cf" fill="#14223f">lib/widgets.ts</text>
+<text x="414" y="233" class="cn">Start here</text>
+<line x1="414" y1="242" x2="706" y2="242" stroke="#e6e3dc"/>
+<text x="414" y="260" class="fn">pushWidgets</text><text x="518.35" y="260" class="fw">debounced push</text>
+<text x="414" y="278" class="fn">listenWidgets</text><text x="518.35" y="278" class="fw">taps from widgets</text>
+<rect x="760" y="194" width="320" height="96" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="774" y="215" class="cf" fill="#14223f">lib/stats.ts</text>
+<text x="774" y="233" class="cn">→ analytics.md</text>
+<line x1="774" y1="242" x2="1066" y2="242" stroke="#e6e3dc"/>
+<text x="774" y="260" class="fn">record</text><text x="874" y="260" class="fw">queue a row</text>
+<text x="774" y="278" class="fn">flush</text><text x="874" y="278" class="fw">send once a day</text>
+<rect x="40" y="366" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="54" y="387" class="cf" fill="#4a5162">expo-notifications</text>
+<text x="54" y="405" class="cn">OS notifications</text>
+<rect x="400" y="366" width="320" height="96" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="414" y="387" class="cf" fill="#14223f">widgets/build.ts</text>
+<text x="414" y="405" class="cn">What each widget shows</text>
+<line x1="414" y1="414" x2="706" y2="414" stroke="#e6e3dc"/>
+<text x="414" y="432" class="fn">widgetData</text><text x="532.25" y="432" class="fw">per widget</text>
+<text x="414" y="450" class="fn">instants · slim</text><text x="532.25" y="450" class="fw">timeline entries</text>
+<rect x="760" y="366" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="774" y="387" class="cf" fill="#4a5162">Stats sink</text>
+<text x="774" y="405" class="cn">Cloudflare</text>
+<rect x="400" y="520" width="320" height="114" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="414" y="541" class="cf" fill="#14223f">widgets/Zen*.ios.tsx · *.android.tsx</text>
+<text x="414" y="559" class="cn">The widget views (expo-widgets)</text>
+<line x1="414" y1="568" x2="706" y2="568" stroke="#e6e3dc"/>
+<text x="414" y="586" class="fn">ZenNext · ZenToday</text><text x="553.1" y="586" class="fw">next, today</text>
+<text x="414" y="604" class="fn">ZenTalk · ZenScan</text><text x="553.1" y="604" class="fw">jump to capture</text>
+<text x="414" y="622" class="fn">ZenExam · ZenLock</text><text x="553.1" y="622" class="fw">countdown, lock screen</text>
+</svg>

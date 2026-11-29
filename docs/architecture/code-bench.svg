@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 750" width="1120" height="750" font-family="Lexend, 'Be Vietnam Pro', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>code · scheduler bench and simulator</title>
+<style>
+.tag{font-size:9.5px;letter-spacing:.8px;text-anchor:middle}
+.ttl{font-size:15px;font-weight:600;text-anchor:middle}
+.dsc{font-size:11.5px;text-anchor:middle}
+.num{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle}
+.bnd{fill:#6b7180;font-size:10.5px;font-weight:600;letter-spacing:1px}
+.leg text{fill:#6b7180;font-size:11px}
+.cf{font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:12.5px;font-weight:700}
+.cn{fill:#6b7180;font-size:11.5px}
+.fn{fill:#14223f;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:11.5px}
+.fw{fill:#6b7180;font-size:11.5px}
+.eh{fill:#fff;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:12.5px;font-weight:700}
+.ef{fill:#14223f;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:11.5px}
+.et{fill:#6b7180;font-size:11px}
+.key{fill:#ff8a5c;font-size:9.5px;font-weight:700}
+.card{fill:#14223f;font-size:12px;font-weight:700}
+.rel{fill:#6b7180;font-size:11px;text-anchor:middle;paint-order:stroke;stroke:#faf9f6;stroke-width:5px}
+</style>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#9aa0ab"/></marker></defs>
+<rect width="1120" height="750" fill="#faf9f6"/>
+<circle cx="32" cy="27" r="7" fill="#ff8a5c"/>
+<text x="48" y="33" fill="#14223f" font-size="19" font-weight="600">code · scheduler bench and simulator</text>
+<g transform="translate(690,26)" class="leg"><rect x="0" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/><text x="20" y="1">start here</text><rect x="88" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#14223f" stroke-width="1.2"/><text x="108" y="1">file</text><rect x="146" y="-9" width="14" height="12" rx="4" fill="#efede7" stroke="#b9b5aa" stroke-dasharray="3 2"/><text x="166" y="1">elsewhere</text><circle cx="245" cy="-3" r="7" fill="#ff8a5c"/><text x="245" y="0.5" class="num" style="font-size:9px">1</text><text x="258" y="1">reading order</text></g>
+<path d="M400,137.0 L360,137.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="380.0" cy="137.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="380.0" y="141.0" class="num">1</text>
+<path d="M560.0,194 L560.0,252" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="560.0" cy="223.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="560.0" y="227.0" class="num">2</text>
+<path d="M400,300.0 L360,300.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="380.0" cy="300.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="380.0" y="304.0" class="num">3</text>
+<path d="M720,280.0 L760,280.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="740.0" cy="280.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="740.0" y="284.0" class="num">4</text>
+<path d="M430,366 L430.0,382.0 Q430,392 420.0,392.0 L210.0,392.0 Q200,392 200.0,402.0 L200,424" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="315.0" cy="392.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="315.0" y="396.0" class="num">5</text>
+<path d="M360,472.0 L400,472.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="380.0" cy="472.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="380.0" y="476.0" class="num">6</text>
+<path d="M720,452.0 L760,452.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="740.0" cy="452.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="740.0" y="456.0" class="num">7</text>
+<path d="M820,176 L820.0,192.0 Q820,202 810.0,202.0 L700.0,202.0 Q690,202 690.0,212.0 L690,252" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="755.0" cy="202.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="755.0" y="206.0" class="num">8</text>
+<rect x="40" y="80" width="320" height="114" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="54" y="101" class="cf" fill="#14223f">bench/personas.ts</text>
+<text x="54" y="119" class="cn">Who is being simulated</text>
+<line x1="54" y1="128" x2="346" y2="128" stroke="#e6e3dc"/>
+<text x="54" y="146" class="fn">PERSONAS</text><text x="154" y="146" class="fw">8 synthetic users</text>
+<text x="54" y="164" class="fn">NEUTRAL</text><text x="154" y="164" class="fw">no traits at all</text>
+<text x="54" y="182" class="fn">traits</text><text x="154" y="182" class="fw">wake, opens, pref, spread</text>
+<rect x="400" y="80" width="320" height="114" rx="12" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/>
+<circle cx="706" cy="95" r="4.5" fill="#ff8a5c"/>
+<text x="414" y="101" class="cf" fill="#14223f">bench/bench.test.ts</text>
+<text x="414" y="119" class="cn">Start here: pnpm bench</text>
+<line x1="414" y1="128" x2="706" y2="128" stroke="#e6e3dc"/>
+<text x="414" y="146" class="fn">per persona</text><text x="518.35" y="146" class="fw">one test, many seeds</text>
+<text x="414" y="164" class="fn">gateFails</text><text x="518.35" y="164" class="fw">fail on a paired drop</text>
+<text x="414" y="182" class="fn">BENCH_WRITE=1</text><text x="518.35" y="182" class="fw">rewrite the baseline</text>
+<rect x="760" y="80" width="320" height="96" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="774" y="101" class="cf" fill="#14223f">bench/focus.ts · focus.test.ts</text>
+<text x="774" y="119" class="cn">Isolated checks</text>
+<line x1="774" y1="128" x2="1066" y2="128" stroke="#e6e3dc"/>
+<text x="774" y="146" class="fn">FOCUS</text><text x="933.95" y="146" class="fw">one trait per scenario</text>
+<text x="774" y="164" class="fn">doubt, missed, parts…</text><text x="933.95" y="164" class="fw">its own metric</text>
+<rect x="40" y="252" width="320" height="96" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="54" y="273" class="cf" fill="#14223f">bench/rng.ts</text>
+<text x="54" y="291" class="cn">Same seed, same run</text>
+<line x1="54" y1="300" x2="346" y2="300" stroke="#e6e3dc"/>
+<text x="54" y="318" class="fn">rng</text><text x="154" y="318" class="fw">seeded, repeatable</text>
+<text x="54" y="336" class="fn">gauss</text><text x="154" y="336" class="fw">normal noise</text>
+<rect x="400" y="252" width="320" height="114" rx="12" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/>
+<circle cx="706" cy="267" r="4.5" fill="#ff8a5c"/>
+<text x="414" y="273" class="cf" fill="#14223f">bench/sim.ts · run()</text>
+<text x="414" y="291" class="cn">Drives the real planner</text>
+<line x1="414" y1="300" x2="706" y2="300" stroke="#e6e3dc"/>
+<text x="414" y="318" class="fn">opens</text><text x="514" y="318" class="fw">the planner runs per open</text>
+<text x="414" y="336" class="fn">replies</text><text x="514" y="336" class="fw">keep, tick, drag, later</text>
+<text x="414" y="354" class="fn">days</text><text x="514" y="354" class="fw">weeks of a life</text>
+<rect x="760" y="252" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="774" y="273" class="cf" fill="#4a5162">planner · plan() · learn()</text>
+<text x="774" y="291" class="cn">The code under test</text>
+<rect x="40" y="424" width="320" height="96" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="54" y="445" class="cf" fill="#14223f">bench/score.ts</text>
+<text x="54" y="463" class="cn">The metrics</text>
+<line x1="54" y1="472" x2="346" y2="472" stroke="#e6e3dc"/>
+<text x="54" y="490" class="fn">keptRate</text><text x="154" y="490" class="fw">kept without a change</text>
+<text x="54" y="508" class="fn">score</text><text x="154" y="508" class="fw">lates, drags, balance…</text>
+<rect x="400" y="424" width="320" height="114" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="414" y="445" class="cf" fill="#14223f">bench/stats.ts</text>
+<text x="414" y="463" class="cn">Fair comparison</text>
+<line x1="414" y1="472" x2="706" y2="472" stroke="#e6e3dc"/>
+<text x="414" y="490" class="fn">summarize</text><text x="514" y="490" class="fw">per seed rows</text>
+<text x="414" y="508" class="fn">paired</text><text x="514" y="508" class="fw">after minus before</text>
+<text x="414" y="526" class="fn">gateFails</text><text x="514" y="526" class="fw">how much drop is too much</text>
+<rect x="760" y="424" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="774" y="445" class="cf" fill="#4a5162">baseline.json · focus.baseline.json</text>
+<text x="774" y="463" class="cn">Saved per seed</text>
+<rect x="40" y="596" width="320" height="96" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="54" y="617" class="cf" fill="#14223f">planner/sim.ts</text>
+<text x="54" y="635" class="cn">The original one-shot comparison</text>
+<line x1="54" y1="644" x2="346" y2="644" stroke="#e6e3dc"/>
+<text x="54" y="662" class="fn">simulate</text><text x="154" y="662" class="fw">30 days, 3 policies</text>
+<text x="54" y="680" class="fn">report</text><text x="154" y="680" class="fw">the ADR-0001 table</text>
+</svg>

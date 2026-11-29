@@ -3,7 +3,9 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { scheduleOnRN } from "react-native-worklets";
 import { useEffect, useState } from "react";
 import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { BlurView } from "expo-blur";
+import { Current } from "@/components/current";
 import { Icon } from "@/components/art";
 import { SAT, SAT_DX, SAT_DY } from "@/components/hold";
 import { MenuPanel } from "@/components/rowmenu";
@@ -12,16 +14,18 @@ import { t } from "@/lib/i18n";
 import { useTheme, ff, space } from "@/lib/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-// Mic centre above the screen bottom: Hold's 26 padding + 20 label + 2 gap + half the 90 halo (capture.html: 93).
-const MIC_Y = 93;
+// Mic centre above the screen bottom: Hold's 30 padding + 20 label + 8 gap + half the 78 mic (currents.html .hold: 97).
+const MIC_Y = 97;
 
 /** capture.html .veil: a glow of the page colour rising from the mic, so the day steps back while you choose. */
 export function Veil({ onPress, z }: { onPress?: () => void; z?: number }) {
-  const { bg } = useTheme();
+  const { bg, dark } = useTheme();
   // The wash alone softens the page: a BlurView here costs an offscreen pass on every keyboard frame and Telex keystroke.
-  const style = [StyleSheet.absoluteFill, { zIndex: z, backgroundImage: `radial-gradient(130% 75% at 50% 100%, ${bg} 30%, ${bg}eb 60%, ${bg}b8 100%)` }];
+  // currents-capture .veil: 78% and 42% of the page colour, with a 3pt blur under it.
+  const style = [StyleSheet.absoluteFill, { zIndex: z, backgroundImage: `radial-gradient(130% 75% at 50% 100%, ${bg} 30%, ${bg}c7 60%, ${bg}6b 100%)` }];
   return (
     <Animated.View entering={fadeIn} exiting={fadeOut} style={style} pointerEvents={onPress ? "auto" : "none"}>
+      <BlurView intensity={2} tint={dark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
       {onPress && <Pressable style={StyleSheet.absoluteFill} onPress={onPress} accessibilityRole="button" accessibilityLabel={t("close")} />}
     </Animated.View>
   );
@@ -31,7 +35,8 @@ export function Veil({ onPress, z }: { onPress?: () => void; z?: number }) {
 export function PhotoMenu({ onPick }: { onPick: (src: "camera" | "library") => void }) {
   const navInset = useSafeAreaInsets().bottom, nav = Platform.OS === "android" ? navInset : 0; // follows the dock above Android's nav bar
   const items = [{ label: t("camera"), icon: "camera" as const, onPress: () => onPick("camera") }, { label: t("library"), icon: "image" as const, onPress: () => onPick("library") }];
-  return <MenuPanel items={items} onPick={(i) => i.onPress()} origin="bottom left" style={{ position: "absolute", left: "50%", bottom: nav + MIC_Y + SAT_DY + SAT / 2 + 10, marginLeft: -SAT_DX - SAT / 2 }} />;
+  // currents-capture .menu2: 220 wide, radius 18, raised ground. MenuPanel draws its own rows (rowmenu.tsx).
+  return <MenuPanel items={items} onPick={(i) => i.onPress()} origin="bottom left" style={{ position: "absolute", left: "50%", bottom: nav + MIC_Y + SAT_DY + SAT / 2 + 10, marginLeft: -SAT_DX - SAT / 2, width: 220, borderRadius: 18, boxShadow: "0 16px 40px -18px rgba(0,0,0,.45), inset 0 0 0 1px #dedcd4" }} />;
 }
 
 /** capture.html frames 5-6: one field over the keyboard. Blur (tap outside, keyboard down) drops it. */
@@ -62,13 +67,14 @@ export function TypeBar({ onSend, onClose }: { onSend: (text: string) => void; o
         <TextInput
           autoFocus multiline value={text} onChangeText={setText}
           placeholder={t("typeHint")} placeholderTextColor={th.muted}
-          cursorColor={th.seal} selectionColor={th.seal}
+          cursorColor={th.pick} selectionColor={th.pick}
           submitBehavior="submit" returnKeyType="send" onSubmitEditing={send} onBlur={onClose}
-          style={[s.field, { backgroundColor: th.bg, borderColor: th.line, color: th.ink }]}
+          // .ph: the empty field reads at 400 like a placeholder; a long paste drops to 15 and stops at 168 (.f long)
+          style={[s.field, { backgroundColor: th.raise, borderColor: th.line, color: th.ink, fontFamily: ff(text ? "500" : "400") }, text.length > 140 && s.fieldLong]}
         />
         <Pressable onPress={send} disabled={!ok} accessibilityRole="button" accessibilityLabel={t("send")}
           style={[s.go, ok ? { backgroundColor: th.ink } : { backgroundColor: th.chip, borderWidth: 1, borderColor: th.line }]}>
-          <Icon name="send" size={22} w={2.2} color={ok ? th.bg : th.muted} />
+          <Icon name="send" size={22} w={2.2} color={ok ? th.onAccent : th.muted} />
         </Pressable>
       </Animated.View>
       </GestureDetector>
@@ -91,13 +97,9 @@ function Marked({ text, marks, style = s.paper }: { text: string; marks: { start
   return <Text style={style}>{parts.map((p, i) => p.on ? <Text key={i} style={s.mark}>{p.s}</Text> : p.s)}</Text>;
 }
 
-/** The vermilion line sweeping a picture while it is read (capture.html .scan). */
+/** The current as the read band over the picture (currents-capture .shot > canvas): 120 tall at 34% from the top. */
 function Scan() {
-  const th = useTheme();
-  const p = useSharedValue(0);
-  useEffect(() => { p.set(withRepeat(withTiming(1, { duration: 1600 }), -1, true)); }, [p]);
-  const sweep = useAnimatedStyle(() => ({ top: `${(8 + p.get() * 84).toFixed(2)}%` }));
-  return <Animated.View style={[s.scan, { backgroundColor: th.seal }, sweep]} />;
+  return <View pointerEvents="none" style={s.band}><Current mode="band" kind="plan" seed={12} /></View>;
 }
 
 /** capture.html frame 12: the PDF page flat and white, what was found lit, the rest fading out, the counter stepping through pages. A scanned page shows as its picture under the photo sweep. */
@@ -146,16 +148,18 @@ const s = StyleSheet.create({
   kav: { zIndex: 11 },
   ask: { position: "absolute", left: 12, right: 12, flexDirection: "row", alignItems: "flex-end", gap: 8 },
   field: { flex: 1, minHeight: 52, maxHeight: 160, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14, borderRadius: 26, borderWidth: 1, fontSize: 17, lineHeight: 23, fontFamily: ff("500") },
+  fieldLong: { fontSize: 15, lineHeight: 21, maxHeight: 168 },
   go: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center" },
   pad: { flex: 1, paddingHorizontal: space.gutter, paddingTop: 6 },
   mid: { flex: 1, alignItems: "center", justifyContent: "center", paddingBottom: 90 }, // centred in the space above the mic
   shot: { borderRadius: 22, overflow: "hidden", backgroundColor: "#e9e5da", transform: [{ rotate: "-1.2deg" }], boxShadow: "0 18px 34px -20px rgba(0,0,0,0.45)" },
   paperBox: { backgroundColor: "#e9e5da", paddingVertical: 22, paddingHorizontal: 20, overflow: "hidden" }, // .shot: 22px 20px
   paper: { color: "#3b3a36", fontSize: 15, lineHeight: 25.5, fontFamily: ff("500") }, // .shot: 15px, line-height 1.7
-  mark: { backgroundColor: "rgba(217,67,43,0.18)" }, // .shot mark: inherits weight; shortcut: RN nested text takes no radius 3 / padding 0 2, fine as flat highlight
+  // .shot mark: blue wash with an underline, both worlds. shortcut: nested Text takes no radius 3 / padding 2 and the underline sits on the baseline, not 1.5pt inset; upgrade to a View per word if it reads off
+  mark: { backgroundColor: "rgba(79,141,255,0.16)", textDecorationLine: "underline", textDecorationColor: "rgba(47,79,168,0.55)" },
   page: { backgroundColor: "#fff", transform: [], paddingHorizontal: 20, paddingVertical: 22 },
   pdfText: { color: "#2b2a27", fontSize: 15, lineHeight: 25.5, fontFamily: ff("500") }, // capture.html .shot: 15px, line-height 1.7
   fade: { position: "absolute", left: -1, right: -1 },
-  pgs: { marginTop: 12, textAlign: "center", fontSize: 13, fontFamily: ff("600") },
-  scan: { position: "absolute", left: 0, right: 0, height: 2, boxShadow: "0 0 18px 6px rgba(217,67,43,0.35)" },
+  pgs: { marginTop: 12, textAlign: "center", fontSize: 13, fontFamily: ff("600"), fontVariant: ["tabular-nums"] },
+  band: { position: "absolute", left: 0, right: 0, top: "34%", height: 120, overflow: "hidden" },
 });

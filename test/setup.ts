@@ -41,3 +41,4 @@ afterEach(() => {
   require("expo-secure-store").__reset();
 });
 afterAll(() => server.close());
+jest.mock("@/components/current", () => ({ Current: () => null })); // Skia is native-only

@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" font-family="Lexend, 'Be Vietnam Pro', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>zen · data (ERD)</title>
+<style>
+.tag{font-size:9.5px;letter-spacing:.8px;text-anchor:middle}
+.ttl{font-size:15px;font-weight:600;text-anchor:middle}
+.dsc{font-size:11.5px;text-anchor:middle}
+.num{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle}
+.bnd{fill:#6b7180;font-size:10.5px;font-weight:600;letter-spacing:1px}
+.leg text{fill:#6b7180;font-size:11px}
+.cf{font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:12.5px;font-weight:700}
+.cn{fill:#6b7180;font-size:11.5px}
+.fn{fill:#14223f;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:11.5px}
+.fw{fill:#6b7180;font-size:11.5px}
+.eh{fill:#fff;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:12.5px;font-weight:700}
+.ef{fill:#14223f;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:11.5px}
+.et{fill:#6b7180;font-size:11px}
+.key{fill:#ff8a5c;font-size:9.5px;font-weight:700}
+.card{fill:#14223f;font-size:12px;font-weight:700}
+.rel{fill:#6b7180;font-size:11px;text-anchor:middle;paint-order:stroke;stroke:#faf9f6;stroke-width:5px}
+</style>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#9aa0ab"/></marker></defs>
+<rect width="1200" height="900" fill="#faf9f6"/>
+<circle cx="32" cy="27" r="7" fill="#ff8a5c"/>
+<text x="48" y="33" fill="#14223f" font-size="19" font-weight="600">zen · data (ERD)</text>
+
+<rect x="20" y="100" width="1110" height="560" rx="22" fill="#f0eee8"/>
+<text x="40" y="124" class="bnd">ZEN.DB · SQLITE ON THE PHONE</text>
+<rect x="400" y="690" width="730" height="195" rx="22" fill="#f0eee8"/>
+<text x="420" y="714" class="bnd">CLOUDFLARE D1 · THE STATS SINK</text>
+<rect x="40" y="140" width="330" height="312" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<path d="M40,152 a12,12 0 0 1 12,-12 h306 a12,12 0 0 1 12,12 v20 h-330 z" fill="#14223f"/>
+<text x="54" y="161" class="eh">tasks</text>
+<text x="52" y="192" class="key">PK</text>
+<text x="76" y="192" class="ef">id</text><text x="232.9" y="192" class="et">text</text>
+<text x="76" y="211" class="ef">title</text><text x="232.9" y="211" class="et">text</text>
+<text x="76" y="230" class="ef">vec</text><text x="232.9" y="230" class="et">blob · 96 floats</text>
+<text x="76" y="249" class="ef">kind</text><text x="232.9" y="249" class="et">study, work, errand, …</text>
+<text x="76" y="268" class="ef">effort</text><text x="232.9" y="268" class="et">minutes</text>
+<text x="76" y="287" class="ef">deadline · notBefore</text><text x="232.9" y="287" class="et">epoch ms</text>
+<text x="76" y="306" class="ef">rrule</text><text x="232.9" y="306" class="et">repeat rule</text>
+<text x="76" y="325" class="ef">start · end</text><text x="232.9" y="325" class="et">placed time</text>
+<text x="76" y="344" class="ef">doneAt</text><text x="232.9" y="344" class="et">epoch ms</text>
+<text x="76" y="363" class="ef">meta</text><text x="232.9" y="363" class="et">JSON: the rest of Task</text>
+<text x="52" y="382" class="key">FK</text>
+<text x="76" y="382" class="ef">  parentId</text><text x="232.9" y="382" class="et">→ tasks.id (sitting)</text>
+<text x="52" y="401" class="key">FK</text>
+<text x="76" y="401" class="ef">  forId</text><text x="232.9" y="401" class="et">→ tasks.id (prep)</text>
+<text x="76" y="420" class="ef">  source · upstreamKey</text><text x="232.9" y="420" class="et">user or dlu, sync key</text>
+<text x="76" y="439" class="ef">  fixed · pinned</text><text x="232.9" y="439" class="et">never moved</text>
+<rect x="440" y="140" width="300" height="141" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<path d="M440,152 a12,12 0 0 1 12,-12 h276 a12,12 0 0 1 12,12 v20 h-300 z" fill="#14223f"/>
+<text x="454" y="161" class="eh">events</text>
+<text x="452" y="192" class="key">PK</text>
+<text x="476" y="192" class="ef">id</text><text x="521.7" y="192" class="et">text</text>
+<text x="452" y="211" class="key">FK</text>
+<text x="476" y="211" class="ef">taskId</text><text x="521.7" y="211" class="et">→ tasks.id</text>
+<text x="476" y="230" class="ef">type</text><text x="521.7" y="230" class="et">placed kept done drag later delete edit</text>
+<text x="476" y="249" class="ef">at</text><text x="521.7" y="249" class="et">epoch ms</text>
+<text x="476" y="268" class="ef">data</text><text x="521.7" y="268" class="et">JSON: drag times, arm, x</text>
+<rect x="440" y="330" width="300" height="84" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<path d="M440,342 a12,12 0 0 1 12,-12 h276 a12,12 0 0 1 12,12 v20 h-300 z" fill="#14223f"/>
+<text x="454" y="351" class="eh">model</text>
+<text x="452" y="382" class="key">PK</text>
+<text x="476" y="382" class="ef">key</text><text x="507.8" y="382" class="et">'planner'</text>
+<text x="476" y="401" class="ef">json</text><text x="507.8" y="401" class="et">→ Model document</text>
+<rect x="440" y="450" width="300" height="141" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<path d="M440,462 a12,12 0 0 1 12,-12 h276 a12,12 0 0 1 12,12 v20 h-300 z" fill="#14223f"/>
+<text x="454" y="471" class="eh">kv</text>
+<text x="452" y="502" class="key">PK</text>
+<text x="476" y="502" class="ef">key</text><text x="514.75" y="502" class="et">text</text>
+<text x="476" y="521" class="ef">value</text><text x="514.75" y="521" class="et">text or JSON</text>
+<text x="476" y="540" class="ef"></text><text x="514.75" y="540" class="et">nlu.learn · stats.queue · stats.install</text>
+<text x="476" y="559" class="ef"></text><text x="514.75" y="559" class="et">sync.* · marks · fees.* · moves · warn</text>
+<text x="476" y="578" class="ef"></text><text x="514.75" y="578" class="et">zen.rules · areas · theme · …</text>
+<rect x="790" y="140" width="320" height="179" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<path d="M790,152 a12,12 0 0 1 12,-12 h296 a12,12 0 0 1 12,12 v20 h-320 z" fill="#14223f"/>
+<text x="804" y="161" class="eh">Model (JSON)</text>
+<text x="826" y="192" class="ef">arms[24]</text><text x="948.15" y="192" class="et">A, b per hour</text>
+<text x="826" y="211" class="ef">parts[4]</text><text x="948.15" y="211" class="et">per part of day</text>
+<text x="802" y="230" class="key">FK</text>
+<text x="826" y="230" class="ef">placed{taskId}</text><text x="948.15" y="230" class="et">arm, x, start, why</text>
+<text x="826" y="249" class="ef">hist · efforts</text><text x="948.15" y="249" class="et">alike-title memory</text>
+<text x="826" y="268" class="ef">doneHours · moved</text><text x="948.15" y="268" class="et">where you work</text>
+<text x="826" y="287" class="ef">slip · lead</text><text x="948.15" y="287" class="et">habits</text>
+<text x="826" y="306" class="ef">rules · hyps</text><text x="948.15" y="306" class="et">what you told zen</text>
+<rect x="790" y="400" width="320" height="141" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<path d="M790,412 a12,12 0 0 1 12,-12 h296 a12,12 0 0 1 12,12 v20 h-320 z" fill="#14223f"/>
+<text x="804" y="421" class="eh">NluLearned (JSON)</text>
+<text x="826" y="452" class="ef">lex{from}</text><text x="962.05" y="452" class="et">word → word rules</text>
+<text x="826" y="471" class="ef">rejected</text><text x="962.05" y="471" class="et">undone repairs</text>
+<text x="826" y="490" class="ef">dur · due · dueGate</text><text x="962.05" y="490" class="et">ridge arms</text>
+<text x="826" y="509" class="ef">locs{label}</text><text x="962.05" y="509" class="et">place arms</text>
+<text x="802" y="528" class="key">FK</text>
+<text x="826" y="528" class="ef">samples[≤160]</text><text x="962.05" y="528" class="et">taskId, vec, minutes…</text>
+<rect x="440" y="730" width="300" height="141" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<path d="M440,742 a12,12 0 0 1 12,-12 h276 a12,12 0 0 1 12,12 v20 h-300 z" fill="#14223f"/>
+<text x="454" y="751" class="eh">rows</text>
+<text x="452" y="782" class="key">PK</text>
+<text x="476" y="782" class="ef">id</text><text x="625.95" y="782" class="et">integer</text>
+<text x="452" y="801" class="key">UQ</text>
+<text x="476" y="801" class="ef">install · at · policy</text><text x="625.95" y="801" class="et">unique with arm, kind</text>
+<text x="476" y="820" class="ef">arm · kind</text><text x="625.95" y="820" class="et">hour, task kind</text>
+<text x="476" y="839" class="ef">x · theta</text><text x="625.95" y="839" class="et">JSON numbers</text>
+<text x="476" y="858" class="ef">reward · zero_edit</text><text x="625.95" y="858" class="et">outcome</text>
+<rect x="40" y="730" width="330" height="103" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.3" stroke-dasharray="5 4"/>
+<path d="M40,742 a12,12 0 0 1 12,-12 h306 a12,12 0 0 1 12,12 v20 h-330 z" fill="#b9b5aa"/>
+<text x="54" y="751" class="eh">Secure store (not in zen.db)</text>
+<text x="76" y="782" class="ef">portal · lms</text><text x="191.2" y="782" class="et">user, password</text>
+<text x="76" y="801" class="ef">tokens · session</text><text x="191.2" y="801" class="et">short-lived</text>
+<text x="76" y="820" class="ef"></text><text x="191.2" y="820" class="et">Keychain / Keystore, on the phone</text>
+<path d="M370,180 L440,180" fill="none" stroke="#9aa0ab" stroke-width="1.6"/>
+<text x="392.0" y="174.0" class="card">1</text>
+<text x="434.0" y="174.0" class="card">N</text>
+<text x="405.0" y="184.0" class="rel">has history</text>
+<path d="M740,375 L790,375" fill="none" stroke="#9aa0ab" stroke-width="1.6"/>
+<text x="762.0" y="369.0" class="card">1</text>
+<text x="784.0" y="369.0" class="card">1</text>
+<text x="765.0" y="379.0" class="rel">json</text>
+<path d="M740,445 L790,445" fill="none" stroke="#9aa0ab" stroke-width="1.6"/>
+<text x="762.0" y="439.0" class="card">1</text>
+<text x="784.0" y="439.0" class="card">1</text>
+<text x="765.0" y="449.0" class="rel">nlu.learn</text>
+<path d="M290,140 L290,80 L1060,80 L1060,140" fill="none" stroke="#9aa0ab" stroke-width="1.6"/>
+<text x="298.0" y="130.0" class="card">1</text>
+<text x="1068.0" y="130.0" class="card">0..1</text>
+<text x="675.0" y="84.0" class="rel">placement of a task (placed{taskId})</text>
+<path d="M330,140 L330,64 L1160,64 L1160,540 L1110,540" fill="none" stroke="#9aa0ab" stroke-width="1.6"/>
+<text x="338.0" y="130.0" class="card">1</text>
+<text x="1132.0" y="534.0" class="card">N</text>
+<text x="745.0" y="68.0" class="rel">NLU samples</text>
+<path d="M690,591 L690,730" fill="none" stroke="#9aa0ab" stroke-width="1.6"/>
+<text x="698.0" y="609.0" class="card">N</text>
+<text x="698.0" y="720.0" class="card">N</text>
+<text x="690.0" y="664.5" class="rel">stats.queue rows, sent once a day</text>
+</svg>

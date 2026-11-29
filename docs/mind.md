@@ -9,7 +9,7 @@ No language model. Speech is the system recognizer. Everything after it is rules
   - Every line makes at least one task: the reader's, else the whole line as the title with every other field at its default. Nothing is edited, done or deleted by voice; that is done on the task by hand.
   - Anything else goes to the rule reader (`nlu/reader`); nothing read means a plain task with the words as title.
 - Rules (Nhịp): `readRule` only (`lib/rules.ts`).
-- Similarity (`lib/nlu/vec.ts`): `titleVec` hashes accent-folded words and character trigrams into 256 dims, L2-normalised. It feeds the planner's `similar` feature (LinUCB x[15], from `neighbors()`) and the effort guess from similar past tasks. User tasks get it in `apply`, campus tasks in `materialize`.
+- Similarity (`lib/nlu/embed.ts`): `embed` maps accent-folded words to distilled teacher vectors (longest phrase first), unknown words through a char-trigram table, SIF-weighted and L2-normalised. Int8 tables in `nlu/model/embed.json`, built by `scripts/embed`; no model runtime. It feeds the planner's `similar` feature, the effort guess from similar past tasks, and the kind classifier (`nlu/classify.ts`). User tasks get it in `apply`, synced tasks in `materialize`.
 
 ## Later
 

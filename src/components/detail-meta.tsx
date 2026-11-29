@@ -1,8 +1,9 @@
+import { Children } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Tap } from "@/components/tap";
 import type { Box } from "@/components/outside";
 import Svg, { Circle, Path } from "react-native-svg";
-import { useTheme, font, ff } from "@/lib/theme";
+import { useTheme, ff } from "@/lib/theme";
 
 // Paths from mockups ui.js (I.*), 24px grid.
 const G = {
@@ -17,65 +18,71 @@ const G = {
   dots: [["circle", { cx: 6, cy: 12, r: 1 }], ["circle", { cx: 12, cy: 12, r: 1 }], ["circle", { cx: 18, cy: 12, r: 1 }]],
   warn: [["path", { d: "M12 4 3 19.5h18Z" }], ["path", { d: "M12 10v4.5M12 17.2v.1" }]],
   right: [["path", { d: "M9 6l6 6-6 6" }]],
+  lock: [["path", { d: "M5 11h14v9H5Z M8 11V7.5a4 4 0 0 1 8 0V11" }]],
 } as const;
 export type Glyph = Exclude<keyof typeof G, "right">;
 
-export function Gly({ name, size, color, w = 2 }: { name: keyof typeof G; size: number; color: string; w?: number }) {
+export function Gly({ name, size: asked, color, w = 2 }: { name: keyof typeof G; size: number; color: string; w?: number }) {
+  const size = asked <= 20 ? asked + 2 : asked; // as icons.tsx readable(): small glyphs 2 pt up
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">
-      {G[name].map((e, i) => (e[0] === "path" ? <Path key={i} {...e[1]} /> : <Circle key={i} {...e[1]} />))}
+      {/* stroke on each shape too: an inherited stroke can miss a repaint (see icons.tsx) */}
+      {G[name].map((e, i) => (e[0] === "path" ? <Path key={i} stroke={color} {...e[1]} /> : <Circle key={i} stroke={color} {...e[1]} />))}
     </Svg>
   );
 }
 
-/** One detail line (mockup .dmeta div): icon, text. Plain text is a 28pt row; only a tappable line takes the 44pt touch area (hitSlop) and the chevron on a link. */
-export function Meta({ icon, text, tone, onPress }: { icon: Glyph; text: string; tone?: "link" | "red" | "warn"; onPress?: () => void }) {
+/** views.html .grp: one grouped list, a raised card with a hairline ring; rows divided by hairlines from the icon's edge (16 when there is no icon). */
+export function Grp({ children, noIco }: { children: React.ReactNode; noIco?: boolean }) {
   const th = useTheme();
-  const color = tone === "warn" ? (th.dark ? "#ffd666" : "#946a00") : tone === "red" ? th.seal : tone === "link" ? th.ink : th.muted;
+  return (
+    <View style={[s.grp, { backgroundColor: th.raise, borderColor: th.line }]}>
+      {Children.toArray(children).map((row, i) => (
+        <View key={i}>
+          {i > 0 && <View pointerEvents="none" style={[s.sep, { backgroundColor: th.line, left: noIco ? 16 : 50 }]} />}
+          {row}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** One detail row (views.html .rw): icon in a 22 column, text 17 ink, an optional muted second line; a tappable one takes the 44pt touch area and a chevron on a link. */
+export function Meta({ icon, text, sub, tone, onPress }: { icon: Glyph; text: string; sub?: string; tone?: "link" | "red" | "warn"; onPress?: () => void }) {
+  const th = useTheme();
+  const color = tone === "warn" ? (th.dark ? "#ffd666" : "#946a00") : tone === "red" ? th.err : th.ink; // warn: the amber notice's own ink, no token for it
   const body = (
     <>
-      <View style={{ opacity: 0.8 }}><Gly name={icon} size={18} color={color} w={2} /></View>
-      <Text style={[s.t, { color, fontFamily: ff("500") }]} numberOfLines={1}>{text}</Text>
-      {tone === "link" && <View style={{ opacity: 0.85, marginLeft: -4 }}><Gly name="right" size={18} color={color} /></View>}
+      <View style={s.ic}><Gly name={icon} size={20} color={th.muted} w={2} /></View>
+      <View style={s.txt}>
+        <Text style={[s.t, { color }]} numberOfLines={1}>{text}</Text>
+        {!!sub && <Text style={[s.sub, { color: th.muted }]} numberOfLines={1}>{sub}</Text>}
+      </View>
+      {tone === "link" && <Gly name="right" size={18} color={th.muted} />}
     </>
   );
   return onPress ? <Tap onPress={onPress} scale={0.98} hitSlop={8} style={s.row}>{body}</Tap> : <View style={s.row}>{body}</View>;
 }
 
-/** A meta line opened for editing: icon, then the native pickers (children) in place. */
-/** An open line: its glyph, or a word in the glyph's place ("đến" on the end line under the start). */
+/** An open line: its glyph, or a word in the glyph's place ("đến" on the end line under the start). Its pickers (children) sit in the row. */
 export function EdLine({ icon, word, tone, children, ref }: { icon?: Glyph; word?: string; tone?: "red"; children: React.ReactNode; ref?: React.Ref<Box> }) {
   const th = useTheme();
   return (
     <View ref={ref} collapsable={false} style={s.ed}>
-      <View style={s.edIcon}>{icon ? <Gly name={icon} size={20} color={tone === "red" ? th.seal : th.ink} w={2} /> : <Text style={[s.word, { color: th.muted }]}>{word}</Text>}</View>
+      <View style={s.ic}>{icon ? <Gly name={icon} size={20} color={tone === "red" ? th.err : th.muted} w={2} /> : <Text style={[s.word, { color: th.muted }]}>{word}</Text>}</View>
       {children}
     </View>
   );
 }
 
-export type Tone = "ok" | "info" | "warn" | "err";
-const TINT = { ok: ["ok", "okT"], info: ["info", "infoT"], warn: ["warnInk", "warnT"], err: ["err", "errT"] } as const;
-/** .st: a state chip (a dot, a word, a tint). Green done or on track, blue information, amber a warning, red only an error. */
-export function State({ tone, text, after }: { tone: Tone; text: string; after?: React.ReactNode }) {
-  const th = useTheme();
-  const [fg, bg] = TINT[tone];
-  return (
-    <View style={[s.st, { backgroundColor: th[bg] }]}>
-      <View style={[s.dot, { backgroundColor: th[fg] }]} />
-      <Text style={[s.stT, { color: th[fg] }]}>{text}</Text>
-      {after}
-    </View>
-  );
-}
-
 const s = StyleSheet.create({
-  ed: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 44 }, // one line: its chips shrink their text to fit rather than wrap
-  edIcon: { opacity: 0.85, marginRight: 4, minWidth: 20 }, // .meta svg opacity, .meta .ed svg margin-right
-  word: { minWidth: 20, fontFamily: ff("500"), fontSize: font.label, textAlign: "center" }, // fits the glyph's 20px
-  row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 30 }, // .dmeta div: a 28pt line, no padding
-  t: { fontFamily: ff(), fontSize: font.meta, lineHeight: 22.4, flexShrink: 1 },
-  st: { flexDirection: "row", alignItems: "center", gap: 6, height: 28, paddingHorizontal: 11, borderRadius: 99, alignSelf: "flex-start" }, // .st: 28 tall, a dot
-  dot: { width: 7, height: 7, borderRadius: 4 }, // .st i
-  stT: { fontSize: 13.5, lineHeight: 18, fontFamily: ff("500") },
+  grp: { borderRadius: 22, borderWidth: 1, overflow: "hidden" }, // .grp
+  sep: { position: "absolute", top: 0, right: 0, height: 1 }, // .rw + .rw::before
+  ed: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 52, paddingVertical: 8, paddingHorizontal: 16 }, // one row: its chips shrink their text to fit rather than wrap
+  word: { width: 22, fontFamily: ff("500"), fontSize: 16, textAlign: "center" }, // fits the icon column
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingVertical: 10, paddingHorizontal: 16 }, // .rw
+  ic: { width: 22, alignItems: "center", justifyContent: "center" }, // .rw .ic
+  txt: { flex: 1, minWidth: 0 },
+  t: { fontFamily: ff(), fontSize: 17, lineHeight: 22 }, // .rw .lbl
+  sub: { marginTop: 1, fontFamily: ff(), fontSize: 14, lineHeight: 18 }, // .rw .lbl small
 });

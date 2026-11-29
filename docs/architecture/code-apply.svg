@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 632" width="1120" height="632" font-family="Lexend, 'Be Vietnam Pro', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>code · apply</title>
+<style>
+.tag{font-size:9.5px;letter-spacing:.8px;text-anchor:middle}
+.ttl{font-size:15px;font-weight:600;text-anchor:middle}
+.dsc{font-size:11.5px;text-anchor:middle}
+.num{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle}
+.bnd{fill:#6b7180;font-size:10.5px;font-weight:600;letter-spacing:1px}
+.leg text{fill:#6b7180;font-size:11px}
+.cf{font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:12.5px;font-weight:700}
+.cn{fill:#6b7180;font-size:11.5px}
+.fn{fill:#14223f;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:11.5px}
+.fw{fill:#6b7180;font-size:11.5px}
+.eh{fill:#fff;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:12.5px;font-weight:700}
+.ef{fill:#14223f;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:11.5px}
+.et{fill:#6b7180;font-size:11px}
+.key{fill:#ff8a5c;font-size:9.5px;font-weight:700}
+.card{fill:#14223f;font-size:12px;font-weight:700}
+.rel{fill:#6b7180;font-size:11px;text-anchor:middle;paint-order:stroke;stroke:#faf9f6;stroke-width:5px}
+</style>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#9aa0ab"/></marker></defs>
+<rect width="1120" height="632" fill="#faf9f6"/>
+<circle cx="32" cy="27" r="7" fill="#ff8a5c"/>
+<text x="48" y="33" fill="#14223f" font-size="19" font-weight="600">code · apply</text>
+<g transform="translate(690,26)" class="leg"><rect x="0" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/><text x="20" y="1">start here</text><rect x="88" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#14223f" stroke-width="1.2"/><text x="108" y="1">file</text><rect x="146" y="-9" width="14" height="12" rx="4" fill="#efede7" stroke="#b9b5aa" stroke-dasharray="3 2"/><text x="166" y="1">elsewhere</text><circle cx="245" cy="-3" r="7" fill="#ff8a5c"/><text x="245" y="0.5" class="num" style="font-size:9px">1</text><text x="258" y="1">reading order</text></g>
+<path d="M360,108.0 L400,108.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="380.0" cy="108.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="380.0" y="112.0" class="num">1</text>
+<path d="M760,108.0 L720,108.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="740.0" cy="108.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="740.0" y="112.0" class="num">2</text>
+<path d="M560.0,230 L560.0,288" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="560.0" cy="259.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="560.0" y="263.0" class="num">3</text>
+<path d="M400,345.0 L360,345.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="380.0" cy="345.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="380.0" y="349.0" class="num">4</text>
+<path d="M720,336.0 L760,336.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="740.0" cy="336.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="740.0" y="340.0" class="num">5</text>
+<path d="M430,420 L430.0,436.0 Q430,446 420.0,446.0 L210.0,446.0 Q200,446 200.0,456.0 L200,478" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="315.0" cy="446.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="315.0" y="450.0" class="num">6</text>
+<path d="M560.0,420 L560.0,478" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="560.0" cy="449.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="560.0" y="453.0" class="num">7</text>
+<path d="M690,420 L690.0,436.0 Q690,446 700.0,446.0 L910.0,446.0 Q920,446 920.0,456.0 L920,478" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="805.0" cy="446.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="805.0" y="450.0" class="num">8</text>
+<rect x="40" y="80" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="54" y="101" class="cf" fill="#4a5162">Screens · widgets · sync</text>
+<text x="54" y="119" class="cn">Who calls in</text>
+<rect x="400" y="80" width="320" height="150" rx="12" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/>
+<circle cx="706" cy="95" r="4.5" fill="#ff8a5c"/>
+<text x="414" y="101" class="cf" fill="#14223f">lib/apply.ts · entry points</text>
+<text x="414" y="119" class="cn">Start here: every change enters</text>
+<line x1="414" y1="128" x2="706" y2="128" stroke="#e6e3dc"/>
+<text x="414" y="146" class="fn">apply(actions)</text><text x="580.9" y="146" class="fw">creates and commands</text>
+<text x="414" y="164" class="fn">swipeDone · swipeLater</text><text x="580.9" y="164" class="fw">the card</text>
+<text x="414" y="182" class="fn">retime · moveToDay</text><text x="580.9" y="182" class="fw">drags</text>
+<text x="414" y="200" class="fn">ingest · replan</text><text x="580.9" y="200" class="fw">sync and timetable</text>
+<text x="414" y="218" class="fn">keepSweep</text><text x="580.9" y="218" class="fw">untouched = kept</text>
+<rect x="760" y="80" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="774" y="101" class="cf" fill="#4a5162">Understanding</text>
+<text x="774" y="119" class="cn">think() → actions</text>
+<rect x="40" y="288" width="320" height="114" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="54" y="309" class="cf" fill="#14223f">lib/apply.ts · act()</text>
+<text x="54" y="327" class="cn">What each action does</text>
+<line x1="54" y1="336" x2="346" y2="336" stroke="#e6e3dc"/>
+<text x="54" y="354" class="fn">create · edit · done</text><text x="207.0" y="354" class="fw">one action at a time</text>
+<text x="54" y="372" class="fn">w.log(event)</text><text x="207.0" y="372" class="fw">placed, done, drag, …</text>
+<text x="54" y="390" class="fn">learn* hooks</text><text x="207.0" y="390" class="fw">teach NLU on hand edits</text>
+<rect x="400" y="288" width="320" height="132" rx="12" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/>
+<circle cx="706" cy="303" r="4.5" fill="#ff8a5c"/>
+<text x="414" y="309" class="cf" fill="#14223f">lib/apply.ts · transactRun</text>
+<text x="414" y="327" class="cn">One transaction = one undo</text>
+<line x1="414" y1="336" x2="706" y2="336" stroke="#e6e3dc"/>
+<text x="414" y="354" class="fn">transact → serial</text><text x="546.15" y="354" class="fw">one change at a time</text>
+<text x="414" y="372" class="fn">mutate(w)</text><text x="546.15" y="372" class="fw">runs act()</text>
+<text x="414" y="390" class="fn">rippleScope</text><text x="546.15" y="390" class="fw">how far to replan</text>
+<text x="414" y="408" class="fn">runPlan</text><text x="546.15" y="408" class="fw">calls plan()</text>
+<rect x="760" y="288" width="320" height="96" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="774" y="309" class="cf" fill="#14223f">lib/apply.ts · stat()</text>
+<text x="774" y="327" class="cn">Learning on every outcome</text>
+<line x1="774" y1="336" x2="1066" y2="336" stroke="#e6e3dc"/>
+<text x="774" y="354" class="fn">learn(model, ev)</text><text x="899.2" y="354" class="fw">teach the scheduler</text>
+<text x="774" y="372" class="fn">outcome → record</text><text x="899.2" y="372" class="fw">anonymous stats row</text>
+<rect x="40" y="478" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="54" y="499" class="cf" fill="#4a5162">Scheduler</text>
+<text x="54" y="517" class="cn">plan() → scheduler.md</text>
+<rect x="400" y="478" width="320" height="96" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="414" y="499" class="cf" fill="#14223f">lib/store.ts</text>
+<text x="414" y="517" class="cn">Persist, then widgets refresh</text>
+<line x1="414" y1="526" x2="706" y2="526" stroke="#e6e3dc"/>
+<text x="414" y="544" class="fn">putTasks · putEvents</text><text x="567.0" y="544" class="fw">what changed</text>
+<text x="414" y="562" class="fn">saveModel · kvSet</text><text x="567.0" y="562" class="fw">model and NLU memory</text>
+<rect x="760" y="478" width="320" height="96" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="774" y="499" class="cf" fill="#14223f">lib/reasons.ts · say.ts</text>
+<text x="774" y="517" class="cn">What zen says</text>
+<line x1="774" y1="526" x2="1066" y2="526" stroke="#e6e3dc"/>
+<text x="774" y="544" class="fn">reasonText</text><text x="874" y="544" class="fw">why, in words</text>
+<text x="774" y="562" class="fn">narration</text><text x="874" y="562" class="fw">the thinking lines</text>
+</svg>

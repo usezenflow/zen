@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Zen currents</title>
+<link rel="stylesheet" href="currents.css" />
+<style>
+.logos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 28px; }
+.lg { border-radius: 28px; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; background: #f9f8f5; }
+.lg > .l, .lg > .d { padding: 26px 18px 20px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.lg .l { background: #f4f3ef; color: #13213a; }
+.lg .d { background: #04070d; color: #e9eef7; }
+.lock { display: flex; align-items: center; gap: 8px; font-family: var(--disp); font-weight: 300; font-size: 26px; letter-spacing: -.01em; }
+.ics { display: flex; align-items: center; gap: 10px; }
+.icon { width: 56px; height: 56px; border-radius: 13px; display: grid; place-items: center; overflow: hidden; flex: none; }
+.icon.li { background: #f4f3ef; box-shadow: inset 0 0 0 1px #dedcd4; }
+.icon.di { background: radial-gradient(120% 120% at 30% 20%, #0c1630, #02040a); }
+.tiny { display: flex; align-items: center; gap: 8px; }
+.cap { grid-column: 1 / -1; padding: 14px 20px 18px; display: flex; flex-direction: column; gap: 4px; }
+.cap b { font-weight: 500; font-size: 15px; color: #13213a; }
+.cap b i { font-style: normal; font-weight: 400; color: #5f6675; }
+.cap span { font-size: 14px; color: #5f6675; line-height: 1.5; }
+.lg.pick { box-shadow: 0 0 0 2px #13213a; }
+.states { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-top: 28px; }
+.st { border-radius: 24px; overflow: hidden; background: #f9f8f5; display: flex; flex-direction: column; }
+.st .pair { display: grid; grid-template-columns: 1fr 1fr; }
+.st .pair > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 22px 8px 16px; min-height: 150px; text-align: center; font-size: 14px; line-height: 1.35; }
+.st .pair .l { background: #f4f3ef; color: #5f6675; }
+.st .pair .d { background: #04070d; color: #8f9bb0; }
+.st .cap { padding: 12px 16px 16px; }
+.type { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; margin-top: 28px; }
+.spec { background: #f4f3ef; border-radius: 24px; padding: 26px; color: #13213a; }
+.spec .s { font-family: var(--disp); font-size: 46px; line-height: 1.15; letter-spacing: -.02em; font-weight: 200; }
+.spec .s b { font-weight: 300; }
+.spec .bd { margin-top: 16px; font-size: 17px; line-height: 1.55; color: #3b4150; max-width: 46ch; }
+.spec .m { margin-top: 14px; font-size: 14px; color: #5f6675; line-height: 1.5; }
+.spec .m b { color: #13213a; font-weight: 500; }
+.scale { display: grid; gap: 10px; }
+.scale div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px solid #dedcd4; padding-bottom: 8px; }
+.scale span:last-child { font-size: 13px; color: #5f6675; font-family: var(--body); font-weight: 400; letter-spacing: 0; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>zen, in two lights</h1>
+  <p class="lede">Ink water by day, a night current after dark: one still surface with a single current running through it. The app keeps its structure (one card, one button, the day as a path). The current is the task art, and its colour still names the kind of task. Everything here moves; Reduce Motion holds it still.</p>
+  <div class="nav"><a class="on" href="currents.html">Marks, type, home</a><a href="currents-views.html">Views and detail</a><a href="currents-settings.html">Settings</a></div>
+
+  <h2>Mark</h2>
+  <p class="note">Six animals, none of them a circle. Each is one or two strokes plus the koi orange, which stays the only warm thing in either world. Shown as the mark, the lockup, both app icons, and at 24 and 16 points. The outlined Z serpent is the logo; the other five carry app states (below).</p>
+  <div class="logos" id="logos"></div>
+
+  <h2>States</h2>
+  <p class="note">The other animals become the app's moments: one glyph per state, each moving only while the state lasts, with the line of copy it sits above.</p>
+  <div class="states" id="states"></div>
+
+  <h2>Display type</h2>
+  <p class="note">Lexend 200 and 300 for titles and numbers, Be Vietnam Pro for every sentence. Lexend is wide and calm; its Vietnamese marks sit clear of the cap height. Bricolage goes.</p>
+  <div class="type">
+    <div class="spec">
+      <div class="s">Ôn chương 3<br><b>Thứ Bảy, 28/11</b></div>
+      <div class="bd">Còn 42 phút. zen dời “Viết báo cáo nhóm” sang 15:30 vì buổi học kéo dài; bạn vẫn còn một giờ rưỡi trước hạn.</div>
+      <div class="m"><b>Lexend 200 / 300</b> display, <b>Be Vietnam Pro 400 / 500</b> body.</div>
+    </div>
+    <div class="spec scale">
+      <div><span style="font-family:var(--disp);font-weight:200;font-size:34px">42 phút</span><span>Stat · Lexend 200 · 34</span></div>
+      <div><span style="font-family:var(--disp);font-weight:200;font-size:29px">Thứ Bảy, 28/11</span><span>Headline · 200 · 29</span></div>
+      <div><span style="font-family:var(--disp);font-weight:300;font-size:28px">Ôn chương 3</span><span>Card title · 300 · 28</span></div>
+      <div><span style="font-weight:500;font-size:17px">Viết báo cáo nhóm</span><span>Title · BVP 500 · 17</span></div>
+      <div><span style="font-size:17px">Đọc chương 4 trước giờ học</span><span>Body · BVP 400 · 17</span></div>
+      <div><span style="font-size:15px;color:#5f6675">Bài tập · 1 giờ 30</span><span>Meta · BVP 400 · 15</span></div>
+    </div>
+  </div>
+
+  <h2>Ink water · light</h2>
+  <p class="note">Paper, indigo ink, hairlines. The current is marbled ink in the task's hue and drifts slowly. Nothing glows.</p>
+  <div class="row" id="ink"></div>
+
+  <h2>Night current · dark</h2>
+  <p class="note">Deep sea ground, the same current as bioluminescent particles flowing downstream. Glow is spent on the current, the selected tab and the mic, and nowhere else.</p>
+  <div class="row" id="night"></div>
+</div>
+<script src="currents.js"></script>
+<script>
+const PICK = "serpent";
+document.getElementById("states").innerHTML = Object.entries(STATES).map(([k, s]) => `
+  <div class="st"><div class="pair"><div class="l">${mark(k, { size: 64 })}<span>${s.vi}</span></div><div class="d">${mark(k, { size: 64, dark: true })}<span>${s.vi}</span></div></div>
+    <div class="cap"><b>${s.state} <i>· ${MARKS[k].name}</i></b><span>${s.where}</span></div></div>`).join("");
+document.getElementById("logos").innerHTML = Object.entries(MARKS).map(([k, m]) => `
+  <div class="lg ${k === PICK ? "pick" : ""}">
+    <div class="l">${mark(k, { size: 104, anim: true })}<span class="lock">${mark(k, { size: 30 })}zen</span>
+      <span class="ics"><span class="icon li">${mark(k, { size: 40 })}</span><span class="tiny">${mark(k, { size: 24 })}${mark(k, { size: 16 })}</span></span></div>
+    <div class="d">${mark(k, { size: 104, dark: true, anim: true })}<span class="lock">${mark(k, { size: 30, dark: true })}zen</span>
+      <span class="ics"><span class="icon di">${mark(k, { size: 40, dark: true })}</span><span class="tiny">${mark(k, { size: 24, dark: true })}${mark(k, { size: 16, dark: true })}</span></span></div>
+    <div class="cap"><b>${m.name} <i>· ${m.animal}</i></b><span>${m.why}</span></div>
+  </div>`).join("");
+
+const home = `${SB}
+  <div class="pad">
+    <div class="top">
+      <div><div class="hi">Chào bạn</div><div class="h">Thứ Bảy, 28/11</div></div>
+      <div class="btns"><span class="o" data-i="search" aria-label="Tìm"></span><span class="o" data-i="gear" aria-label="Cài đặt"></span></div>
+    </div>
+    <div class="tabs"><div class="tl"><span class="on">Ngày</span><span>Tuần</span><span>Tháng</span></div><span class="mind"><span data-mark="${PICK}" data-s="18"></span>Nhịp</span></div>
+    <div class="art now">
+      <canvas data-art="now" data-kind="lecture" data-seed="3"></canvas>
+      <div class="in">
+        <div class="t">Ôn chương 3<br>Cấu trúc dữ liệu</div>
+        <div class="mt"><span class="kind" style="--k:var(--k-lecture)">Ôn thi</span><span>·</span><span>14:00 đến 15:00</span></div>
+        <div class="foot"><div class="big">42<small>phút</small></div>
+          <div class="acts"><span class="pill"><span data-i="clock" data-s="18"></span>Để sau</span><span class="pill solid icon-only" data-i="play" data-s="22" aria-label="Bắt đầu"></span></div></div>
+      </div>
+    </div>
+    <div class="sec">Sau đó</div>
+    <div class="path"><svg class="trail"></svg>
+      <div class="it" style="--k:var(--k-assignment)"><span class="dot"></span><span class="tm">15:30</span><div><div class="tt">Viết báo cáo nhóm</div><div class="ts">Bài tập · 1 giờ 30</div></div></div>
+      <div class="it" style="--k:var(--k-clay)"><span class="dot"></span><span class="tm">17:30</span><div><div class="tt">Chạy bộ quanh hồ</div><div class="ts">Bản thân · 40 phút</div></div></div>
+      <div class="it" style="--k:var(--k-plan)"><span class="dot"></span><span class="tm">19:30</span><div><div class="tt">Học tiếng Anh</div><div class="ts">Kế hoạch · 45 phút</div></div></div>
+    </div>
+  </div>
+  <div class="fade"></div>
+  <div class="hold"><span class="mic" data-i="mic" data-s="28"></span><span class="hl">Giữ để nói</span></div>`;
+
+const going = `${SB}
+  <div class="pad">
+    <div class="top">
+      <div><div class="hi">Chào bạn</div><div class="h">Thứ Bảy, 28/11</div></div>
+      <div class="btns"><span class="o" data-i="search" aria-label="Tìm"></span><span class="o" data-i="gear" aria-label="Cài đặt"></span></div>
+    </div>
+    <div class="tabs"><div class="tl"><span class="on">Ngày</span><span>Tuần</span><span>Tháng</span></div><span class="mind"><span data-mark="${PICK}" data-s="18"></span>Nhịp</span></div>
+    <div class="art now">
+      <canvas data-art="now" data-kind="lecture" data-seed="3"></canvas>
+      <div class="in">
+        <div class="t">Ôn chương 3<br>Cấu trúc dữ liệu</div>
+        <div class="mt"><span class="kind" style="--k:var(--k-lecture)">Đang làm</span><span>·</span><span>còn lại đến 15:00</span></div>
+        <div class="prog"><i style="width:30%"></i></div>
+        <div class="foot"><div class="big">42<small>phút</small></div>
+          <div class="acts"><span class="pill icon-only" data-i="more" aria-label="Thêm giờ, dừng"></span><span class="pill solid"><span data-i="check" data-s="18"></span>Xong</span></div></div>
+      </div>
+    </div>
+    <div class="sec">Sau đó</div>
+    <div class="path"><svg class="trail"></svg>
+      <div class="it" style="--k:var(--k-assignment)"><span class="dot"></span><span class="tm">15:30</span><div><div class="tt">Viết báo cáo nhóm</div><div class="ts">Bài tập · 1 giờ 30</div></div></div>
+    </div>
+  </div>
+  <div class="fade"></div>
+  <div class="hold"><span class="mic" data-i="mic" data-s="28"></span><span class="hl">Giữ để nói</span></div>`;
+
+const listen = `${SB}
+  <div style="position:absolute;inset:50px 0 0">
+    <div style="padding:64px 28px 0;font-family:var(--disp);font-weight:300;font-size:26px;text-wrap:pretty;line-height:1.3;letter-spacing:-.015em">mai ba giờ chiều ôn chương bốn <span style="color:var(--mute)">cấu trúc dữ liệu</span></div>
+    <div style="padding:16px 28px 0;font-size:15px;color:var(--mute)">Đang nghe · thả tay để xếp lịch</div>
+    <canvas data-art="wave" data-kind="plan" data-seed="7" style="position:absolute;left:0;right:0;top:250px;width:100%;height:230px"></canvas>
+  </div>
+  <div style="position:absolute;left:0;right:0;bottom:130px;display:flex;justify-content:center;gap:34px;align-items:flex-end">
+    ${[["image", "Ảnh", 0], ["doc", "PDF", 36], ["type", "Gõ", 0]].map(([i, l, up]) => `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:${up}px"><span class="o" style="width:58px;height:58px;background:var(--bg)" data-i="${i}"></span><span style="font-size:13px;font-weight:600;color:var(--mute)">${l}</span></div>`).join("")}
+  </div>
+  <div class="hold"><span class="mic on" data-i="mic" data-s="28"></span><span class="hl">Thả để xếp</span></div>`;
+
+const spring = (world) => `
+  <canvas data-art="wall" data-kind="plan" data-seed="11" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
+  ${SB}
+  <div style="position:absolute;top:70px;left:22px;right:22px;display:grid;grid-template-columns:158px 1fr;gap:16px">
+    <div class="art" style="height:158px;border-radius:24px"><canvas data-art="tile" data-kind="lecture" data-seed="5"></canvas>
+      <div class="in" style="padding:15px 16px"><div style="font-size:13px;color:var(--mute)">Tiếp theo · 14:00</div><div style="font-family:var(--disp);font-weight:300;font-size:19px;line-height:1.2;margin-top:4px">Ôn chương 3</div><div class="big" style="margin-top:auto;height:auto;line-height:1;font-size:30px">42<small>phút</small></div></div></div>
+    <div style="display:grid;grid-template-columns:repeat(2,62px);justify-content:space-between;gap:14px 0">
+      ${["zen", "Ảnh", "Lịch", "Ghi chú"].map((n, i) => `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px">${i ? `<span style="width:62px;height:62px;border-radius:14px;background:rgba(127,127,127,.2)"></span>` : `<span style="width:62px;height:62px;border-radius:14px;display:grid;place-items:center;background:${world === "ink" ? "#f4f3ef" : "radial-gradient(120% 120% at 30% 20%,#0c1630,#02040a)"};box-shadow:inset 0 0 0 1px var(--line)" data-mark="${PICK}" data-s="44"></span>`}${n}</div>`).join("")}
+    </div>
+  </div>
+  <div class="art" style="position:absolute;top:276px;left:22px;right:22px;height:172px;border-radius:24px">
+    <div class="in" style="padding:15px 16px"><div style="font-size:13px;color:var(--mute)">Hôm nay · còn 3 việc</div>
+      <div style="margin-top:10px;display:grid;gap:9px;font-size:14px">
+        ${[["lecture", "08:00", "Lớp Giải tích", 1], ["lecture", "14:00", "Ôn chương 3"], ["assignment", "15:30", "Viết báo cáo nhóm"], ["plan", "19:30", "Học tiếng Anh"]].map(([k, t, n, done]) => `<div style="display:grid;grid-template-columns:16px 46px 1fr 24px;align-items:center"><span class="kind" style="--k:var(--k-${k})"></span><span style="color:var(--mute);font-variant-numeric:tabular-nums">${t}</span><span style="${done ? "text-decoration:line-through;color:var(--mute)" : ""}">${n}</span><span style="width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line);display:grid;place-items:center;color:var(--ok)">${done ? icon("check", 14, 2.4) : ""}</span></div>`).join("")}
+      </div></div></div>
+  <div style="position:absolute;left:14px;right:14px;bottom:16px;height:88px;border-radius:32px;display:flex;justify-content:space-around;align-items:center;backdrop-filter:blur(20px);background:${world === "ink" ? "rgba(255,255,255,.45)" : "rgba(255,255,255,.06)"}">${"<span style='width:62px;height:62px;border-radius:14px;background:rgba(127,127,127,.2)'></span>".repeat(4)}</div>`;
+
+function build() {
+  for (const world of ["ink", "night"]) {
+    const row = document.getElementById(world);
+    row.append(phone(world, home, "<b>Home.</b> The next task, then the day as a path. The current drifts under the card."));
+    row.append(phone(world, going, "<b>In progress.</b> Bắt đầu was pressed: the card turns to what is left, a thin line shows the block, Xong is the one solid button."));
+    row.append(phone(world, listen, "<b>Holding to speak.</b> The current swells with your voice; photo, PDF and typing fan out."));
+    row.append(phone(world, spring(world), "<b>Widgets and the app icon</b> (Z serpent). Today's rows tick off in place."));
+  }
+  hydrate(document);
+}
+document.fonts.ready.then(build);
+</script>
+</body>
+</html>

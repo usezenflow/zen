@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 768" width="1120" height="768" font-family="Lexend, 'Be Vietnam Pro', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>code · reader eval</title>
+<style>
+.tag{font-size:9.5px;letter-spacing:.8px;text-anchor:middle}
+.ttl{font-size:15px;font-weight:600;text-anchor:middle}
+.dsc{font-size:11.5px;text-anchor:middle}
+.num{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle}
+.bnd{fill:#6b7180;font-size:10.5px;font-weight:600;letter-spacing:1px}
+.leg text{fill:#6b7180;font-size:11px}
+.cf{font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:12.5px;font-weight:700}
+.cn{fill:#6b7180;font-size:11.5px}
+.fn{fill:#14223f;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:11.5px}
+.fw{fill:#6b7180;font-size:11.5px}
+.eh{fill:#fff;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:12.5px;font-weight:700}
+.ef{fill:#14223f;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:11.5px}
+.et{fill:#6b7180;font-size:11px}
+.key{fill:#ff8a5c;font-size:9.5px;font-weight:700}
+.card{fill:#14223f;font-size:12px;font-weight:700}
+.rel{fill:#6b7180;font-size:11px;text-anchor:middle;paint-order:stroke;stroke:#faf9f6;stroke-width:5px}
+</style>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#9aa0ab"/></marker></defs>
+<rect width="1120" height="768" fill="#faf9f6"/>
+<circle cx="32" cy="27" r="7" fill="#ff8a5c"/>
+<text x="48" y="33" fill="#14223f" font-size="19" font-weight="600">code · reader eval</text>
+<g transform="translate(690,26)" class="leg"><rect x="0" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/><text x="20" y="1">start here</text><rect x="88" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#14223f" stroke-width="1.2"/><text x="108" y="1">file</text><rect x="146" y="-9" width="14" height="12" rx="4" fill="#efede7" stroke="#b9b5aa" stroke-dasharray="3 2"/><text x="166" y="1">elsewhere</text><circle cx="245" cy="-3" r="7" fill="#ff8a5c"/><text x="245" y="0.5" class="num" style="font-size:9px">1</text><text x="258" y="1">reading order</text></g>
+<path d="M360,146.0 L400,146.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="380.0" cy="146.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="380.0" y="150.0" class="num">1</text>
+<path d="M720,108.0 L760,108.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="740.0" cy="108.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="740.0" y="112.0" class="num">2</text>
+<path d="M360,327.0 L400,327.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="380.0" cy="327.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="380.0" y="331.0" class="num">3</text>
+<path d="M560.0,270 L560.0,212" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="560.0" cy="241.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="560.0" y="245.0" class="num">4</text>
+<path d="M720,318.0 L760,318.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="740.0" cy="318.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="740.0" y="322.0" class="num">5</text>
+<path d="M430,384 L430.0,400.0 Q430,410 420.0,410.0 L210.0,410.0 Q200,410 200.0,420.0 L200,460" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="315.0" cy="410.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="315.0" y="414.0" class="num">6</text>
+<path d="M560.0,384 L560.0,460" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="560.0" cy="422.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="560.0" y="426.0" class="num">7</text>
+<path d="M720,488.0 L760,488.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="740.0" cy="488.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="740.0" y="492.0" class="num">8</text>
+<rect x="40" y="80" width="320" height="132" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="54" y="101" class="cf" fill="#4a5162">eval/golden/*.jsonl</text>
+<text x="54" y="119" class="cn">The answers, one per line</text>
+<line x1="54" y1="128" x2="346" y2="128" stroke="#e6e3dc"/>
+<text x="54" y="146" class="fn">reader.jsonl</text><text x="172.25" y="146" class="fw">952 read cases</text>
+<text x="54" y="164" class="fn">commands.jsonl</text><text x="172.25" y="164" class="fw">299 command lines</text>
+<text x="54" y="182" class="fn">probes · blends</text><text x="172.25" y="182" class="fw">255 more</text>
+<text x="54" y="200" class="fn">baseline.json</text><text x="172.25" y="200" class="fw">what passed before</text>
+<rect x="400" y="80" width="320" height="132" rx="12" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/>
+<circle cx="706" cy="95" r="4.5" fill="#ff8a5c"/>
+<text x="414" y="101" class="cf" fill="#14223f">eval/run.ts</text>
+<text x="414" y="119" class="cn">Start here: the runner</text>
+<line x1="414" y1="128" x2="706" y2="128" stroke="#e6e3dc"/>
+<text x="414" y="146" class="fn">loadCases</text><text x="514" y="146" class="fw">parse the jsonl</text>
+<text x="414" y="164" class="fn">runCase</text><text x="514" y="164" class="fw">read() one case</text>
+<text x="414" y="182" class="fn">matches</text><text x="514" y="182" class="fw">compare to expected</text>
+<text x="414" y="200" class="fn">held</text><text x="514" y="200" class="fw">phases that must pass</text>
+<rect x="760" y="80" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="774" y="101" class="cf" fill="#4a5162">reader · read() · readBest()</text>
+<text x="774" y="119" class="cn">The code under test</text>
+<rect x="40" y="270" width="320" height="132" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="54" y="291" class="cf" fill="#14223f">eval/*.spec.ts</text>
+<text x="54" y="309" class="cn">What `pnpm test` runs</text>
+<line x1="54" y1="318" x2="346" y2="318" stroke="#e6e3dc"/>
+<text x="54" y="336" class="fn">golden · gate</text><text x="220.9" y="336" class="fw">pass, no regression</text>
+<text x="54" y="354" class="fn">mutate</text><text x="220.9" y="354" class="fw">noise families</text>
+<text x="54" y="372" class="fn">negatives · collisions</text><text x="220.9" y="372" class="fw">must not read</text>
+<text x="54" y="390" class="fn">property · speed</text><text x="220.9" y="390" class="fw">invariants, time</text>
+<rect x="400" y="270" width="320" height="114" rx="12" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/>
+<circle cx="706" cy="285" r="4.5" fill="#ff8a5c"/>
+<text x="414" y="291" class="cf" fill="#14223f">eval/metrics.ts</text>
+<text x="414" y="309" class="cn">The scorecard</text>
+<line x1="414" y1="318" x2="706" y2="318" stroke="#e6e3dc"/>
+<text x="414" y="336" class="fn">metrics</text><text x="553.1" y="336" class="fw">rates by source, family</text>
+<text x="414" y="354" class="fn">scorecard</text><text x="553.1" y="354" class="fw">what pnpm eval prints</text>
+<text x="414" y="372" class="fn">write/readBaseline</text><text x="553.1" y="372" class="fw">pnpm eval:write</text>
+<rect x="760" y="270" width="320" height="96" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="774" y="291" class="cf" fill="#14223f">eval/hard.ts · hard-score.ts</text>
+<text x="774" y="309" class="cn">Hard cases</text>
+<line x1="774" y1="318" x2="1066" y2="318" stroke="#e6e3dc"/>
+<text x="774" y="336" class="fn">EVAL_CASES</text><text x="874" y="336" class="fw">hard real-world texts</text>
+<text x="774" y="354" class="fn">scoreResult</text><text x="874" y="354" class="fw">partial credit</text>
+<rect x="40" y="460" width="320" height="114" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="54" y="481" class="cf" fill="#14223f">eval/mutate.ts</text>
+<text x="54" y="499" class="cn">Robustness</text>
+<line x1="54" y1="508" x2="346" y2="508" stroke="#e6e3dc"/>
+<text x="54" y="526" class="fn">FAMILIES</text><text x="154" y="526" class="fw">typo, OCR, ASR, …</text>
+<text x="54" y="544" class="fn">mutate</text><text x="154" y="544" class="fw">seeded rewrite</text>
+<text x="54" y="562" class="fn">score</text><text x="154" y="562" class="fw">clean vs noisy</text>
+<rect x="400" y="460" width="320" height="96" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="414" y="481" class="cf" fill="#14223f">eval/cmdscore.ts</text>
+<text x="414" y="499" class="cn">Edits by voice</text>
+<line x1="414" y1="508" x2="706" y2="508" stroke="#e6e3dc"/>
+<text x="414" y="526" class="fn">commandScore</text><text x="514" y="526" class="fw">clean vs typo lines</text>
+<text x="414" y="544" class="fn">passes</text><text x="514" y="544" class="fw">per line</text>
+<rect x="760" y="460" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="774" y="481" class="cf" fill="#4a5162">nlu/commands.ts · think()</text>
+<text x="774" y="499" class="cn">Commands under test</text>
+<rect x="40" y="632" width="320" height="78" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="54" y="653" class="cf" fill="#14223f">eval/mine.ts</text>
+<text x="54" y="671" class="cn">New cases from real use</text>
+<line x1="54" y1="680" x2="346" y2="680" stroke="#e6e3dc"/>
+<text x="54" y="698" class="fn">mine</text><text x="154" y="698" class="fw">dev log → candidates</text>
+</svg>

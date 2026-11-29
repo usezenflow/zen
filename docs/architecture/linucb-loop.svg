@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" width="1000" height="470" font-family="Lexend, 'Be Vietnam Pro', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>LinUCB · the loop</title>
+<style>
+.tag{font-size:9.5px;letter-spacing:.8px;text-anchor:middle}
+.ttl{font-size:15px;font-weight:600;text-anchor:middle}
+.dsc{font-size:11.5px;text-anchor:middle}
+.num{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle}
+.bnd{fill:#6b7180;font-size:10.5px;font-weight:600;letter-spacing:1px}
+.leg text{fill:#6b7180;font-size:11px}
+</style>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#9aa0ab"/></marker></defs>
+<rect width="1000" height="470" fill="#faf9f6"/>
+<circle cx="32" cy="27" r="7" fill="#ff8a5c"/>
+<text x="48" y="33" fill="#14223f" font-size="19" font-weight="600">LinUCB · the loop</text>
+<g transform="translate(570,26)" class="leg"><rect x="0" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/><text x="20" y="1">core</text><rect x="64" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#14223f" stroke-width="1.3"/><text x="84" y="1">part of zen</text><rect x="164" y="-9" width="14" height="12" rx="4" fill="#efede7" stroke="#b9b5aa" stroke-dasharray="3 2"/><text x="184" y="1">outside</text><circle cx="257" cy="-3" r="7" fill="#ff8a5c"/><text x="257" y="0.5" class="num" style="font-size:9px">1</text><text x="270" y="1">see the table below</text></g>
+<path d="M310,150 L365,150" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="337.5" cy="150.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="337.5" y="154.0" class="num">1</text>
+<path d="M635,150 L690,150" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="662.5" cy="150.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="662.5" y="154.0" class="num">2</text>
+<path d="M825,210 L825,290" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="825.0" cy="250.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="825.0" y="254.0" class="num">3</text>
+<path d="M690,350 L635,350" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="662.5" cy="350.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="662.5" y="354.0" class="num">4</text>
+<path d="M365,350 L310,350" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="337.5" cy="350.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="337.5" y="354.0" class="num">5</text>
+<path d="M175,290 L175.0,260.0 Q175,250 185.0,250.0 L490.0,250.0 Q500,250 500.0,240.0 L500,210" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="337.5" cy="250.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="337.5" y="254.0" class="num">6</text>
+<rect x="40" y="90" width="270" height="120" rx="16" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<text x="175.0" y="114" class="tag" fill="#6b7180">CONTEXT X</text>
+<text x="175.0" y="134" class="ttl" fill="#14223f">1 · Describe the slot</text>
+<text x="175.0" y="153" class="dsc" fill="#6b7180">31 numbers: weekend? how busy?</text>
+<text x="175.0" y="168" class="dsc" fill="#6b7180">due soon? which kind? right after</text>
+<text x="175.0" y="183" class="dsc" fill="#6b7180">class? your energy? weekday?</text>
+<rect x="365" y="90" width="270" height="120" rx="16" fill="#fff" stroke="#ff8a5c" stroke-width="2"/>
+<circle cx="619" cy="106" r="5" fill="#ff8a5c"/>
+<text x="500.0" y="114" class="tag" fill="#6b7180">θ = A⁻¹ b</text>
+<text x="500.0" y="134" class="ttl" fill="#14223f">2 · Each hour's belief</text>
+<text x="500.0" y="153" class="dsc" fill="#6b7180">24 hours, each with its own</text>
+<text x="500.0" y="168" class="dsc" fill="#6b7180">A (evidence) and b (rewards);</text>
+<text x="500.0" y="183" class="dsc" fill="#6b7180">parts of the day lend a hand</text>
+<rect x="690" y="90" width="270" height="120" rx="16" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<text x="825.0" y="114" class="tag" fill="#6b7180">θ·x + α·√(xᵀA⁻¹x)</text>
+<text x="825.0" y="134" class="ttl" fill="#14223f">3 · Score the slot</text>
+<text x="825.0" y="153" class="dsc" fill="#6b7180">Expected fit, plus a curiosity</text>
+<text x="825.0" y="168" class="dsc" fill="#6b7180">bonus for one test a day;</text>
+<text x="825.0" y="183" class="dsc" fill="#6b7180">the solver picks the best</text>
+<rect x="690" y="290" width="270" height="120" rx="16" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<text x="825.0" y="314" class="tag" fill="#6b7180">OUTCOME</text>
+<text x="825.0" y="334" class="ttl" fill="#14223f">4 · You act</text>
+<text x="825.0" y="353" class="dsc" fill="#6b7180">Kept, done, “later”, dragged</text>
+<text x="825.0" y="368" class="dsc" fill="#6b7180">away, deleted. Or nothing:</text>
+<text x="825.0" y="383" class="dsc" fill="#6b7180">a passed slot you finished</text>
+<rect x="365" y="290" width="270" height="120" rx="16" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<text x="500.0" y="314" class="tag" fill="#6b7180">R</text>
+<text x="500.0" y="334" class="ttl" fill="#14223f">5 · Reward</text>
+<text x="500.0" y="353" class="dsc" fill="#6b7180">kept +0.25 · done +0.5</text>
+<text x="500.0" y="368" class="dsc" fill="#6b7180">later −0.5 (×2 if quick)</text>
+<text x="500.0" y="383" class="dsc" fill="#6b7180">delete −0.2 · drag −1 / +0.5</text>
+<rect x="40" y="290" width="270" height="120" rx="16" fill="#fff" stroke="#ff8a5c" stroke-width="2"/>
+<circle cx="294" cy="306" r="5" fill="#ff8a5c"/>
+<text x="175.0" y="314" class="tag" fill="#6b7180">A += x·xᵀ · b += r·x</text>
+<text x="175.0" y="334" class="ttl" fill="#14223f">6 · Learn</text>
+<text x="175.0" y="353" class="dsc" fill="#6b7180">On that hour and its part;</text>
+<text x="175.0" y="368" class="dsc" fill="#6b7180">everything fades toward the</text>
+<text x="175.0" y="383" class="dsc" fill="#6b7180">prior with a 14-day half-life</text>
+</svg>

@@ -8,7 +8,7 @@ const GLYPHS: (Glyph | "right")[] = ["trash", "pin", "person", "book", "link", "
 it.each(GLYPHS)("Gly %s draws its paths", async (name) => {
   await render(<Gly name={name} size={20} color="#123456" />);
   const svg = screen.toJSON() as { props: Record<string, unknown> };
-  expect(svg.props).toMatchObject({ stroke: "#123456", width: 20 });
+  expect(svg.props).toMatchObject({ stroke: "#123456", width: 22 }); // 20 asked, drawn 2 pt up (icons.tsx readable)
 });
 
 describe("Meta", () => {
@@ -35,8 +35,8 @@ describe("Meta", () => {
     expect(screen.getByText(long).props.numberOfLines).toBe(1);
   });
 
-  const TH = jest.requireActual("@/lib/theme").useTheme as () => { seal: string; ink: string; muted: string };
-  it.each([["red", "seal", "500"], ["link", "ink", "500"], [undefined, "muted", "500"]] as const)("tone %s: %s color, weight %s", async (tone, key, weight) => {
+  const TH = jest.requireActual("@/lib/theme").useTheme as () => { err: string; ink: string; muted: string };
+  it.each([["red", "err", "400"], ["link", "ink", "400"], [undefined, "ink", "400"]] as const)("tone %s: %s color, weight %s", async (tone, key, weight) => {
     let th = {} as ReturnType<typeof TH>;
     function Probe() { th = TH(); return null; }
     await render(<><Probe /><Meta icon="clock" text="x" tone={tone} /></>);

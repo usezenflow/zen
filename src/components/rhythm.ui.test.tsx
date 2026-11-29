@@ -21,11 +21,11 @@ it("with nothing learned: the dim week card and one calm line, no rows", async (
   expect(rhythmHead(cold, [])).toBe("");
 });
 
-it("lists each rule in plain words, with no Bỏ button: a swipe forgets", async () => {
+it("lists each rule in plain words, each with a Bỏ button", async () => {
   await render(<GestureHandlerRootView><Rhythm i={learned} rules={[rule({})]} onForget={jest.fn()} onForgetWhen={jest.fn()} /></GestureHandlerRootView>);
   expect(screen.getByText("Việc học hợp buổi sáng")).toBeOnTheScreen();
   expect(screen.getByText("Tối thứ sáu để trống")).toBeOnTheScreen();
-  expect(screen.queryByText(t("learnedForget"))).toBeNull();
+  expect(screen.getByText("Bỏ")).toBeOnTheScreen();
 });
 
 it("the week grid shows once anything was seen, with no row to forget when nothing is learned yet", async () => {

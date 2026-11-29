@@ -1,6 +1,6 @@
-// Inside Nhịp (mockups/calm.html "Day slider", "Lá số"): what the outcomes show, never a habit claim.
+// Inside Mặt hồ (mockups/calm.html "Day slider", "Lá số"): what the outcomes show, never a habit claim.
 // Bars and cells come from planner/atlas.ts; marks and clauses from planner/mine.ts, so a dot is only where a finding passes its gate.
-import { type ReactNode, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { useSharedValue } from "react-native-reanimated";
@@ -9,7 +9,7 @@ import { Tap } from "@/components/tap";
 import { t } from "@/lib/i18n";
 import { addRule } from "@/lib/apply";
 import { KIND_LIST, KIND_SHORT, KIND_VI } from "@/lib/reasons";
-import { useTheme, ff, fd, font } from "@/lib/theme";
+import { useTheme, ff, fd } from "@/lib/theme";
 import type { Kind } from "@/lib/types";
 import { hourView, lasoGrid, type Cell } from "@/planner/atlas";
 import { KINDS } from "@/planner/linucb";
@@ -24,21 +24,6 @@ const clamp = (v: number, lo = -1, hi = 1) => Math.max(lo, Math.min(hi, v));
 
 /** The kindPart finding that favours this kind in this part, if one passes the miner's gate. */
 const favours = (fs: Finding[], k: Kind, part: number) => fs.find((f) => f.type === "kindPart" && f.feature === 4 + KINDS.indexOf(k) && ((f.armP === part && f.direction === 1) || (f.armQ === part && f.direction === -1)));
-
-function Seg({ items, on, onPick }: { items: string[]; on: number; onPick: (i: number) => void }) {
-  const th = useTheme();
-  // the same text tabs as Ngày / Tuần / Tháng (ui.css .tabs): the open one is ink with the seal dot under it
-  return (
-    <View style={s.seg} accessibilityRole="tablist">
-      {items.map((x, i) => (
-        <Tap key={x} onPress={() => onPick(i)} hitSlop={8} accessibilityRole="tab" accessibilityState={{ selected: i === on }} style={s.segI}>
-          <Text numberOfLines={1} style={[s.segT, { color: i === on ? th.ink : th.muted, fontFamily: ff(i === on ? "500" : "500") }]}>{x}</Text>
-          {i === on && <View style={[s.segDot, { backgroundColor: th.ink }]} />}
-        </Tap>
-      ))}
-    </View>
-  );
-}
 
 /** 0h to 23h: drag or tap the track. The hour is set on the JS side only when it changes. */
 function Slider({ hour, onHour }: { hour: number; onHour: (h: number) => void }) {
@@ -119,10 +104,10 @@ function ChartTab({ m, fs }: { m: Model; fs: Finding[] }) {
       ))}
       <View style={s.ends}><Text style={[s.end, { color: th.muted }]}>{t("atlasWell")}</Text><Text style={[s.end, { color: th.muted }]}>{t("atlasThin")}</Text></View>
       {cur && sel && (
-        <View style={[s.card, { borderColor: th.line }]}>
+        <View style={[s.card, { borderColor: th.line, backgroundColor: th.raise }]}>
           <Text style={[s.cardT, { color: th.ink }]}>{f ? clause(f) : cur.enough ? t("atlasFlat") : t("atlasThin")}</Text>
           {/* one tap writes a standing rule: this kind keeps out of this part of the day (lib/rules.ts windows) */}
-          <Tap onPress={() => void addRule({ text: t("avoidRule", { k: KIND_VI[sel.kind], p: PART_LOW[sel.part] }), days: [], from: WIN[sel.part][0], to: WIN[sel.part][1], kinds: [sel.kind] })} accessibilityRole="button" style={[s.bo, { borderColor: th.line }]}>
+          <Tap onPress={() => void addRule({ text: t("avoidRule", { k: KIND_VI[sel.kind], p: PART_LOW[sel.part] }), days: [], from: WIN[sel.part][0], to: WIN[sel.part][1], kinds: [sel.kind] })} accessibilityRole="button" style={[s.bo, { borderColor: th.pillLine, backgroundColor: th.pillBg }]}>
             <Text style={[s.boT, { color: th.ink }]}>{t("avoidThis")}</Text>
           </Tap>
         </View>
@@ -131,35 +116,30 @@ function ChartTab({ m, fs }: { m: Model; fs: Finding[] }) {
   );
 }
 
-/** The two views, mined once per model. `hour` opens the day view at that hour (from "Vì sao giờ này"). */
-export function Atlas({ m, hour: h0, lead = [] }: { m: Model; hour?: number; lead?: { label: string; node: ReactNode }[] }) {
-  // `lead`: panels that come before the charts (what you said, what Zen follows); the last tab is the charts, the day view above the kind-by-part grid.
-  const [tab, setTab] = useState(h0 !== undefined ? lead.length : 0); // an hour from "Vì sao giờ này" opens the charts
+/** The charts under the lists: the day slider with its bars, then the kind-by-part grid. The hour from "Vì sao giờ này" opens the day view at that hour. */
+export function Atlas({ m, hour: h0 }: { m: Model; hour?: number }) {
+  const th = useTheme();
   const [hour, setHour] = useState(h0 ?? new Date().getHours());
   const [now] = useState(() => Date.now()); // mined as of opening
   const fs = useMemo(() => mineFindings(m, now), [m, now]);
   return (
-    <View style={{ marginTop: 18 }}>
-      <Seg items={[...lead.map((x) => x.label), t("atlasChart")]} on={Math.min(tab, lead.length)} onPick={setTab} />
-      <View style={{ marginTop: 14 }}>
-        {tab < lead.length ? lead[tab].node : <><DayTab m={m} hour={hour} onHour={setHour} /><View style={{ marginTop: 22 }}><ChartTab m={m} fs={fs} /></View></>}
-      </View>
+    <View style={{ marginTop: 22 }}>
+      <Text style={[s.grpH, { color: th.muted }]}>{t("atlasChart")}</Text>
+      <DayTab m={m} hour={hour} onHour={setHour} />
+      <View style={{ marginTop: 22 }}><ChartTab m={m} fs={fs} /></View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  seg: { flexDirection: "row", gap: 20 },
-  segI: { flexShrink: 1, paddingBottom: 10 },
-  segT: { fontSize: font.md },
-  segDot: { position: "absolute", bottom: 0, left: "50%", width: 5, height: 5, marginLeft: -2.5, borderRadius: 3 },
+  grpH: { marginHorizontal: 4, marginBottom: 8, fontSize: 14, lineHeight: 19, fontFamily: ff("400") }, // mockup .grp-h
   sl: { marginTop: 20 },
   hit: { height: 44, justifyContent: "center" },
   track: { height: 6, borderRadius: 6, marginHorizontal: 4 },
   thumb: { position: "absolute", width: 26, height: 26, marginLeft: -13, borderRadius: 13, top: 9 },
   ticks: { flexDirection: "row", justifyContent: "space-between" },
   tick: { fontSize: 12, fontFamily: ff("500") },
-  hr: { fontSize: 40, lineHeight: 52, fontFamily: fd("700"), letterSpacing: -0.8, marginTop: 16 }, // calm.html .hr: display 700, 40px
+  hr: { fontSize: 40, lineHeight: 52, fontFamily: fd("200"), letterSpacing: -0.8, marginTop: 16 }, // calm.html .hr: a display numeral, Lexend 200, 40px
   ends: { flexDirection: "row", justifyContent: "space-between", marginTop: 6 },
   end: { fontSize: 13, fontFamily: ff("400") },
   kb: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12 },
@@ -180,6 +160,6 @@ const s = StyleSheet.create({
   calm: { marginTop: 18, fontSize: 16, fontFamily: ff("500"), lineHeight: 22 },
   card: { marginTop: 16, borderWidth: 1, borderRadius: 22, padding: 16 },
   cardT: { fontSize: 17, fontFamily: ff("500"), lineHeight: 23 },
-  bo: { alignSelf: "flex-start", minHeight: 44, marginTop: 12, paddingHorizontal: 14, borderRadius: 99, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  bo: { alignSelf: "flex-start", minHeight: 40, marginTop: 12, paddingHorizontal: 16, borderRadius: 99, borderWidth: 1, alignItems: "center", justifyContent: "center" }, // mockup .pill.sm
   boT: { fontSize: 15, fontFamily: ff("500") },
 });

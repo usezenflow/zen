@@ -1,60 +1,80 @@
-import { memo, useState } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { memo } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import { Icon } from "@/components/art";
-import { Chevron } from "@/components/day";
+import { Grp } from "@/components/detail-meta";
 import { hhmm } from "@/components/cal";
 import { DateChip, TimeChip } from "@/components/pick";
 import { Tap } from "@/components/tap";
 import { t } from "@/lib/i18n";
-import { font, ff, useTheme } from "@/lib/theme";
-import { day, endAt } from "@/lib/when";
+import { ff, useTheme } from "@/lib/theme";
+import { day, endAt, when } from "@/lib/when";
 import type { Task } from "@/lib/types";
 
 const nextQuarter = () => Math.ceil(Date.now() / 900_000) * 900_000;
 const sameDay = (ts: number, d: Date) => { const n = new Date(ts); n.setFullYear(d.getFullYear(), d.getMonth(), d.getDate()); return n.getTime(); };
 
-/** "Các buổi" (views.html .si): a summary line "{done}/{total} buổi" with one-tap "Làm thêm" / "Xong buổi này"; tapping the line opens every sitting. Each chip drops its picker; closing it saves once. A done one keeps its place, struck. */
+/** views.html "Các buổi": one .grp with a row per sitting (a 26 ring, done = filled ok with a check, its day and times, its state at the right), then "Thêm buổi" muted with a plus.
+ *  A lone sitting is the task itself: no row for it, only the add. Each open chip drops its picker; closing it saves once. */
 export const SittingList = memo(function SittingList({ sits, me, canDrop, canAdd, onTime, onDrop, onAdd, onSettle }: {
   sits: Task[]; me?: string; canDrop: boolean; canAdd: boolean;
   onTime: (id: string, s: number, m: number) => void; onDrop: (id: string) => void; onAdd: () => void; onSettle: () => void;
 }) {
   const th = useTheme();
-  const [open, setOpen] = useState(false);
-  const { width } = useWindowDimensions();
-  const narrow = width < 360; // a 320dp phone: the two pills keep their words, not their icons
+  const next = sits.find((k) => !k.doneAt); // the first open one is "Sắp tới"
+  const lastOpen = sits.filter((k) => !k.doneAt).pop();
   const add = canAdd ? (
-    <Tap onPress={onAdd} accessibilityRole="button" accessibilityLabel={t("addSit")} style={[s.add, { borderColor: th.line }]}>
-      <Icon name="plus" size={20} color={th.ink} w={2} />
-      <Text style={[s.addT, { color: th.ink }]}>{t("addSit")}</Text>
+    <Tap onPress={onAdd} accessibilityRole="button" accessibilityLabel={t("addSit")} style={s.row}>
+      <View style={s.ic}><Icon name="plus" size={20} color={th.muted} w={2} /></View>
+      <Text style={[s.lt, { color: th.muted }]}>{t("addSit")}</Text>
     </Tap>
   ) : null;
-  if (sits.length <= 1) return <View>{add}</View>; // a lone sitting is the task itself: no "Buổi 1/1" row, only the add button
-  const done = sits.filter((k) => !!k.doneAt).length, left = sits.length - done;
-  const lastOpen = sits.filter((k) => !k.doneAt).pop();
-  const pill = { borderColor: th.line };
+  if (sits.length <= 1) return add ? <View style={s.lone}><Grp noIco>{add}</Grp></View> : <View />; // no header above it: the gap the next group keeps from it
   return (
     <View>
-      {/* line 1: the count alone; line 2: the two pills as an equal pair; "Bỏ qua phần ôn" comes below in the task screen */}
-      <View style={s.sum}>
-        <Tap onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityLabel={t("sitSum", { done, total: sits.length, left })} accessibilityState={{ expanded: open }} style={s.sumT}>
-          <Text style={[s.sumTxt, { color: th.ink }]} numberOfLines={1}>{t("sitSum", { done, total: sits.length, left })}</Text>
-          <Chevron open={open} size={16} color={th.muted} />
-        </Tap>
-      </View>
-      {/* the instances sit right under the header; the two buttons come after them, always shown */}
-      {open && (
-        <View style={s.list}>
-          {sits.map((k) => (
-            <SittingRow key={k.id} k={k} canDrop={canDrop} onTime={onTime} onDrop={onDrop} onSettle={onSettle} />
-          ))}
-        </View>
-      )}
-      {(canAdd || (canDrop && lastOpen)) && (
-        <View style={[s.pair, { marginTop: 14, marginBottom: 12 }]}>
-          {canAdd && <Tap onPress={onAdd} accessibilityRole="button" accessibilityLabel={t("sitMore")} style={[s.pl, s.half, pill]}>{!narrow && <Icon name="plus" size={18} color={th.ink} />}<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.plT, { color: th.ink }]}>{t("sitMore")}</Text></Tap>}
-          {canDrop && lastOpen && <Tap onPress={() => onDrop(lastOpen.id)} accessibilityRole="button" accessibilityLabel={t("enoughT")} style={[s.pl, s.half, { backgroundColor: th.ink, borderWidth: 0 }]}>{!narrow && <Icon name="check" size={18} color={th.bg} />}<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.plT, { color: th.bg }]}>{t("enoughT")}</Text></Tap>}
-        </View>
-      )}
+      <Text style={[s.h, { color: th.muted }]}>{t("sittings")}</Text>
+      <Grp noIco>
+        {sits.map((k) => (
+          <SittingRow key={k.id} k={k} next={k.id === next?.id} canDrop={canDrop} onTime={onTime} onDrop={onDrop} onSettle={onSettle} />
+        ))}
+        {add}
+        {canDrop && lastOpen && (
+          <Tap onPress={() => onDrop(lastOpen.id)} accessibilityRole="button" accessibilityLabel={t("enoughT")} style={s.row}>
+            <View style={s.ic}><Icon name="check" size={20} color={th.ink} w={2} /></View>
+            <Text style={[s.lt, { color: th.ink }]}>{t("enoughT")}</Text>
+          </Tap>
+        )}
+      </Grp>
+    </View>
+  );
+});
+
+/** The ring: an open sitting is a 1.5 line circle; a done one is filled ok, its check in the ground colour. */
+function Chk({ done }: { done: boolean }) {
+  const th = useTheme();
+  return done ? (
+    <View style={[s.chk, { backgroundColor: th.ok }]}><Icon name="check" size={16} color={th.bg} w={2.4} /></View>
+  ) : (
+    <View style={[s.chk, { borderColor: th.line }]} />
+  );
+}
+
+/** Exam prep (views.html .path under "Ôn thi"): each prep a row with its kind dot, its title and when. A tap opens it. */
+export const PrepList = memo(function PrepList({ preps, now, onOpen }: { preps: Task[]; now: number; onOpen: (x: Task) => void }) {
+  const th = useTheme();
+  return (
+    <View>
+      <Text style={[s.h, { color: th.muted }]}>{`${t("gotExamPrep")} · ${t("sittingCount", { n: preps.length })}`}</Text>
+      <Grp noIco>
+        {preps.map((x) => (
+          <Tap key={x.id} onPress={() => onOpen(x)} accessibilityRole="button" accessibilityLabel={x.title} style={s.row}>
+            <View style={s.ic}><View style={[s.kind, { backgroundColor: th.hue.exam_prep }, th.dark && { shadowColor: th.hue.exam_prep, shadowOpacity: 1, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } }]} /></View>
+            <View style={s.txt}>
+              <Text style={[s.lt, { color: th.ink }]} numberOfLines={1}>{x.title}</Text>
+              <Text style={[s.ls, { color: th.muted }]} numberOfLines={1}>{x.start !== undefined ? when(x.start, now) : ""}</Text>
+            </View>
+          </Tap>
+        ))}
+      </Grp>
     </View>
   );
 });
@@ -62,9 +82,10 @@ export const SittingList = memo(function SittingList({ sits, me, canDrop, canAdd
 const LENS = [15, 30, 45, 60, 90, 120]; // the end chip's presets, as in the detail's time line
 const clock = (base: number, d: Date) => { const n = new Date(base); n.setHours(d.getHours(), d.getMinutes(), 0, 0); return n.getTime(); };
 
-// The same chips as the detail's time line: day, start - end. Each drops its picker; closing one saves once.
-const SittingRow = memo(function SittingRow({ k, canDrop, onTime, onDrop, onSettle }: {
-  k: Task; canDrop: boolean;
+// One sitting: a done one is read-only (its day and times, "Xong"); an open one carries the same chips as the detail's time line.
+// Each chip drops its picker; closing one saves once. The next open one says "Sắp tới"; an open one takes the drop when there are two or more.
+const SittingRow = memo(function SittingRow({ k, next, canDrop, onTime, onDrop, onSettle }: {
+  k: Task; next: boolean; canDrop: boolean;
   onTime: (id: string, s: number, m: number) => void; onDrop: (id: string) => void; onSettle: () => void;
 }) {
   const th = useTheme();
@@ -73,33 +94,34 @@ const SittingRow = memo(function SittingRow({ k, canDrop, onTime, onDrop, onSett
   const start = k.start ?? nextQuarter();
   const len = placed && k.end !== undefined ? Math.max(15, Math.round((k.end - k.start!) / 60_000)) : k.effort || 30;
   const end = start + len * 60_000;
-  const DW = 84, TW = 64; // one grid for every row: date, start, dash, end line up whatever the label
   if (done || !placed) {
-    const m = { color: th.muted, textDecorationLine: done ? "line-through" as const : "none" as const, textAlign: "center" as const };
+    const m = { color: th.muted };
     return (
-      <View style={s.si}>
-        {placed ? (
-          <>
-            <Text style={[s.cell, m, { width: DW }]} numberOfLines={1}>{day(start, 0)}</Text>
-            <Text style={[s.cell, m, { width: TW }]}>{hhmm(start)}</Text>
-            <Text style={[s.dash, { color: th.muted, width: 10, textAlign: "center" }]}>-</Text>
-            <Text style={[s.cell, m, { width: TW }]}>{hhmm(end)}</Text>
-          </>
-        ) : <Text style={[s.cell, m, { flex: 1, textAlign: "left" }]}>{t("sitNoTime")}</Text>}
-        <View style={s.p} />
-        {!done && canDrop ? <Drop id={k.id} onDrop={onDrop} /> : <View style={s.x} />}
+      <View style={s.row}>
+        <Chk done={done} />
+        <View style={s.txt}>
+          <Text style={[s.lt, m]} numberOfLines={1}>{placed ? day(start, 0) : t("sitNoTime")}</Text>
+          {placed && <Text style={[s.ls, m]}>{`${hhmm(start)} – ${hhmm(end)}`}</Text>}
+        </View>
+        {done && <Text style={[s.v, m]}>{t("markDone")}</Text>}
+        {!done && canDrop ? <Drop id={k.id} onDrop={onDrop} /> : null}
       </View>
     );
   }
   return (
-    <View style={s.si}>
-      <DateChip width={DW} value={start} past side="left" onChange={(d) => onTime(k.id, sameDay(start, d), len)} onClose={onSettle} />
-      <TimeChip width={TW} value={start} past onChange={(d) => onTime(k.id, clock(start, d), len)} onClose={onSettle} />
-      <Text style={[s.dash, { color: th.muted, width: 10, textAlign: "center" }]}>-</Text>
-      <TimeChip width={TW} value={end} past onChange={(d) => onTime(k.id, start, Math.max(15, Math.round((endAt(start, end, d) - start) / 60_000)))} onClose={onSettle}
-        presets={LENS.map((m) => ({ label: hhmm(start + m * 60_000), at: new Date(start + m * 60_000), on: m === len }))} />
-      <View style={s.p} />
-      {canDrop ? <Drop id={k.id} onDrop={onDrop} /> : <View style={s.x} />}
+    <View style={s.row}>
+      <Chk done={false} />
+      {/* currents-views "Các buổi": the day as the row's title, the times muted under it; each part is a tap that drops its picker */}
+      <View style={s.txt}>
+        <DateChip look="title" value={start} past side="left" onChange={(d) => onTime(k.id, sameDay(start, d), len)} onClose={onSettle} />
+        <View style={s.times}>
+          <TimeChip look="sub" value={start} past onChange={(d) => onTime(k.id, clock(start, d), len)} onClose={onSettle} />
+          <Text style={[s.ls, s.dash, { color: th.muted }]}>–</Text>
+          <TimeChip look="sub" value={end} past onChange={(d) => onTime(k.id, start, Math.max(15, Math.round((endAt(start, end, d) - start) / 60_000)))} onClose={onSettle}
+            presets={LENS.map((m) => ({ label: hhmm(start + m * 60_000), at: new Date(start + m * 60_000), on: m === len }))} />
+        </View>
+      </View>
+      {canDrop ? <Drop id={k.id} onDrop={onDrop} /> : null}
     </View>
   );
 });
@@ -114,19 +136,17 @@ function Drop({ id, onDrop }: { id: string; onDrop: (id: string) => void }) {
 }
 
 const s = StyleSheet.create({
-  sum: { gap: 8 },
-  sumT: { minHeight: 28, flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 6 },
-  list: { marginTop: 12, gap: 10 },
-  pair: { flexDirection: "row", gap: 8 },
-  half: { flex: 1, minWidth: 0, paddingHorizontal: 10, gap: 4 },
-  sumTxt: { fontSize: font.sub, lineHeight: 22, fontFamily: ff("500"), fontVariant: ["tabular-nums"] }, // .sit .n: regular
-  pl: { height: 42, paddingHorizontal: 16, borderRadius: 99, borderWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }, // .qb
-  plT: { fontSize: 15, lineHeight: 20, fontFamily: ff("500") },
-  si: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 48 },
-  cell: { fontSize: font.sub, fontFamily: ff("500"), fontVariant: ["tabular-nums"] },
-  dash: { fontSize: font.sub, fontFamily: ff("500") },
-  p: { flex: 1, minWidth: 0, fontSize: font.sub, fontFamily: ff("500"), fontVariant: ["tabular-nums"] },
-  x: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  add: { marginTop: 8, height: 42, borderRadius: 99, borderWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, alignSelf: "flex-start", paddingHorizontal: 16 },
-  addT: { fontSize: 15, lineHeight: 20, fontFamily: ff("500") },
+  lone: { marginTop: 14 },
+  h: { marginTop: 22, marginHorizontal: 4, marginBottom: 8, fontSize: 14, lineHeight: 20, fontFamily: ff() }, // .grp-h
+  row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingVertical: 10, paddingHorizontal: 16 }, // .rw.noico
+  ic: { width: 26, alignItems: "center", justifyContent: "center" },
+  chk: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, alignItems: "center", justifyContent: "center" }, // .chk: a 1.5 ring
+  txt: { flex: 1, minWidth: 0 },
+  lt: { fontFamily: ff(), fontSize: 17, lineHeight: 22 }, // .rw .lbl
+  ls: { marginTop: 1, fontFamily: ff(), fontSize: 14, lineHeight: 18 }, // .rw .lbl small
+  v: { fontFamily: ff(), fontSize: 16, lineHeight: 20 }, // .rw .v, muted; ink and strong for the next one
+  times: { marginTop: 2, flexDirection: "row", alignItems: "center", gap: 4 }, // "14:30 – 16:30", each time its own tap
+  dash: { marginTop: 0 },
+  kind: { width: 7, height: 7, borderRadius: 4 }, // .kind dot
+  x: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -12 },
 });

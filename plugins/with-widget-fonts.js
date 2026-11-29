@@ -1,4 +1,4 @@
-// Bundles Be Vietnam Pro, Bricolage Grotesque, and widget art/logo assets into the iOS widget extension and Android drawables;
+// Bundles Be Vietnam Pro, Lexend, and widget art/logo assets into the iOS widget extension and Android drawables;
 // expo-font only adds fonts to the main app, and symbolic Asset Catalog / R.drawable images avoid per-entry UIImage/Bitmap decodes (skeletons).
 // List this plugin BEFORE "expo-widgets" in app.json: mods run in reverse order, and expo-widgets rewrites ios/ExpoWidgetsTarget.
 const fs = require("fs");
@@ -15,12 +15,11 @@ const FONTS = [
   "BeVietnamPro-Medium.ttf",
   "BeVietnamPro-SemiBold.ttf",
   "BeVietnamPro-Bold.ttf",
-  "BricolageGrotesque_500Medium.ttf",
-  "BricolageGrotesque_700Bold.ttf",
-  "BricolageGrotesque_800ExtraBold.ttf",
+  "Lexend-ExtraLight.ttf",
+  "Lexend-Light.ttf",
 ];
 const ARTS = ["plan", "lecture", "exam", "assignment", "night", "clay", "busy"];
-const IMAGES = [...ARTS.map((k) => [`zen_art_${k}`, `${k}.png`]), ["zen_logo", "logo.png"]];
+const IMAGES = [...ARTS.flatMap((k) => [[`zen_art_${k}`, `${k}.png`], [`zen_art_${k}_dark`, `${k}-dark.png`]]), ["zen_logo", "logo.png"], ["zen_logo_dark", "logo-dark.png"]];
 
 const withIosFiles = (config) =>
   withDangerousMod(config, ["ios", (c) => {

@@ -2,12 +2,12 @@ import * as Haptics from "expo-haptics";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
-import Animated, { Easing, Extrapolation, FadeIn, interpolate, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { Easing, Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Defs, Pattern, Rect } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
-import { TypeArt, artOf, seedOf } from "@/components/art";
+import { artOf } from "@/lib/art";
 import { addDays, holLines, keptOn, onDay, short, startOfDay, type Hols } from "@/components/cal";
-import { Tap, glide, settle } from "@/components/tap";
+import { Tap, settle } from "@/components/tap";
 import { MovesPill } from "@/components/nowcard";
 import type { Box } from "@/components/outside";
 import { t } from "@/lib/i18n";
@@ -22,6 +22,27 @@ export function Stripes({ color, gap = 7 }: { color: string; gap?: number }) {
       <Defs>
         <Pattern id={id} patternUnits="userSpaceOnUse" width={gap} height={gap} patternTransform="rotate(45)">
           <Rect width={1.5} height={gap} fill={color} />
+        </Pattern>
+      </Defs>
+      <Rect width="100%" height="100%" fill={`url(#${id})`} />
+    </Svg>
+  );
+}
+
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** color-mix(in srgb, hex pct, base) for hex colours: block fills and the night glow. */
+export const mix = (hex: string, base: string, pct: number) => "#" + rgb(hex).map((v, i) => Math.round(v * pct + rgb(base)[i] * (1 - pct)).toString(16).padStart(2, "0")).join("");
+export const alpha = (hex: string, a: number) => `rgba(${rgb(hex).join(", ")}, ${a})`;
+
+/** The 135° hatch of a fixed block (.wk .b.fixed): 5pt stripes alternating two mixes of the kind's colour. */
+function Hatch({ a, b }: { a: string; b: string }) {
+  const id = useId().replace(/\W/g, "");
+  return (
+    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+      <Defs>
+        <Pattern id={id} patternUnits="userSpaceOnUse" width={10} height={10} patternTransform="rotate(45)">
+          <Rect width={5} height={10} fill={a} />
+          <Rect x={5} width={5} height={10} fill={b} />
         </Pattern>
       </Defs>
       <Rect width="100%" height="100%" fill={`url(#${id})`} />
@@ -77,16 +98,11 @@ export function Swipe({ onStep, stepKey, children, slideIn = true }: { onStep: (
   );
 }
 
-const AREA = 150, GAP = 3, MINH = 16, GRID = 4;
-// Fixed-height column (fit() in views.html): blocks compress proportionally; past the minimum height a "+n" chip takes the rest.
-function fit(hs: number[]) {
-  const cap = Math.floor((AREA + GAP) / (MINH + GAP));
-  let more = 0, list = hs;
-  if (hs.reduce((a, h) => a + h, 0) + GAP * (hs.length - 1) > AREA && hs.length > cap) { more = hs.length - (cap - 1); list = hs.slice(0, cap - 1); }
-  const avail = AREA - GAP * (list.length - 1 + (more ? 1 : 0)) - (more ? MINH : 0);
-  const sc = Math.min(1, avail / (list.reduce((a, h) => a + h, 0) || 1));
-  return { hs: list.map((h) => Math.max(MINH, Math.floor(h * sc))), more };
-}
+const H0 = 7, H1 = 23, HR = 18, AREA = (H1 - H0) * HR, GRID = 4, GUT = 30; // the mockup's scale: 07 to 23, 18px an hour; GUT: the 30pt gutter before the seven days (.wk .days)
+const HOURS = [9, 12, 15, 18, 21];
+/** A block's top and height on the hour scale, clamped to 07-23 and never under 10pt. */
+const span = (from: number, to: number) => { const a = Math.max(H0, Math.min(H1, from)), b = Math.max(a, Math.min(H1, to)); return { top: (a - H0) * HR, height: Math.max(10, (b - a) * HR - 3) }; };
+const hourOf = (ts: number) => { const d = new Date(ts); return d.getHours() + d.getMinutes() / 60; };
 
 export function Week({ tasks, hols, monday, selected, now, onSelect, onStep, rules = [], gridRef, hover, moves = [], brief = [], onMoves, onDismiss, onRebalance }: {
   tasks: Task[]; hols: Hols; monday: number; selected: number; now: number; onSelect: (day: number) => void; onStep: (d: -1 | 1) => void; rules?: Rule[];
@@ -99,7 +115,7 @@ export function Week({ tasks, hols, monday, selected, now, onSelect, onStep, rul
 }) {
   const th = useTheme();
   const [gw, setGw] = useState(0);
-  const cw = (gw - 6 * GRID) / 7;
+  const cw = (gw - GUT - 6 * GRID) / 7;
   const over: ReactNode[] = [];
   const today = startOfDay(now);
   // A whole empty week keeps its height as dashed slots, so the grid reads as room, not as missing.
@@ -109,7 +125,9 @@ export function Week({ tasks, hols, monday, selected, now, onSelect, onStep, rul
     {!!onMoves && <MovesPill moves={brief} now={now} onOpen={onMoves} onDismiss={onDismiss} />}
     {!!onRebalance && <Tap onPress={onRebalance} accessibilityRole="button" style={{ alignSelf: "flex-end", paddingVertical: 8 }}><Text style={{ color: th.muted, fontSize: 14, fontFamily: ff("500") }}>{t("rebalWeek")}</Text></Tap>}
     <Swipe onStep={onStep} stepKey={monday}>
-      <View ref={gridRef} collapsable={false} testID="wkGrid" style={s.wk} onLayout={(e) => setGw(e.nativeEvent.layout.width)}>
+      <View testID="wkGrid" style={s.wk} onLayout={(e) => setGw(e.nativeEvent.layout.width)}>
+        <View style={{ width: GUT }} />
+        <View ref={gridRef} collapsable={false} style={s.cols}>
         {short.map((d, i) => {
           const day = addDays(monday, i);
           const hol = hols.get(day);
@@ -117,31 +135,32 @@ export function Week({ tasks, hols, monday, selected, now, onSelect, onStep, rul
           // Tasks and kept-free rule windows in time order; a rule block is striped and sized like a task of its length.
           const xs: (Task | Rule)[] = hol ? [] : [...onDay(tasks, day), ...keptOn(rules, day)]
             .sort((a, b) => ("text" in a ? day + a.from * 60_000 : a.start!) - ("text" in b ? day + b.from * 60_000 : b.start!));
-          const f = fit(xs.map((x) => Math.max(24, Math.min(52, Math.round(("text" in x ? x.to - x.from : (x.end! - x.start!) / 60000) * 0.45)))));
           if (!nil && !hol) {
-            let top = 0;
-            f.hs.forEach((h, j) => {
-              const x = xs[j], pos = { left: i * (cw + GRID), top, width: cw, height: h };
-              top += h + GAP;
-              over.push("text" in x ? (
+            const hrs = xs.map((x) => ("text" in x ? [x.from / 60, x.to / 60] : [hourOf(x.start!), hourOf(x.end ?? x.start! + 3_600_000)]));
+            xs.forEach((x, j) => {
+              const isRule = "text" in x, { top, height } = span(hrs[j][0], hrs[j][1]);
+              // a clash: a block that starts inside an earlier one rides over it, 6pt right a level, cut from it by a ring of the page
+              const o = hrs.slice(0, j).filter((e) => e[1] > hrs[j][0]).length;
+              const pos = { left: GUT + i * (cw + GRID) + 2 + o * 6, top, width: cw - 4 - o * 6, height }, c = isRule ? th.line : th.hue[artOf(x)]; // blocks inset 2
+              over.push(isRule ? (
                 <Animated.View key={`r${x.id}${i}`} style={[s.b, pos, { borderWidth: 1, borderColor: th.line }]} accessibilityLabel={x.text}>
                   <Stripes color={th.line} />
                 </Animated.View>
               ) : (
-                <Animated.View key={`${x.id}${i}`} style={[s.b, pos]}>
-                  <TypeArt type={artOf(x)} w={Math.max(20, Math.round(cw))} h={h} seed={seedOf(x.parentId ?? x.id)} />
+                <Animated.View key={`${x.id}${i}`} style={[s.b, pos, th.dark && { borderWidth: 1, borderColor: alpha(c, 0.45), boxShadow: `0 0 14px ${alpha(c, 0.3)}` }, o > 0 && { outlineWidth: 1.5, outlineColor: th.bg, outlineStyle: "solid" }]}>
+                  {x.fixed ? <Hatch a={mix(c, th.bg, 0.22)} b={mix(c, th.bg, 0.12)} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: mix(c, th.bg, th.dark ? 0.3 : 0.22) }]} />}
                   {/* the row trail's dot, until the move is seen (.wk .b.mv::after): a seal dot with a 2px ring */}
-                  {moves.includes(x.id) && <View style={[s.mvRing, { backgroundColor: th.bg }]}><View style={[s.mvDot, { backgroundColor: th.seal }]} /></View>}
+                  {moves.includes(x.id) && <View style={[s.mvRing, { backgroundColor: th.bg }]}><View style={[s.mvDot, { backgroundColor: th.pick }]} /></View>}
                 </Animated.View>
               ));
             });
-            if (f.more > 0) over.push(<Animated.View key={`m${i}`} style={[s.more, { left: i * (cw + GRID), top, width: cw, backgroundColor: th.chip }]}><Text style={[s.mt, { color: th.muted }]}>+{f.more}</Text></Animated.View>);
           }
           return (
             <Tap key={day} style={s.c} scale={0.97} onPress={() => onSelect(day)}>
-              <View style={[s.d, { borderColor: day === selected && !on ? th.ink : th.line }, on && { backgroundColor: th.ink, borderColor: th.ink }, day === hover && { backgroundColor: th.seal, borderColor: th.seal }]}>
-                <Text style={[s.dl, { color: on || day === hover ? th.bg : th.muted }]}>{d}</Text>
-                <Text style={[s.dn, { color: on || day === hover ? th.bg : th.ink }]}>{new Date(day).getDate()}</Text>
+              {on && <View pointerEvents="none" style={[s.tint, { backgroundColor: th.tint }]} />}
+              <Text style={[s.dl, { color: th.muted }]}>{d}</Text>
+              <View style={[s.d, { borderColor: day === selected && !on ? th.ink : "transparent" }, on && (th.glow ? { backgroundColor: th.glow, borderColor: th.glow, boxShadow: `0 0 18px ${alpha(th.glow, 0.55)}` } : { backgroundColor: th.ink, borderColor: th.ink }), day === hover && { backgroundColor: th.seal, borderColor: th.seal }]}>
+                <Text style={[s.dn, { color: day === hover ? th.bg : on ? th.onAccent : th.ink }]}>{new Date(day).getDate()}</Text>
               </View>
               {nil ? <View style={[s.nil, { borderColor: th.line }]} /> : hol ? (
                 <View style={[s.hb, { borderColor: th.line }]}>
@@ -152,7 +171,19 @@ export function Week({ tasks, hols, monday, selected, now, onSelect, onStep, rul
             </Tap>
           );
         })}
-        {gw > 0 && <View pointerEvents="none" style={s.ov}>{over}</View>}
+        </View>
+        {gw > 0 && (
+          <View pointerEvents="none" style={s.ov}>
+            {HOURS.map((h) => (
+              <View key={h} style={[s.hr, { top: (h - H0) * HR }]}>
+                <Text style={[s.hlab, { color: th.muted }]}>{h}</Text>
+                <View style={[s.hline, { backgroundColor: th.line }]} />
+              </View>
+            ))}
+            {over}
+            {hourOf(now) >= H0 && hourOf(now) <= H1 && <View style={[s.nowL, { top: (hourOf(now) - H0) * HR, backgroundColor: th.brand }]}><View style={[s.nowD, { backgroundColor: th.brand }]} /></View>}
+          </View>
+        )}
       </View>
     </Swipe>
     </View>
@@ -160,16 +191,21 @@ export function Week({ tasks, hols, monday, selected, now, onSelect, onStep, rul
 }
 
 const s = StyleSheet.create({
-  wk: { flexDirection: "row", gap: GRID, marginTop: 20 }, // views.html wk()
-  c: { flex: 1, gap: 4 },
-  d: { height: 52, borderRadius: 99, borderWidth: 1, alignItems: "center", justifyContent: "center", marginBottom: 4 },
-  dl: { fontSize: 13, fontFamily: ff("500") },
-  dn: { fontSize: 15, fontFamily: ff("600") }, // .wk .d i
-  bs: { height: AREA, gap: GAP },
-  ov: { position: "absolute", left: 0, right: 0, top: 60, height: AREA }, // 60 = day pill 52 + its margin 4 + column gap 4
-  b: { position: "absolute", borderRadius: 8, overflow: "hidden" },
-  more: { position: "absolute", height: MINH, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-  mt: { fontSize: 12, fontFamily: ff("600") },
+  wk: { flexDirection: "row", marginTop: 20 }, // .wk: the gutter, then the seven days
+  cols: { flex: 1, flexDirection: "row", gap: GRID },
+  c: { flex: 1 },
+  tint: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, borderRadius: 12 }, // .wk .col.today: the whole column, its day and date too
+  d: { alignSelf: "center", width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: "center", justifyContent: "center", marginTop: 4, marginBottom: 4 }, // .wk .days b
+  dl: { fontSize: 13, lineHeight: 16, height: 16, textAlign: "center", fontFamily: ff("400") },
+  dn: { fontSize: 16, fontFamily: ff("500"), fontVariant: ["tabular-nums"] },
+  bs: { height: AREA },
+  ov: { position: "absolute", left: 0, right: 0, top: 54, height: AREA }, // 54 = weekday 16 + date 30, 4 above and below
+  b: { position: "absolute", borderRadius: 9, overflow: "hidden" },
+  hr: { position: "absolute", left: 0, right: 0, height: 1 }, // .wk .hr / .hl
+  hlab: { position: "absolute", left: 0, width: 26, top: -8, fontSize: 12, lineHeight: 16, textAlign: "right", fontFamily: ff("400"), fontVariant: ["tabular-nums"] },
+  hline: { position: "absolute", left: GUT, right: 0, height: 1 },
+  nowD: { position: "absolute", left: -4, top: -3, width: 8, height: 8, borderRadius: 4 },
+  nowL: { position: "absolute", left: GUT, right: 0, height: 2 }, // .wk .now
   nil: { height: AREA, borderRadius: 10, borderWidth: 1, borderStyle: "dashed" },
   hb: { height: AREA, borderRadius: 10, borderWidth: 1, overflow: "hidden", alignItems: "center", justifyContent: "center", padding: 2 },
   hl: { fontSize: 12, fontFamily: ff("600"), textAlign: "center", lineHeight: 15.6 },

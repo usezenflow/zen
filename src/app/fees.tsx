@@ -2,7 +2,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { TypeArt } from "@/components/art";
+import { Current } from "@/components/current";
 import { RestCard } from "@/components/day";
 import { PartHead } from "@/components/parthead";
 import { fadeIn, Tap, EASE } from "@/components/tap";
@@ -10,13 +10,13 @@ import { loadCreds, owed, payUrl, type PortalFeeRow } from "@/lib/dlu";
 import { nextFeeMonth } from "@/lib/dlu/season";
 import { t } from "@/lib/i18n";
 import { ask, getFeeRows, vnd } from "@/lib/sync";
-import { useTheme, font, space, ff, fd } from "@/lib/theme";
+import { useTheme, space, ff, fd } from "@/lib/theme";
 
 const left = (r: PortalFeeRow) => Math.max(0, r.ConNo ?? 0, r.PaidLeft ?? 0);
 // "Mẫu thiết kế [3.0 tc] " → the name, and 3 credits for the small line
 const split = (name = "") => { const m = /\s*\[(\d+(?:[.,]\d+)?)\s*tc\]\s*$/i.exec(name.trim()); return { name: m ? name.trim().slice(0, m.index) : name.trim(), tc: m ? Number(m[1].replace(",", ".")) : 0 }; };
 
-/** fees.html: what is owed up top with one button to pay on e-bills, then every fee line term by term, newest first. Read only. */
+/** currents-views.html fees: what is owed on the card, a full-width pay pill, then every fee line term by term, newest first. Pay opens e-bills and asks again on return. */
 export default function Fees() {
   const { top } = useSafeAreaInsets(); // a full screen: the safe area stands in for the mockup's 54px; in the settings sheet it is 0
   const th = useTheme();
@@ -42,19 +42,21 @@ export default function Fees() {
         {rows === undefined ? null : !rows ? (
           <Animated.View entering={fadeIn}><RestCard lab={t("fees")} title={t("noFeesT")} sub={t("noFees")} h={150} /></Animated.View>
         ) : total > 0 ? (
-          <Animated.View entering={fadeIn} style={s.art}>
-            <View style={StyleSheet.absoluteFill}><TypeArt type="exam" w={264} h={150} seed={3} drift /></View>
-            <Text style={s.lab}>{t("owedT")}</Text>
-            <View style={s.bottom}>
-              <View style={{ flex: 1 }}>
-                <Text style={s.big} numberOfLines={1} adjustsFontSizeToFit>{vnd(total)}</Text>
-                <Text style={s.small} numberOfLines={2}>{t("owedLines", { n: due.length, term: term(`${due[0].YearStudy}|${due[0].TermID}`) })}</Text>
+          <>
+            <Animated.View entering={fadeIn} style={[s.art, { backgroundColor: th.well, borderColor: th.dark ? th.artLine : th.line }]}>
+              <Current kind="exam" seed={3} mode="stat" />
+              <View style={s.in}>
+                <Text style={[s.mt, { color: th.muted }]}>{t("owedT")}</Text>
+                <View style={s.foot}>
+                  <Text style={[s.big, { color: th.ink }]} numberOfLines={1} adjustsFontSizeToFit>{vnd(total)}</Text>
+                  <Text style={[s.mt, { color: th.muted, marginTop: 6 }]} numberOfLines={2}>{t("owedLines", { n: due.length, term: term(`${due[0].YearStudy}|${due[0].TermID}`) })}</Text>
+                </View>
               </View>
-              <Tap onPress={() => { paying.current = true; Linking.openURL(payUrl(id)).catch(() => {}); }} accessibilityRole="link" style={s.pay}>
-                <Text style={s.payT}>{t("pay")}</Text>
-              </Tap>
-            </View>
-          </Animated.View>
+            </Animated.View>
+            <Tap onPress={() => { paying.current = true; Linking.openURL(payUrl(id)).catch(() => {}); }} accessibilityRole="link" style={[s.pay, { backgroundColor: th.ink }]}>
+              <Text style={[s.payT, { color: th.onAccent }]}>{t("pay")}</Text>
+            </Tap>
+          </>
         ) : (
           <Animated.View entering={fadeIn}><RestCard lab={t("fees")} title={t("paidAll")} sub={t("paidSub", { m: nextMonth })} leaf="color" h={150} /></Animated.View>
         )}
@@ -62,24 +64,27 @@ export default function Fees() {
           const mine = (rows ?? []).filter((r) => `${r.YearStudy}|${r.TermID}` === k);
           return (
             <Animated.View key={k} entering={FadeInDown.delay(60 + Math.min(ti, 8) * 30).duration(220).easing(EASE)}>
-              <View style={[s.labRow, ti > 0 && { marginTop: 22 }]}>
-                <Text numberOfLines={1} style={[s.labT, { color: th.muted, flexShrink: 1 }]}>{term(k)}</Text>
-                <Text style={[s.labT, { color: th.muted }]}>{vnd(mine.reduce((a, r) => a + (r.DebtAmount ?? 0), 0))}</Text>
-              </View>
-              {mine.map((r, i) => {
-                const { name, tc } = split(r.FeeName ?? "");
-                const rest = left(r);
-                const note = [tc ? t("creditsShort", { n: tc }) : "", rest ? t("feesLeft", { amount: vnd(rest) }) : r.PaidDate ? t("paidOn", { d: /^\d{4}-/.test(r.PaidDate) ? `${r.PaidDate.slice(8, 10)}/${r.PaidDate.slice(5, 7)}` : r.PaidDate.slice(0, 5) }) : ""].filter(Boolean).join(" · ");
-                return (
-                  <View key={`${k}|${i}`} style={s.r}>
-                    <View style={[s.tx, i > 0 && { borderTopWidth: 1, borderTopColor: th.line }]}>
-                      <Text style={[s.b, { color: th.ink }]} numberOfLines={1}>{name}</Text>
-                      {!!note && <Text style={[s.small2, { color: rest ? th.seal : th.muted }]}>{note}</Text>}
+              <Text style={[s.grpH, { color: th.muted }]}>
+                {[term(k), vnd(mine.reduce((a, r) => a + (r.DebtAmount ?? 0), 0))].join(" · ")}
+              </Text>
+              <View style={[s.grp, { backgroundColor: th.raise }]}>
+                {mine.map((r, i) => {
+                  const { name, tc } = split(r.FeeName ?? "");
+                  const rest = left(r);
+                  const note = [tc ? t("creditsShort", { n: tc }) : "", rest ? t("feesLeft", { amount: vnd(rest) }) : r.PaidDate ? t("paidOn", { d: /^\d{4}-/.test(r.PaidDate) ? `${r.PaidDate.slice(8, 10)}/${r.PaidDate.slice(5, 7)}` : r.PaidDate.slice(0, 5) }) : ""].filter(Boolean).join(" · ");
+                  return (
+                    <View key={`${k}|${i}`} style={s.r}>
+                      {i > 0 && <View style={[s.sep, { backgroundColor: th.line }]} />}
+                      <View style={s.lbl}>
+                        <Text style={[s.name, { color: th.ink }]} numberOfLines={1}>{name}</Text>
+                        {!!note && <Text style={[s.small, { color: rest ? th.err : th.muted }]}>{note}</Text>}
+                      </View>
+                      <Text style={[s.amt, { color: th.ink }]}>{vnd(r.DebtAmount ?? 0)}</Text>
                     </View>
-                    <Text style={[s.amt, { color: th.ink }]}>{vnd(r.DebtAmount ?? 0)}</Text>
-                  </View>
-                );
-              })}
+                  );
+                })}
+                <View pointerEvents="none" style={[StyleSheet.absoluteFill, s.line, { borderColor: th.line }]} />
+              </View>
             </Animated.View>
           );
         })}
@@ -89,18 +94,20 @@ export default function Fees() {
 }
 
 const s = StyleSheet.create({
-  art: { marginTop: 18, height: 150, borderRadius: 34, overflow: "hidden", paddingVertical: 18, paddingHorizontal: 20 },
-  lab: { color: "#fff", opacity: 0.92, fontSize: font.label, fontFamily: ff("500"), textShadowColor: "rgba(0,0,0,.35)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 8 },
-  bottom: { position: "absolute", left: 20, right: 16, bottom: 18, flexDirection: "row", alignItems: "flex-end", gap: 12 },
-  big: { color: "#fff", fontSize: 34, fontFamily: fd("500"), lineHeight: 34, textShadowColor: "rgba(0,0,0,.35)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 8 },
-  small: { color: "#fff", opacity: 0.92, fontSize: font.md, fontFamily: ff("500"), marginTop: 3, textShadowColor: "rgba(0,0,0,.35)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 8 },
-  pay: { height: 40, paddingHorizontal: 16, borderRadius: 99, backgroundColor: "rgba(255,255,255,0.9)", alignItems: "center", justifyContent: "center" },
-  payT: { color: "#0b0b0c", fontSize: font.sub, fontFamily: ff("700") },
-  labRow: { marginTop: 28, flexDirection: "row", justifyContent: "space-between", marginBottom: 6 },
-  labT: { fontSize: font.label, fontFamily: ff("500") },
-  r: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: space.row },
-  tx: { flex: 1, minWidth: 0, alignSelf: "stretch", justifyContent: "center", gap: 2, paddingVertical: space.row + 2, marginVertical: -space.row },
-  b: { fontSize: font.base, lineHeight: 24, fontFamily: ff("500") },
-  small2: { fontFamily: ff("500"), fontSize: font.sub, lineHeight: 21 },
-  amt: { fontSize: font.meta, fontFamily: fd("500"), fontVariant: ["tabular-nums"] }, // fees.html .tm: 16px
+  art: { marginTop: 18, height: 170, borderRadius: 34, overflow: "hidden", borderWidth: 1 },
+  in: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, paddingTop: 22, paddingHorizontal: 22, paddingBottom: 20 },
+  mt: { fontSize: 15, lineHeight: 22, fontFamily: ff("400") },
+  foot: { flex: 1, justifyContent: "flex-end" },
+  big: { fontSize: 34, lineHeight: 40, fontFamily: fd("200"), fontVariant: ["tabular-nums"] },
+  pay: { marginTop: 12, height: 52, borderRadius: 99, alignItems: "center", justifyContent: "center" },
+  payT: { fontSize: 16, fontFamily: ff("500") },
+  grpH: { marginTop: 22, marginHorizontal: 4, marginBottom: 8, fontSize: 14, fontFamily: ff("400") },
+  grp: { borderRadius: 22, overflow: "hidden" },
+  line: { borderRadius: 22, borderWidth: 1 },
+  r: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 },
+  sep: { position: "absolute", top: 0, left: 16, right: 0, height: 1 },
+  lbl: { flex: 1, minWidth: 0 },
+  name: { fontSize: 17, lineHeight: 24, fontFamily: ff("400") },
+  small: { marginTop: 1, fontSize: 14, lineHeight: 20, fontFamily: ff("400") },
+  amt: { fontSize: 16, fontFamily: ff("500"), fontVariant: ["tabular-nums"] },
 });

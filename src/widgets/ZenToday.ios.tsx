@@ -3,7 +3,7 @@ import {
 } from "@expo/ui/swift-ui";
 import {
   aspectRatio, background, buttonStyle, clipShape, clipped, containerBackground, fixedSize, font, foregroundStyle, frame, kerning,
-  layoutPriority, lineHeight, lineLimit, monospacedDigit, opacity, padding, resizable, strikethrough, strokeBorder, truncationMode, widgetURL,
+  layoutPriority, lineHeight, lineLimit, monospacedDigit, opacity, padding, resizable, shadow, strikethrough, strokeBorder, truncationMode, widgetURL,
 } from "@expo/ui/swift-ui/modifiers";
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
 
@@ -16,9 +16,10 @@ const ZenToday = (p0: WidgetData, env: WidgetEnvironment) => {
   const rows0 = p.rows ?? [], ahead0 = p.ahead ?? [], more0 = p.more ?? [], ticked0 = p.ticked ?? [];
   const dark = env.colorScheme === "dark";
   const full = (env.widgetRenderingMode ?? "fullColor") === "fullColor";
+  // currents.css tokens (.ink light, .night dark); copied because the widget bundle cannot import theme.ts.
   const c = dark
-    ? { bg: "#0d0d0f", ink: "#f2f3f5", muted: "#8a8d94", line: "#2a2c31", chip: "#1a1b1f" }
-    : { bg: "#ffffff", ink: "#0d0d0f", muted: "#737a87", line: "#e1e5ec", chip: "#f1f3f7" };
+    ? { bg: "#04070d", ink: "#e9eef7", muted: "#8f9bb0", line: "#1a2232", chip: "#0b111c", card: "#070c15", ok: "#35e0b0" }
+    : { bg: "#f4f3ef", ink: "#13213a", muted: "#5f6675", line: "#dedcd4", chip: "#ebe9e2", card: "#f8f7f3", ok: "#2f6f5e" };
   // ground, field, edge field (a, b, d of theme.ts art): the ground alone (a to c) is much darker than the app's card
   const PAL: Record<string, string[]> = {
     plan: ["#0a5f7a", "#2433f2", "#7a5cff"], lecture: ["#0b5443", "#0f8f6a", "#2fd49a"], exam: ["#9e2a0c", "#ff4f2a", "#ffa000"],
@@ -28,10 +29,14 @@ const ZenToday = (p0: WidgetData, env: WidgetEnvironment) => {
   const CARD_PAL: Record<string, string[]> = { ...PAL, busy: ["#434952", "#6b727d", "#2f343b"] };
   const FACE = {
     regular: "BeVietnamPro-Regular", medium: "BeVietnamPro-Medium",
-    d500: "BricolageGrotesque-Medium", d700: "BricolageGrotesque-Bold",
+    title: "Lexend-Light", big: "Lexend-ExtraLight",
   } as const;
   const f = (size: number, face: keyof typeof FACE = "regular") => font({ family: FACE[face], size });
-  const W = "#ffffff";
+  const W = c.ink;
+  // Kind hues: theme.ts HUE, copied for the same reason.
+  const hue: Record<string, string> = dark
+    ? { plan: "#4f8dff", lecture: "#35e0b0", exam: "#ff6a3d", assignment: "#ff5ac8", night: "#9b7bff", clay: "#ff8a5c", busy: "#56607a" }
+    : { plan: "#2f4fa8", lecture: "#2f6f5e", exam: "#c0452a", assignment: "#9a3b6e", night: "#5b45b8", clay: "#b0573a", busy: "#8d8f8c" };
   const grad = (type: string, card = false) => ({
     type: "linearGradient" as const, colors: (card ? CARD_PAL[type] : PAL[type]) ?? PAL.plan, startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 },
   });
@@ -39,7 +44,8 @@ const ZenToday = (p0: WidgetData, env: WidgetEnvironment) => {
   // Hairline circle that ticks in place (plan/assignment), or a smooth gradient swatch (matching art.tsx <=48px: no stripe bitmap).
   const box = (r: WRow) => {
     if (!r.check) {
-      return <Circle modifiers={[foregroundStyle("clear"), frame({ width: 22.5, height: 22.5 }), background(grad(r.type)), clipShape("circle"), opacity(r.type === "busy" ? 0.65 : 1)]} />;
+      const k = hue[r.type] ?? hue.plan; // kind dot: 7pt in the kind hue, glowing at night
+      return <ZStack modifiers={[frame({ width: 22.5, height: 22.5 })]}><Circle modifiers={[foregroundStyle(k), frame({ width: 7, height: 7 }), ...(dark ? [shadow({ radius: 5, color: k })] : [])]} /></ZStack>;
     }
     const isDone = r.done || ticked0.includes(r.id);
     return (
@@ -56,14 +62,14 @@ const ZenToday = (p0: WidgetData, env: WidgetEnvironment) => {
         }>
         {isDone ? (
           <ZStack modifiers={[frame({ width: 22.5, height: 22.5 })]}>
-            <Circle modifiers={[foregroundStyle(c.chip)]} />
-            <Image systemName="checkmark" modifiers={[font({ size: 12, weight: "bold" }), foregroundStyle(c.ink)]} />
+            <Circle modifiers={[foregroundStyle("clear"), frame({ width: 22.5, height: 22.5 }), strokeBorder({ content: c.line, style: { lineWidth: 1.5 }, shape: "circle" })]} />
+            <Image systemName="checkmark" modifiers={[font({ size: 11, weight: "bold" }), foregroundStyle(c.ok)]} />
           </ZStack>
         ) : (
           <Circle
             modifiers={[
               foregroundStyle("clear"), frame({ width: 22.5, height: 22.5 }),
-              strokeBorder({ content: c.muted, style: { lineWidth: 1.5 }, shape: "circle" }),
+              strokeBorder({ content: c.line, style: { lineWidth: 1.5 }, shape: "circle" }),
             ]}
           />
         )}
@@ -88,7 +94,7 @@ const ZenToday = (p0: WidgetData, env: WidgetEnvironment) => {
                 {r.title}
               </Text>
               <Spacer minLength={0} />
-              <Text modifiers={[f(13.75, "d500"), foregroundStyle(c.muted), monospacedDigit()]}>{r.time}</Text>
+              <Text modifiers={[f(13.75, "medium"), foregroundStyle(c.muted), monospacedDigit()]}>{r.time}</Text>
             </HStack>
           </Link>
         </HStack>
@@ -103,11 +109,11 @@ const ZenToday = (p0: WidgetData, env: WidgetEnvironment) => {
         modifiers={[
           foregroundStyle(W), frame({ width: 7.5, height: Math.max(0, Math.min(1, fill)) * 41.25 }), padding({ bottom: 3.75 }),
           frame({ width: 15, height: 45, alignment: "bottom" }),
-          strokeBorder({ content: "#ffffffe6", style: { lineWidth: 1.875 }, shape: "roundedRectangle", cornerRadius: 8.75 }),
+          strokeBorder({ content: c.ink, style: { lineWidth: 1.875 }, shape: "roundedRectangle", cornerRadius: 8.75 }),
         ]}
       />
       <VStack alignment="leading" spacing={1.5}>
-        <Text modifiers={[f(24, "d700"), kerning(-0.55), foregroundStyle(W), lineHeight(25), lineLimit(1)]}>{big}</Text>
+        <Text modifiers={[f(24, "big"), kerning(-0.55), foregroundStyle(W), lineHeight(25), lineLimit(1)]}>{big}</Text>
         <Text modifiers={[f(13.75, "medium"), foregroundStyle(W), opacity(0.92), lineLimit(1)]}>{small}</Text>
       </VStack>
     </HStack>
@@ -115,9 +121,9 @@ const ZenToday = (p0: WidgetData, env: WidgetEnvironment) => {
 
   const ink = (line: string, sub: string) => (
     <VStack alignment="leading" spacing={0} modifiers={[padding({ vertical: 12.5, horizontal: 15 }), frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: "bottomLeading" })]}>
-      <Image assetName="zen_logo" modifiers={[resizable(), aspectRatio({ contentMode: "fit" }), frame({ width: 22.5, height: 22.5 })]} />
+      <Image assetName={dark ? "zen_logo_dark" : "zen_logo"} modifiers={[resizable(), aspectRatio({ contentMode: "fit" }), frame({ width: 22.5, height: 22.5 })]} />
       <Spacer minLength={0} />
-      <Text modifiers={[f(16.5, "d700"), kerning(-0.4), foregroundStyle(c.ink), lineHeight(20)]}>{line}</Text>
+      <Text modifiers={[f(16.5, "title"), kerning(-0.4), foregroundStyle(c.ink), lineHeight(20)]}>{line}</Text>
       {sub ? <Text modifiers={[f(13.75), foregroundStyle(c.muted), lineLimit(1), padding({ top: 1.5 })]}>{sub}</Text> : null}
     </VStack>
   );
@@ -128,10 +134,10 @@ const ZenToday = (p0: WidgetData, env: WidgetEnvironment) => {
     return (
       <Link destination={url}>
         <ZStack alignment="topLeading" modifiers={[frame({ width: 122 }), frame({ maxHeight: Infinity }), background(grad(type, true)), ...card]}>
-          {full ? <Image assetName={`zen_art_${type}`} modifiers={[resizable(), aspectRatio({ contentMode: "fill" }), frame({ maxWidth: Infinity, maxHeight: Infinity }), clipped()]} /> : null}
+          {full ? <Image assetName={`zen_art_${type}${dark ? "_dark" : ""}`} modifiers={[resizable(), aspectRatio({ contentMode: "fill" }), frame({ maxWidth: Infinity, maxHeight: Infinity }), clipped()]} /> : null}
           <VStack alignment="leading" spacing={0} modifiers={[padding({ vertical: 12.5, horizontal: 14.5 }), frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: "topLeading" })]}>
             <Text modifiers={[f(11, "medium"), kerning(0.8), foregroundStyle(W), opacity(0.9)]}>{lab.toUpperCase()}</Text>
-            <Text modifiers={[f(16.5, "d700"), foregroundStyle(W), kerning(-0.45), lineHeight(19.8), lineLimit(2), truncationMode("tail"), fixedSize({ horizontal: false, vertical: true }), layoutPriority(1), padding({ top: 4.5 })]}>{title}</Text>
+            <Text modifiers={[f(16.5, "title"), foregroundStyle(W), kerning(-0.45), lineHeight(19.8), lineLimit(2), truncationMode("tail"), fixedSize({ horizontal: false, vertical: true }), layoutPriority(1), padding({ top: 4.5 })]}>{title}</Text>
             <Spacer minLength={0} />
             {meter(fill, big, small)}
           </VStack>
@@ -152,7 +158,7 @@ const ZenToday = (p0: WidgetData, env: WidgetEnvironment) => {
       {n ? sand(n.type, n.url, n.at, n.title, n.fill, n.mins, "còn lại")
         : empty && !p.doneCount && ex ? sand("assignment", ex.url, "Sắp thi", ex.title, ex.fill, ex.n, ex.unit)
         : (
-          <ZStack modifiers={[frame({ width: 122 }), frame({ maxHeight: Infinity }), background(c.chip), ...card]}>
+          <ZStack modifiers={[frame({ width: 122 }), frame({ maxHeight: Infinity }), background(c.card), ...card]}>
             {empty && !p.doneCount ? ink("Hôm nay\ntrống", p.dayName ?? "") : ink("Xong hết\nhôm nay", p.doneCount ?? "")}
           </ZStack>
         )}

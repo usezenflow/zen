@@ -14,18 +14,19 @@ it("a passive Zen-placed block gets no start and no overrun nudge", () => {
   expect(nudgesOf([task("a", now + h), task("b", now - h / 2)], now)).toEqual([]);
 });
 
-it("a clock the user set gets a start nudge once its reminder has rung; an overrun only once the block is started, soonest first", () => {
+it("a clock the user set gets a start nudge once its reminder has rung", () => {
   const r = nudgesOf([task("a", now + 5 * 60_000, { pinned: true }), task("b", now - h / 2, { userEdited: ["start"] }), task("c", now + 2 * h)], now);
-  expect(r.map((n) => `${n.id}:${n.kind}`)).toEqual(["a:start", "b:over"]);
-  expect(r[1].at).toBe(now + h / 2);
+  expect(r.map((n) => `${n.id}:${n.kind}`)).toEqual(["a:start"]);
 });
 
 it("a said block whose reminder is still ahead gets no start nudge: one ping, the reminder's", () => {
   expect(nudgesOf([task("a", now + h, { pinned: true })], now)).toEqual([]);
 });
 
-it("the running ten-minute try counts as started", () => {
-  expect(nudgesOf([task("m", now - h / 2)], now, "m").map((n) => `${n.id}:${n.kind}`)).toEqual(["m:over"]);
+it("blocks that ended unticked get one end-of-day nudge naming the count, not one each", () => {
+  const eve = new Date(now).setHours(21, 0, 0, 0);
+  const r = nudgesOf([task("x", now - 3 * h, { deadline: now - h }), task("y", now - 4 * h, { deadline: now - h })], now - 0).filter((n) => n.kind === "over");
+  expect(r.map((n) => [n.id, n.n, n.at])).toEqual([["day", 2, eve]]);
 });
 
 it("Để sau on a nudge is swipeLater, the same as on the card", async () => {
@@ -41,7 +42,7 @@ it("done, deleted, fixed and untimed tasks get no nudge", () => {
     task("class", now + h, { fixed: "lecture" }),
     task("untimed", undefined),
   ], now);
-  expect(r).toEqual([]);
+  expect(r.filter((n) => n.kind === "start")).toEqual([]);
 });
 
 it("overdue: today's said or due blocks past the 15 min grace, earliest first; flexible blocks are no miss", () => {

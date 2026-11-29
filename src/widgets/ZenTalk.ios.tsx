@@ -9,9 +9,10 @@ const ZenTalk = (p0: WidgetData, env: WidgetEnvironment) => {
   "widget";
   const listen = p0?.listen || "zen:///?listen=1";
   const dark = env.colorScheme === "dark";
+  // currents.css tokens (.ink light, .night dark); copied because the widget bundle cannot import theme.ts.
   const c = dark
-    ? { bg: "#0d0d0f", ink: "#f2f3f5", muted: "#8a8d94", chip: "#1a1b1f" }
-    : { bg: "#ffffff", ink: "#0d0d0f", muted: "#737a87", chip: "#f1f3f7" };
+    ? { bg: "#04070d", ink: "#e9eef7", muted: "#8f9bb0", line: "#1a2232", chip: "#0b111c", card: "#070c15", ok: "#35e0b0" }
+    : { bg: "#f4f3ef", ink: "#13213a", muted: "#5f6675", line: "#dedcd4", chip: "#ebe9e2", card: "#f8f7f3", ok: "#2f6f5e" };
 
   return (
     <VStack
@@ -21,9 +22,9 @@ const ZenTalk = (p0: WidgetData, env: WidgetEnvironment) => {
         containerBackground(c.bg, "widget"), widgetURL(listen),
       ]}>
       <HStack>
-        <Image assetName="zen_logo" modifiers={[resizable(), aspectRatio({ contentMode: "fit" }), frame({ width: 22.5, height: 22.5 })]} />
+        <Image assetName={dark ? "zen_logo_dark" : "zen_logo"} modifiers={[resizable(), aspectRatio({ contentMode: "fit" }), frame({ width: 22.5, height: 22.5 })]} />
         <Spacer />
-        <Text modifiers={[font({ family: "BricolageGrotesque-ExtraBold", size: 15 }), kerning(-0.5), foregroundStyle(c.muted)]}>zen</Text>
+        <Text modifiers={[font({ family: "Lexend-Light", size: 15 }), kerning(-0.5), foregroundStyle(c.muted)]}>zen</Text>
       </HStack>
       <Spacer minLength={0} />
       <ZStack>

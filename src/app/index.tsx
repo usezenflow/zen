@@ -6,16 +6,17 @@ import { extractTextFromPage, getPageCount } from "expo-pdf-text-extract";
 import { extractTextFromImage } from "expo-text-extractor";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { Appearance, AppState, Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { AppState, Image, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useIncomingShare } from "expo-sharing";
+import { BottomFade } from "@/components/fade";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Reanimated, { interpolate, useAnimatedStyle, useSharedValue, withTiming, ZoomIn, ZoomOut } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { artOf, covered, Icon, Logo } from "@/components/art";
+import { artOf, covered, Icon } from "@/components/art";
+import { Mark } from "@/components/animals";
 import { Rhythm, rhythmHead } from "@/components/rhythm";
-import { addDays, live, mondayOf, monthLabel, onDay, parents, short, startOfDay, weekday, type Hols } from "@/components/cal";
+import { addDays, live, mondayOf, monthLabel, onDay, parents, startOfDay, type Hols } from "@/components/cal";
 import { Day, DayPull, First, RestCard, mins } from "@/components/day";
 import { gapPick, restLine, worked } from "@/lib/rest";
 import { foldRepeats } from "@/components/fold";
@@ -32,10 +33,10 @@ import { Month } from "@/components/month";
 import { kindItems, Live, MovesPill, NowCard, SeriesAsk, Story, Weekly, type Card } from "@/components/nowcard";
 import { RowMenu, menuTop, sittingItems } from "@/components/rowmenu";
 import { fadeIn, fadeOut, glide, popIn, settle, Tap, EASE } from "@/components/tap";
-import { Sweep, useSweep } from "@/components/sweep";
+import { Sweep } from "@/components/sweep";
 import { Toast } from "@/components/toast";
 import { Swipe, Week } from "@/components/week";
-import { SERIES_NO, acceptSeries, addWorked, apply, markRolled, reshapeSeries, declineSeries, retime, forgetWhen, makeRoom, moveMine, moveToDay, pickNow, addRule, addSitting, dropSitting, loadClassMult, loadNlu, needMore, pin, putBack, removeRule, removeScope, scopeIds, swipeDone, swipeLater, take, type Result, applyProposal, canRebalance, dismissProposal, maybeRebalance, proposalFor, proposeRebalance } from "@/lib/apply";
+import { SERIES_NO, acceptSeries, addWorked, apply, markRolled, reshapeSeries, declineSeries, retime, forgetWhen, makeRoom, moveMine, moveToDay, pickNow, addRule, addSitting, dropSitting, loadClassMult, loadNlu, needMore, pin, putBack, removeRule, removeScope, scopeIds, swipeDone, swipeLater, stopLater, take, type Result, applyProposal, canRebalance, dismissProposal, maybeRebalance, proposalFor, proposeRebalance } from "@/lib/apply";
 import { briefMoves, loadMoves, loadWarn, seeMoves } from "@/lib/moves";
 import { reasonText, stepText, topReason } from "@/lib/reasons";
 import { narration, thinkHold } from "@/lib/apply";
@@ -82,7 +83,10 @@ const FIT = new Set(["packed", "fit", "over"]); // what came of what was asked, 
 const ROW = new Set(["hour", "after", "similar", "kind", "energy", "weekend", "said", "pace", "rule", "pinned", "chose", "packed", "fit", "over"]);
 type ToastState = { text: string; sub?: string; error?: boolean; art?: ReturnType<typeof artOf>; action?: { label?: string; run: () => void }; alt?: { label: string; run: () => void; plain?: boolean } };
 
-const longDate = (ms: number) => { const d = new Date(ms); return `${d.getDate()}/${d.getMonth() + 1}`; };
+const DAY_LONG = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+const longDate = (ms: number) => { const d = new Date(ms); return `${DAY_LONG[d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}`; };
+// ISO 8601 week number (Monday weeks; week 1 holds the year's first Thursday)
+const isoWeek = (ms: number) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const y1 = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d.getTime() - y1.getTime()) / 864e5 - 3 + ((y1.getDay() + 6) % 7)) / 7); };
 const dm = (ms: number) => { const d = new Date(ms); return `${d.getDate()}/${d.getMonth() + 1}`; };
 
 // One key per toast, not per text: a same-text toast after a swiped-away one must mount fresh, not inherit its off-screen pan.
@@ -96,8 +100,8 @@ export default function Home() {
   // The app draws under Android's nav bar (edge-to-edge): lift the dock above it. iOS's 93px mic centre already counts the home indicator.
   const navLift = Platform.OS === "android" ? insets.bottom : 0;
   const win = useWindowDimensions();
-  const menuAt = (bottom: number, top: number, items: Item[]) => ({ top: menuTop(bottom, top, items.length, win.height, inset, insets.bottom), items });
-  const [menu, setMenu] = useState<{ task: Task; top: number; items: Item[]; right?: boolean } | undefined>();
+  const menuAt = (bottom: number, top: number, items: Item[]) => { const y = menuTop(bottom, top, items.length, win.height, inset, insets.bottom); return { top: y, up: y < bottom, items }; };
+  const [menu, setMenu] = useState<{ task: Task; top: number; items: Item[]; right?: boolean; rightAt?: number; up?: boolean } | undefined>();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [card, setCard] = useState<Card | undefined>();
   const [ask, setAsk] = useState<SeriesOffer | undefined>(); // the weekly repeat offer, in the card slot until answered
@@ -183,7 +187,7 @@ export default function Home() {
       if (why && !x.fixed && !trail[x.id] && (typeOf(x) !== "assignment" || ["pace", "explore", "rule", "pinned", "chose", "packed", "fit", "over"].includes(why.key))) reason[x.id] = reasonText(why);
     }
     const wkAgo = now - 7 * 86400_000, w = new Date(now).getDay() === 0 ? t("sundayLab") : undefined; // Sundays only
-    const ins = w || viewNow.current === "rhythm" ? insights(model, now) : undefined; // the matrix solve is for Nhịp and the Sunday card only
+    const ins = w || viewNow.current === "rhythm" ? insights(model, now) : undefined; // the matrix solve is for Mặt hồ and the Sunday card only
     setMind({ i: ins, rules: model.rules ?? [], m: model });
     // A saved card outlives its task until the next re-plan: drop it once the task is gone or ticked, or it was never short of time.
     const open = (id: string) => all.some((x) => x.id === id && !x.doneAt && !x.deletedAt);
@@ -292,7 +296,7 @@ export default function Home() {
     return () => sub.remove();
   }, [refresh, landed]);
   useEffect(() => { pushWidgets(); return listenWidgets(refresh); }, [refresh]);
-  // Entering Nhịp computes its insights (refresh skips them on other views): one refresh on the switch.
+  // Entering Mặt hồ computes its insights (refresh skips them on other views): one refresh on the switch.
   useEffect(() => {
     viewNow.current = view;
     if (view !== "rhythm") return;
@@ -343,7 +347,7 @@ export default function Home() {
   // Opened from the talk widget (zen:///?listen=1): already listening, so the next touch on the button ends it.
   const latched = useRef(false);
   const { listen, scan, type, view: openView, h: openHour, at: openAt, day: openDay } = useLocalSearchParams<{ listen?: string; scan?: string; type?: string; view?: string; h?: string; at?: string; day?: string }>();
-  // "Xem nhịp của bạn" from a task's why: each new link opens Nhịp once (set while rendering, React's pattern for state from props)
+  // "Xem nhịp của bạn" from a task's why: each new link opens Mặt hồ once (set while rendering, React's pattern for state from props)
   const [opened, setOpened] = useState<string>();
   const openKey = openView === "rhythm" ? `${openHour ?? ""}@${openAt ?? ""}` : undefined; // `at`: a second tap reopens it
   if (openKey !== undefined && openKey !== opened) { setOpened(openKey); setView("rhythm"); }
@@ -518,7 +522,7 @@ export default function Home() {
     setChips(undefined);
     setWords(text);
     try {
-      // Nhịp hears every sentence as a standing rule; home sends only rule-sounding ones, and falls back to tasks when they don't parse.
+      // Mặt hồ hears every sentence as a standing rule; home sends only rule-sounding ones, and falls back to tasks when they don't parse.
       if (view === "rhythm" || isRule(text)) {
         const rules = (await store.loadModel(new Date().getTime())).rules ?? [];
         const said = readRule(text, rules);
@@ -644,7 +648,7 @@ export default function Home() {
   };
 
   // capture.html frame 11: nothing readable, so keep the photo (or the PDF page) and offer the keyboard.
-  const nothing = (what: "photo" | "pdf") => setToasts((q) => [{ text: t(what === "pdf" ? "pdfNothing" : "photoNothing"), sub: t(what === "pdf" ? "pdfNothingSub" : "photoNothingSub"), action: { label: t("satType"), run: () => { setPhoto(undefined); setPdf(undefined); setTyping(true); } } }, ...q.slice(1)]);
+  const nothing = (what: "photo" | "pdf") => setToasts((q) => [{ text: t(what === "pdf" ? "pdfNothing" : "photoNothing"), sub: t(what === "pdf" ? "pdfNothingSub" : "photoNothingSub"), art: what === "photo" ? "void" : undefined, action: { label: t("satType"), run: () => { setPhoto(undefined); setPdf(undefined); setTyping(true); } } }, ...q.slice(1)]);
 
   // The thumb moved onto a satellite (drop the take) or back onto the mic (listen again).
   const onAside = (a: Aside) => {
@@ -980,13 +984,14 @@ export default function Home() {
   };
   const dd = useDragDay(view === "week" || view === "month" ? view : undefined, sel, dropOn);
   const sun = addDays(mon, 6), sm = new Date(mon), em = new Date(sun);
+  // currents mockups: "Chào bạn / Thứ Bảy, 28/11", "23 – 29 tháng 11 / Tuần 48", "Tuần này / Nhịp", "2026 / Tháng 11"
   const head = view === "day"
-    ? { hello: weekday(sel), h: longDate(sel), n: count(sel, addDays(sel, 1)) || dayDone(sel) }
+    ? { hello: t("hello"), h: longDate(sel), n: count(sel, addDays(sel, 1)) || dayDone(sel) }
     : view === "week"
-      ? { hello: mon === mondayOf(today0) ? t("thisWeek") : mon === addDays(mondayOf(today0), 7) ? t("nextWeek") : t("yearN", { y: sm.getFullYear() }), h: t("rangeTo", { a: sm.getMonth() === em.getMonth() ? sm.getDate() : dm(mon), b: dm(sun) }), n: count(mon, addDays(mon, 7), 1) || t("nothingYet") }
+      ? { hello: sm.getMonth() === em.getMonth() ? t("weekSpan", { a: sm.getDate(), b: em.getDate(), m: em.getMonth() + 1 }) : t("rangeTo", { a: dm(mon), b: dm(sun) }), h: t("weekN", { n: isoWeek(mon) }), n: count(mon, addDays(mon, 7), 1) || t("nothingYet") }
       : view === "rhythm"
-        ? { hello: t("rhythmHello"), h: t("learnedTitle"), n: mind?.i ? rhythmHead(mind.i, mind.rules) : "" }
-      : { hello: t("yearN", { y: sd.getFullYear() }), h: monthLabel(sel), n: count(new Date(sd.getFullYear(), sd.getMonth(), 1).getTime(), new Date(sd.getFullYear(), sd.getMonth() + 1, 1).getTime(), 1) || t("nothingYet") };
+        ? { hello: t("thisWeek"), h: t("rhythmTab"), n: mind?.i ? rhythmHead(mind.i, mind.rules) : "" }
+      : { hello: String(sd.getFullYear()), h: monthLabel(sel), n: count(new Date(sd.getFullYear(), sd.getMonth(), 1).getTime(), new Date(sd.getFullYear(), sd.getMonth() + 1, 1).getTime(), 1) || t("nothingYet") };
   const stepWeek = (d: -1 | 1) => setSel(addDays(sel, 7 * d));
   const stepMonth = (d: -1 | 1) => setSel(new Date(sd.getFullYear(), sd.getMonth() + d, 1).getTime());
   const stepDay = (d: -1 | 1) => setSel(addDays(sel, d));
@@ -1058,7 +1063,12 @@ export default function Home() {
       <Reanimated.View style={flick}>
         <NowCard still={typing || !!menu || !!finding} card={shown} over={late ? { next: lateNext } : undefined} onDone={shown.gap ? startNow : () => void finish("done")} onStart={startNow} onDelay={delayNow} onOpen={() => router.push(`/task/${shown.task.id}`)} onLater={() => void finish("later")} onMicro={setMicroId} onMicroRest={(min) => void addWorked(shown.task.id, min).then(refresh, () => {})}
           onExtend={() => late && void retime(late.id, late.start!, late.effort + 15).then((r) => { if (r) say(r.toast, r); refresh(); }, failed)}
-          onKind={(x, top, bottom) => setMenu({ task: x, right: true, ...menuAt(bottom, top, kindItems((k) => void apply([{ op: "edit", target: x.id, kind: k }]).then((r) => { say(r.toast, r); refresh(); }, failed))) })} />
+          onKind={(x, top, bottom) => setMenu({ task: x, right: true, ...menuAt(bottom, top, kindItems((k) => void apply([{ op: "edit", target: x.id, kind: k }]).then((r) => { say(r.toast, r); refresh(); }, failed))) })}
+          // "⋯" under way: Thêm 15 phút stretches the block; Dừng keeps the minutes done and books the rest in the next free slot
+          onMore={(top, bottom, edge) => { const x = shown.task; setMenu({ task: x, rightAt: win.width - edge, ...menuAt(bottom, top, [
+            { label: t("extend15"), icon: "plus", onPress: () => void retime(x.id, x.start!, x.effort + 15).then((r) => { if (r) say(r.toast, r); refresh(); }, failed) },
+            { label: t("stopNow"), icon: "skip", onPress: () => void stopLater(x.id).then((r) => { say(r.toast, r); refresh(); }, failed) },
+          ]) }); }} />
       </Reanimated.View>
     </GestureDetector>
   );
@@ -1066,23 +1076,22 @@ export default function Home() {
   const first = (hello: string, h: string, sub?: string) => (
     <View style={s.top}>
       <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}>
-        <Text style={{ color: th.muted, fontSize: font.label, fontFamily: ff("300") }}>{hello}</Text>
-        <Text numberOfLines={2} style={[s.h, { color: th.ink }]}>{h}</Text>
+        <Text style={{ color: th.muted, fontSize: font.label, fontFamily: ff("400") }}>{hello}</Text>
+        <Text numberOfLines={1} style={[s.h, { color: th.ink }]}>{h}</Text>
         {!!sub && <Text style={[s.sub, { color: th.muted }]}>{sub}</Text>}
       </View>
       <View style={{ flexDirection: "row", gap: 8, flexShrink: 0 }}>
         {/* Hidden while open: the field grows out of this circle and shrinks back into it. */}
         <View ref={findBtn} collapsable={false} style={{ opacity: finding ? 0 : 1 }}>
-          <Tap onPress={() => findBtn.current?.measureInWindow((x, y) => setFinding({ x, y }))} hitSlop={8} style={[s.o, { borderColor: th.line, backgroundColor: th.bg }]} accessibilityRole="button" accessibilityLabel={t("search")}>
-            <Icon name="search" size={20} color={th.ink} />
+          <Tap onPress={() => findBtn.current?.measureInWindow((x, y) => setFinding({ x, y }))} hitSlop={8} style={[s.o, { borderColor: th.line }, th.dark && { backgroundColor: "rgba(255,255,255,0.02)" }]} accessibilityRole="button" accessibilityLabel={t("search")}>
+            <Icon name="search" size={22} color={th.ink} />
           </Tap>
         </View>
-        <ThemeTap />
-        <Tap onPress={() => router.push("/settings")} hitSlop={8} style={[s.o, { borderColor: th.line, backgroundColor: th.bg }]} accessibilityRole="button" accessibilityLabel={t("settings")}>
-          <Icon name="gear" size={20} color={th.ink} />
+        <Tap onPress={() => router.push("/settings")} hitSlop={8} style={[s.o, { borderColor: th.line }, th.dark && { backgroundColor: "rgba(255,255,255,0.02)" }]} accessibilityRole="button" accessibilityLabel={t("settings")}>
+          <Icon name="gear" size={22} color={th.ink} />
         </Tap>
       </View>
-      {/* Back to today from any other day: bottom right, level with the count line. */}
+      {/* Back to today from any other day: bottom right, just under the count line so it keeps ~12 pt clear of the round buttons. */}
       {!firstRun && view !== "rhythm" && !isToday && (
         <Tap onPress={() => setSel(today0)} hitSlop={8} accessibilityRole="button" style={[s.go, { borderColor: th.line }]}>
           <Text style={{ color: th.ink, fontSize: font.md - 1, fontFamily: ff("500") }}>{t("today")}</Text>
@@ -1094,21 +1103,21 @@ export default function Home() {
       <>
         {/* Swipe the header left/right to switch day / week / month (wraps around); the grids below keep their own swipes. */}
         <Swipe slideIn={false} stepKey={VIEWS.indexOf(view)} onStep={(d) => switchView(VIEWS[(VIEWS.indexOf(view) + d + 3) % 3])}>
-        {firstRun ? first(t("hello"), `${short[(new Date(sel).getDay() + 6) % 7]}, ${dm(sel)}`, t("nothingYet")) : first(head.hello, head.h, head.n)}
+        {firstRun ? first(t("hello"), longDate(sel), t("nothingYet")) : first(head.hello, head.h, head.n)}
         <Reanimated.View entering={fadeIn} style={s.tabs}>
           <View style={s.tabL}>
             {VIEWS.map((v) => (
-              <Tap key={v} onPress={() => switchView(v)} hitSlop={10} accessibilityRole="tab" accessibilityState={{ selected: view === v }} style={{ paddingVertical: 10 }}>
-                <Text numberOfLines={1} style={{ fontSize: font.md, fontFamily: ff(view === v ? "500" : "500"), color: view === v ? th.ink : th.muted }}>{t(v === "day" ? "tabDay" : v === "week" ? "tabWeek" : "tabMonth")}</Text>
-                {view === v && <Reanimated.View entering={ZoomIn.duration(180).easing(EASE)} exiting={ZoomOut.duration(120)} style={[s.tabDot, { backgroundColor: th.ink }]} />}
+              <Tap key={v} onPress={() => switchView(v)} hitSlop={10} accessibilityRole="tab" accessibilityState={{ selected: view === v }} style={s.tabT}>
+                <Text numberOfLines={1} style={{ fontSize: font.md, fontFamily: ff(view === v ? "500" : "400"), color: view === v ? th.ink : th.muted }}>{t(v === "day" ? "tabDay" : v === "week" ? "tabWeek" : "tabMonth")}</Text>
+                {view === v && <Reanimated.View entering={ZoomIn.duration(180).easing(EASE)} exiting={ZoomOut.duration(120)} style={[s.tabDot, { backgroundColor: th.dark ? th.glow ?? th.ink : th.ink }, th.dark && th.glow ? { shadowColor: th.glow, shadowOpacity: 0.55, shadowRadius: 9, shadowOffset: { width: 0, height: 0 } } : null]} />}
               </Tap>
             ))}
           </View>
           {/* Not a calendar view: a hairline pill with the leaf, so it reads as Zen talking about you. */}
           <Tap onPress={() => switchView("rhythm")} hitSlop={7} accessibilityRole="tab" accessibilityState={{ selected: view === "rhythm" }} accessibilityLabel={t("rhythm")}
-            style={[s.mind, view === "rhythm" ? { backgroundColor: th.ink, borderColor: th.ink } : { borderColor: th.line }]}>
-            <Logo size={14} mode="line" color={view === "rhythm" ? th.bg : th.ink} />
-            <Text style={{ fontSize: 14, fontFamily: ff("500"), color: view === "rhythm" ? th.bg : th.ink }}>{t("rhythmTab")}</Text>
+            style={[s.mind, view === "rhythm" ? { backgroundColor: th.ink, borderColor: "transparent" } : { borderColor: th.line }]}>
+            <Mark kind="serpent" size={18} color={view === "rhythm" ? th.onAccent : th.ink} />
+            <Text style={{ fontSize: 15, fontFamily: ff("400"), color: view === "rhythm" ? th.onAccent : th.ink }}>{t("rhythmTab")}</Text>
           </Tap>
         </Reanimated.View>
         </Swipe>
@@ -1166,10 +1175,7 @@ export default function Home() {
         </DayPull>
         </Reanimated.View>
       )}
-      <Svg style={s.fade} pointerEvents="none" width="100%" height={120}>
-        <Defs><LinearGradient id="fd" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={th.bg} stopOpacity={0} /><Stop offset="0.6" stopColor={th.bg} stopOpacity={1} /></LinearGradient></Defs>
-        <Rect width="100%" height={120} fill="url(#fd)" />
-      </Svg>
+      <BottomFade />
       {/* The finger on the mic owns the touch, so the veil only hears a tap once a press is stuck: that tap lets go. Steps sit on it too. */}
       {(pressing || aside || picking) && <Veil onPress={picking ? () => setPicking(false) : pressing || aside ? cancel : undefined} />}
       {/* "Which one" (calm.html "Command, which one"): over the veil like a question card, big options, a tap outside puts it away. */}
@@ -1181,22 +1187,10 @@ export default function Home() {
       {lined && <OutlinePreview groups={lined.groups} from={lined.from} onSave={saveLined} onClose={() => setLined(undefined)} />}
       {finding && <Search origin={finding} tasks={tasks} now={now} acts={rowActs} initial={findQ} onClose={() => { setFinding(undefined); setFindQ(undefined); }} />}
       {dd.ghost}
-      {menu && <RowMenu items={menu.items} top={menu.top} right={menu.right} onClose={() => setMenu(undefined)} />}
+      {menu && <RowMenu items={menu.items} top={menu.top} right={menu.right} rightAt={menu.rightAt} up={menu.up} onClose={() => setMenu(undefined)} />}
       {toast && <Toast key={toastKey(toast)} onDismiss={() => setToasts((q) => q.slice(1))} error={toast.error} text={toast.text} sub={toast.sub} onAction={toast.action?.run} actionLabel={toast.action?.label} onAlt={toast.alt?.run} altLabel={toast.alt?.label} altPlain={toast.alt?.plain} art={toast.art} ms={toast.action ? 8000 : 6000} />}
     </SafeAreaView>
     </Sweep>
-  );
-}
-
-/** Sun in light, moon in dark: flips the theme with the same circle sweep as Settings, grown from the tap. */
-function ThemeTap() {
-  const th = useTheme();
-  const run = useSweep();
-  const flip = () => { const m = th.dark ? "light" : "dark"; Appearance.setColorScheme(m); store.kvSet("theme", m); };
-  return (
-    <Tap onPress={(e) => run(e.nativeEvent.pageX, e.nativeEvent.pageY, flip)} hitSlop={8} style={[s.o, { borderColor: th.line, backgroundColor: th.bg }]} accessibilityRole="button" accessibilityLabel={t(th.dark ? "themeLight" : "themeDark")}>
-      <Icon name={th.dark ? "moon" : "sun"} size={20} color={th.ink} />
-    </Tap>
   );
 }
 
@@ -1207,14 +1201,14 @@ const s = StyleSheet.create({
   root: { flex: 1 },
   pad: { padding: space.gutter, paddingTop: 0 }, // .scr: the safe area stands in for its 54px top
   top: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", marginTop: 6 },
-  h: { fontSize: font.h, lineHeight: 40, fontFamily: fd("700"), letterSpacing: -1.05, marginTop: 2 },
-  go: { position: "absolute", right: 0, bottom: 0, height: 36, paddingHorizontal: 12, borderRadius: 99, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  h: { fontSize: font.h, lineHeight: 33, fontFamily: fd("200"), letterSpacing: -0.58, marginTop: 2 }, // .h: Lexend 200, 29
+  go: { position: "absolute", right: 0, bottom: -8, height: 34, paddingHorizontal: 12, borderRadius: 99, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   sub: { marginTop: 6, fontFamily: ff(), fontSize: font.md },
-  o: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: "center", justifyContent: "center", marginTop: 2 },
-  tabs: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 18 }, // magic.html .tabs: text and the Nhịp pill share a centre line
-  tabL: { flexDirection: "row", gap: 20, flexShrink: 1 },
-  mind: { flexDirection: "row", alignItems: "center", gap: 6, height: 30, paddingHorizontal: 11, borderRadius: 99, borderWidth: 1 }, // magic.html .mind: 30 high, the touch reach is the hitSlop (7)
-  tabDot: { position: "absolute", bottom: 0, left: "50%", width: 5, height: 5, marginLeft: -2.5, borderRadius: 3 },
-  fade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 120 },
+  o: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center", marginTop: 2 }, // .o
+  tabs: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 20 }, // magic.html .tabs: text and the Mặt hồ pill share a centre line
+  tabL: { flexDirection: "row", gap: 22, flexShrink: 1 },
+  mind: { flexDirection: "row", alignItems: "center", gap: 6, height: 32, paddingHorizontal: 12, borderRadius: 99, borderWidth: 1 }, // magic.html .mind: 30 high, the touch reach is the hitSlop (7)
+  tabT: { paddingTop: 6, paddingBottom: 12 }, // the dot lives inside the tab: at bottom -4 outside it, the header swipe clipped it
+  tabDot: { position: "absolute", bottom: 1, left: "50%", width: 5, height: 5, marginLeft: -2.5, borderRadius: 2.5 },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
 });

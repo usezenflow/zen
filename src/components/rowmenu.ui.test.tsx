@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { MenuPanel, RowMenu, menuTop, sittingItems } from "./rowmenu";
 import type { Task } from "@/lib/types";
+import { useTheme } from "@/lib/theme";
 
 
 jest.mock("expo-blur", () => ({ BlurView: () => null }));
@@ -21,11 +22,13 @@ it("the backdrop closes", async () => {
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-it("shows destructive items in red, others in ink, each as a menu item", async () => {
-  await render(<MenuPanel items={[{ label: "Sửa", icon: "pencil" as const, onPress: jest.fn() }, { label: "Xoá", icon: "trash" as const, destructive: true, onPress: jest.fn() }]} onPick={jest.fn()} />);
+it("shows destructive items in the error colour, others in ink, each as a menu item", async () => {
+  let err = "";
+  function Probe() { err = useTheme().err; return null; }
+  await render(<><Probe /><MenuPanel items={[{ label: "Sửa", icon: "pencil" as const, onPress: jest.fn() }, { label: "Xoá", icon: "trash" as const, destructive: true, onPress: jest.fn() }]} onPick={jest.fn()} /></>);
   expect(screen.getAllByRole("menuitem")).toHaveLength(2);
-  expect(StyleSheet.flatten(screen.getByText("Xoá").props.style).color).toBe("#ff3b30");
-  expect(StyleSheet.flatten(screen.getByText("Sửa").props.style).color).not.toBe("#ff3b30");
+  expect(StyleSheet.flatten(screen.getByText("Xoá").props.style).color).toBe(err);
+  expect(StyleSheet.flatten(screen.getByText("Sửa").props.style).color).not.toBe(err);
 });
 
 it("an empty list renders an empty panel", async () => {
@@ -37,8 +40,8 @@ it("an empty list renders an empty panel", async () => {
 it("puts the menu under the row, or over it near the bottom, never on the row", () => {
   expect(menuTop(260, 200, 3, 844, 47, 34)).toBe(264); // room below
   const nearBottom = menuTop(700, 640, 3, 844, 47, 34);
-  expect(nearBottom + 151).toBeLessThanOrEqual(640); // its whole height above the row's top
-  expect(nearBottom).toBe(640 - 4 - 151);
+  expect(nearBottom + 157).toBeLessThanOrEqual(640); // its whole height above the row's top
+  expect(nearBottom).toBe(640 - 4 - 157); // 52 a row, plus the hairline
   expect(menuTop(160, 100, 12, 844, 47, 34)).toBe(164); // no room either way: under, as before
 });
 

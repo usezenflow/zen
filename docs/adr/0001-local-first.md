@@ -1,6 +1,6 @@
 # ADR-0001: Zen, a local-first app
 
-**Status:** accepted
+**Status:** accepted, amended. Speech and understanding no longer use whisper.rn, llama.rn or e5: speech is the OS recognizer and understanding is rules plus static embeddings ([mind.md](../mind.md)). The LinUCB half-life is now 14 days. The local-first decision stands.
 **Date:** 2026-11-13
 
 ## Context
