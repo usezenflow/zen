@@ -2,15 +2,33 @@
 
 zen is one phone app that does all of its own thinking, plus a tiny anonymous stats sink. These pages walk the system from the outside in using the [C4 model](https://c4model.com), then zoom into the parts that matter most.
 
-| Page | What it covers |
-| --- | --- |
-| **This page** | System context, containers, the app's components |
-| [Understanding](nlu.md) | How a spoken or typed line becomes tasks, with no language model |
-| [Scheduler](scheduler.md) | How tasks are placed, replanned and learned from |
-| [Calendar sync](sync.md) | How fixed commitments come in from a school portal and LMS |
-| [Analytics](analytics.md) | The anonymous stats path and the Cloudflare sink |
+Each level answers a different question:
 
-How to read the diagrams: a koi-outlined box is a core part, an ink-outlined box is part of zen, and a dashed grey box is outside the part being shown. Each numbered arrow is explained in the table under its diagram.
+| Level | Question | Where |
+| --- | --- | --- |
+| 1 · Context | What does zen talk to? | [below](#1-system-context) |
+| 2 · Containers | What runs where? | [below](#2-containers) |
+| 3 · Components | What are the big parts, and how do they connect? | [below](#3-components-of-the-mobile-app), then one page per core part |
+| 4 · Code | Which file and function do I open, in what order? | a code map with a numbered reading path at the end of every part's page |
+
+| Part | Level 3 | Level 4 code map |
+| --- | --- | --- |
+| [Screens](screens.md) | below | `src/app`, `src/components` |
+| [Capture](capture.md) | below | voice, share, OCR, PDF |
+| [Understanding](nlu.md) | reader stages, learning | the reader, and how it learns from you |
+| [Apply](apply.md) | below | the transaction |
+| [Scheduler](scheduler.md) | placement and learning | the planner |
+| [LinUCB](linucb.md) | the learning loop, the 24-hour kernels | inference and update |
+| [Store](store.md) | below | SQLite access |
+| [Data (ERD)](data.md) | tables and JSON documents | |
+| [Calendar sync](sync.md) | the DLU connector | jobs, client, parsers |
+| [Outputs](outputs.md) | below | reminders, widgets |
+| [Analytics](analytics.md) | phone to Cloudflare | stats client and sink |
+| [Proving ground](eval.md) | simulation, benchmarks, evals | bench, reader eval, model build |
+
+**New to the codebase?** Read this page, then [apply.md](apply.md) (the one door every change goes through), then [scheduler.md](scheduler.md) and [linucb.md](linucb.md), then [nlu.md](nlu.md). Open each code map's files in the order of its numbers.
+
+How to read the diagrams: a koi-outlined box is a core part (start there), an ink-outlined box is part of zen, and a dashed grey box is outside the part being shown. Each numbered arrow is explained in the table under its diagram. On code maps, the numbers are a reading order.
 
 ## 1. System context
 
@@ -60,16 +78,16 @@ Every change goes through **Apply**, whatever its source. That rule keeps the re
 | 7 | Apply → Store | Tasks, events, model |
 | 8 | Apply → Outputs | Reminders, widget timelines, stats rows |
 
-| Component | Where |
+| Component | Page |
 | --- | --- |
-| Screens | `src/app` (Expo Router), `src/components` |
-| Capture | `src/lib/ears.ts`, `share.ts`, `src/components/capture.tsx` (`expo-text-extractor`, `expo-pdf-text-extract`) |
-| Understanding | `src/lib/nlu`: [nlu.md](nlu.md) |
-| Apply | `src/lib/apply.ts` |
-| Scheduler | `src/planner`: [scheduler.md](scheduler.md) |
-| Calendar sync | `src/lib/dlu`, `src/lib/sync.ts`, `src/lib/queue.ts`: [sync.md](sync.md) |
-| Store | `src/lib/store.ts` |
-| Outputs | `src/lib/reminders.ts`, `widgets.ts`, `stats.ts`: [analytics.md](analytics.md) |
+| Screens | [screens.md](screens.md) |
+| Capture | [capture.md](capture.md) |
+| Understanding | [nlu.md](nlu.md) |
+| Apply | [apply.md](apply.md) |
+| Scheduler | [scheduler.md](scheduler.md), [linucb.md](linucb.md) |
+| Calendar sync | [sync.md](sync.md) |
+| Store | [store.md](store.md), [data.md](data.md) |
+| Outputs | [outputs.md](outputs.md), [analytics.md](analytics.md) |
 
 ## One spoken task, end to end
 
@@ -81,10 +99,10 @@ Every change goes through **Apply**, whatever its source. That rule keeps the re
 
 ## Testing
 
-- `pnpm test` runs Vitest across the scheduler, store, NLU and sync parsers. Grid tests (`*.grid.test.ts`) sweep many phrasings. `src/lib/nlu/reader/eval` holds the reader benchmark.
+- `pnpm test` runs Vitest across the scheduler, store, NLU and sync parsers. Grid tests (`*.grid.test.ts`) sweep many phrasings. The scheduler bench, reader eval and model build are on [eval.md](eval.md).
 - `e2e/` holds Maestro flows for capture, views, task detail, search and campus connect.
 - `test/msw` mocks the portal and the LMS.
 
 ## Editing the diagrams
 
-The SVGs are drawn by [`diagrams.py`](diagrams.py). Move a box or reroute an edge there, then run `python3 docs/architecture/diagrams.py`. Edges are right-angle paths through the points you give, so keep them in the gaps between boxes. If you renumber an edge, update the table on its page.
+The SVGs are drawn by [`diagrams.py`](diagrams.py): C4 boxes with `B(...)`, code maps with `C(...)` on a three-column grid, the ERD with `entity(...)`, and the kernel plots from the same formulas as the code. Move a box or reroute an edge there, then run `python3 docs/architecture/diagrams.py`. It prints a warning when text overflows a box. Edges are right-angle paths through the points you give, so keep them in the gaps between boxes. If you renumber an edge, update the table on its page.

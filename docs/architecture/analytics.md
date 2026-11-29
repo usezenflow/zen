@@ -50,3 +50,19 @@ npm run deploy
 ```
 
 The app reads the endpoint from `EXPO_PUBLIC_STATS_URL`, falling back to the default worker in `src/lib/sync.ts`.
+
+## Code
+
+![Analytics in code](code-analytics.svg)
+
+| # | Open | Look for |
+| --- | --- | --- |
+| 1 | [apply.ts:29](../../src/lib/apply.ts#L29) `stat` | every outcome becomes a row |
+| 2 | [settings.tsx:473](../../src/app/settings.tsx#L473) | the stats switch → `setOptOut` |
+| 3 | [stats.ts:36](../../src/lib/stats.ts#L36) `record`, [stats.ts:19](../../src/lib/stats.ts#L19) `installId` | queue a row in `kv['stats.queue']`; undo drops it |
+| 4 | [sync.ts:352](../../src/lib/sync.ts#L352) `stats.flush` | at most once a day, on foreground |
+| 5 | [index.ts:19](../../sink/src/index.ts#L19) `fetch` | the Worker: `POST /e`, `GET /stats`, `GET /` |
+| 6 | [core.ts:30](../../sink/src/core.ts#L30) `validateBatch`, [core.ts:76](../../sink/src/core.ts#L76) `aggregate`, [core.ts:56](../../sink/src/core.ts#L56) `bootstrapCI` | pure logic, tested in `core.test.ts` |
+| 7 | D1 `rows` | [schema.sql](../../sink/schema.sql) |
+| 8 | [page.ts:2](../../sink/src/page.ts#L2) `page` | the dashboard |
+| 9 | [export.ts](../../sink/export.ts) | NDJSON for offline replay |

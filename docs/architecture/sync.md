@@ -23,18 +23,23 @@ Everything runs on the phone. There is no server between zen and the school.
 | 11 | Materialize → Apply | Upserts and deletes through `ingest()`, then a replan around the new fixed time |
 | 12 | Materialize → Notices | A digest of what changed: new exam, room moved, class cancelled, marks out |
 
-## Parts
+## Code
 
-| File | Role |
-| --- | --- |
-| `src/lib/sync.ts` | Decides which parts are due: the timetable once per term, exams in exam month, the LMS daily, marks when they open, fees monthly. Runs jobs, folds results, pushes notices, reminders and widgets |
-| `src/lib/dlu/season.ts` | Term and week math in fixed UTC+7. Looks at the term holding now plus two weeks, so changeovers are seamless |
-| `src/lib/queue.ts` | A small job queue on the phone. A failed job retries alone, the same key queued twice is one job, and the queue survives closing the app |
-| `src/lib/dlu/creds.ts` | One password per source. A blank one means that source is not connected |
-| `src/lib/dlu/client.ts` | Sign-in and fetches. A refused login drops that account's jobs and raises one notice |
-| `src/lib/dlu/parse/` | `portal.ts`, `lms.ts` and `student.ts` read payloads. `period-map.ts` turns class periods (tiết) into wall-clock times. `external-key.ts` makes the idempotency keys |
-| `src/lib/dlu/materialize.ts` | Turns blocks into tasks. Fixed lectures and exams, assignments with deadlines, exam prep from `planner/prep.ts`, sanitized notes |
-| `src/lib/dlu/background.ts` | Registers the periodic task |
+![Calendar sync in code](code-sync.svg)
+
+| # | Open | Look for |
+| --- | --- | --- |
+| 1 | [sync.ts:331](../../src/lib/sync.ts#L331) `onForeground`, [sync.ts:314](../../src/lib/sync.ts#L314) `onTick`, [sync.ts:254](../../src/lib/sync.ts#L254) `connect` | start here: what wakes sync |
+| 2 | [background.ts:12](../../src/lib/dlu/background.ts#L12) `registerBackgroundSync` | the same code, run by the OS |
+| 3 | [sync.ts:111](../../src/lib/sync.ts#L111) `schedule`, [sync.ts:96](../../src/lib/sync.ts#L96) `jobsFor` | which parts are due: timetable per term, exams in exam month, LMS daily, marks, fees |
+| 4 | [season.ts:25](../../src/lib/dlu/season.ts#L25) `resolveTerm` | term math in fixed UTC+7 |
+| 5 | [queue.ts:30](../../src/lib/queue.ts#L30) `enqueue`, [queue.ts:50](../../src/lib/queue.ts#L50) `work` | one job at a time, retries alone, dedups, survives restarts |
+| 6 | [sync.ts:137](../../src/lib/sync.ts#L137) `run` | one job: fetch, materialize, fold into the digest |
+| 7 | [creds.ts:28](../../src/lib/dlu/creds.ts#L28) `loadCreds` | one password per source |
+| 8 | [client.ts:242](../../src/lib/dlu/client.ts#L242) `fetchWeek`, [client.ts:264](../../src/lib/dlu/client.ts#L264) `fetchLms`, [client.ts:107](../../src/lib/dlu/client.ts#L107) `withPortal` | sign in and fetch |
+| 9 | [portal.ts:184](../../src/lib/dlu/parse/portal.ts#L184) `parseTimetable`, [lms.ts:195](../../src/lib/dlu/parse/lms.ts#L195) `parseMonthlyView`, [student.ts:134](../../src/lib/dlu/parse/student.ts#L134) `parseMarks`, `period-map.ts`, `external-key.ts` | payloads to blocks |
+| 10 | [materialize.ts:115](../../src/lib/dlu/materialize.ts#L115) `materialize`, [materialize.ts:84](../../src/lib/dlu/materialize.ts#L84) `digestNotices` | blocks to tasks, keeping your edits |
+| 11 | [apply.ts:975](../../src/lib/apply.ts#L975) `ingest` | into the one door, then a replan |
 
 ## Guarantees
 

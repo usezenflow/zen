@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 778" width="1120" height="778" font-family="Lexend, 'Be Vietnam Pro', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>code · scheduler</title>
+<style>
+.tag{font-size:9.5px;letter-spacing:.8px;text-anchor:middle}
+.ttl{font-size:15px;font-weight:600;text-anchor:middle}
+.dsc{font-size:11.5px;text-anchor:middle}
+.num{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle}
+.bnd{fill:#6b7180;font-size:10.5px;font-weight:600;letter-spacing:1px}
+.leg text{fill:#6b7180;font-size:11px}
+.cf{font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:12.5px;font-weight:700}
+.cn{fill:#6b7180;font-size:11.5px}
+.fn{fill:#14223f;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:11.5px}
+.fw{fill:#6b7180;font-size:11.5px}
+.eh{fill:#fff;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:12.5px;font-weight:700}
+.ef{fill:#14223f;font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;font-size:11.5px}
+.et{fill:#6b7180;font-size:11px}
+.key{fill:#ff8a5c;font-size:9.5px;font-weight:700}
+.card{fill:#14223f;font-size:12px;font-weight:700}
+.rel{fill:#6b7180;font-size:11px;text-anchor:middle;paint-order:stroke;stroke:#faf9f6;stroke-width:5px}
+</style>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#9aa0ab"/></marker></defs>
+<rect width="1120" height="778" fill="#faf9f6"/>
+<circle cx="32" cy="27" r="7" fill="#ff8a5c"/>
+<text x="48" y="33" fill="#14223f" font-size="19" font-weight="600">code · scheduler</text>
+<g transform="translate(690,26)" class="leg"><rect x="0" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/><text x="20" y="1">start here</text><rect x="88" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#14223f" stroke-width="1.2"/><text x="108" y="1">file</text><rect x="146" y="-9" width="14" height="12" rx="4" fill="#efede7" stroke="#b9b5aa" stroke-dasharray="3 2"/><text x="166" y="1">elsewhere</text><circle cx="245" cy="-3" r="7" fill="#ff8a5c"/><text x="245" y="0.5" class="num" style="font-size:9px">1</text><text x="258" y="1">reading order</text></g>
+<path d="M360,108.0 L400,108.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="380.0" cy="108.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="380.0" y="112.0" class="num">1</text>
+<path d="M720,137.0 L760,137.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="740.0" cy="137.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="740.0" y="141.0" class="num">2</text>
+<path d="M560.0,194 L560.0,252" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="560.0" cy="223.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="560.0" y="227.0" class="num">3</text>
+<path d="M400,318.0 L360,318.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="380.0" cy="318.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="380.0" y="322.0" class="num">4</text>
+<path d="M720,309.0 L760,309.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="740.0" cy="309.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="740.0" y="313.0" class="num">5</text>
+<path d="M430,384 L430.0,400.0 Q430,410 420.0,410.0 L210.0,410.0 Q200,410 200.0,420.0 L200,442" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="315.0" cy="410.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="315.0" y="414.0" class="num">6</text>
+<path d="M560.0,384 L560.0,442" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="560.0" cy="413.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="560.0" y="417.0" class="num">7</text>
+<path d="M720,499.0 L760,499.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="740.0" cy="499.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="740.0" y="503.0" class="num">8</text>
+<path d="M560.0,556 L560.0,614" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="560.0" cy="585.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="560.0" y="589.0" class="num">9</text>
+<path d="M200.0,498 L200.0,614" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="200.0" cy="556.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="200.0" y="560.0" class="num">10</text>
+<path d="M200,710 L200.0,724.0 Q200,734 210.0,734.0 L910.0,734.0 Q920,734 920.0,724.0 L920,710" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="560.0" cy="734.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="560.0" y="738.0" class="num">11</text>
+<rect x="40" y="80" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="54" y="101" class="cf" fill="#4a5162">lib/apply.ts · runPlan</text>
+<text x="54" y="119" class="cn">Asks for a plan</text>
+<rect x="400" y="80" width="320" height="114" rx="12" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/>
+<circle cx="706" cy="95" r="4.5" fill="#ff8a5c"/>
+<text x="414" y="101" class="cf" fill="#14223f">planner/policy.ts · plan()</text>
+<text x="414" y="119" class="cn">Start here: 900 lines</text>
+<line x1="414" y1="128" x2="706" y2="128" stroke="#e6e3dc"/>
+<text x="414" y="146" class="fn">plan</text><text x="525.3" y="146" class="fw">entry, opts: window, only</text>
+<text x="414" y="164" class="fn">planOnce</text><text x="525.3" y="164" class="fw">one full solve</text>
+<text x="414" y="182" class="fn">pulled · pinTo</text><text x="525.3" y="182" class="fw">freed time, pins</text>
+<rect x="760" y="80" width="320" height="114" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="774" y="101" class="cf" fill="#14223f">planner/split.ts · prep.ts</text>
+<text x="774" y="119" class="cn">Cutting work</text>
+<line x1="774" y1="128" x2="1066" y2="128" stroke="#e6e3dc"/>
+<text x="774" y="146" class="fn">split</text><text x="874" y="146" class="fw">sittings of half hours</text>
+<text x="774" y="164" class="fn">minSitting</text><text x="874" y="164" class="fw">shortest worth doing</text>
+<text x="774" y="182" class="fn">preps</text><text x="874" y="182" class="fw">exam prep by format</text>
+<rect x="40" y="252" width="320" height="132" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="54" y="273" class="cf" fill="#14223f">planner/habits.ts</text>
+<text x="54" y="291" class="cn">Your history</text>
+<line x1="54" y1="300" x2="346" y2="300" stroke="#e6e3dc"/>
+<text x="54" y="318" class="fn">neighbors</text><text x="154" y="318" class="fw">alike past titles</text>
+<text x="54" y="336" class="fn">effort</text><text x="154" y="336" class="fw">real minutes</text>
+<text x="54" y="354" class="fn">peakHour</text><text x="154" y="354" class="fw">your best hour</text>
+<text x="54" y="372" class="fn">slipOf</text><text x="154" y="372" class="fw">how often it slips</text>
+<rect x="400" y="252" width="320" height="132" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="414" y="273" class="cf" fill="#14223f">planner/policy.ts · scoring</text>
+<text x="414" y="291" class="cn">Sets up the solve</text>
+<line x1="414" y1="300" x2="706" y2="300" stroke="#e6e3dc"/>
+<text x="414" y="318" class="fn">posteriorOf</text><text x="539.2" y="318" class="fw">beliefs per hour</text>
+<text x="414" y="336" class="fn">primeBatch</text><text x="539.2" y="336" class="fw">score all cells fast</text>
+<text x="414" y="354" class="fn">linUtil · linAll</text><text x="539.2" y="354" class="fw">LinUCB per cell</text>
+<text x="414" y="372" class="fn">explorer</text><text x="539.2" y="372" class="fw">one test a day</text>
+<rect x="760" y="252" width="320" height="114" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="774" y="273" class="cf" fill="#14223f">planner/features.ts</text>
+<text x="774" y="291" class="cn">Describing a slot</text>
+<line x1="774" y1="300" x2="1066" y2="300" stroke="#e6e3dc"/>
+<text x="774" y="318" class="fn">features</text><text x="906.15" y="318" class="fw">31 numbers per slot</text>
+<text x="774" y="336" class="fn">energy · energyFn</text><text x="906.15" y="336" class="fw">your energy curve</text>
+<text x="774" y="354" class="fn">simAt</text><text x="906.15" y="354" class="fw">alike tasks near h</text>
+<rect x="40" y="442" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="54" y="463" class="cf" fill="#4a5162">planner/linucb.ts</text>
+<text x="54" y="481" class="cn">→ linucb.md</text>
+<rect x="400" y="442" width="320" height="114" rx="12" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/>
+<circle cx="706" cy="457" r="4.5" fill="#ff8a5c"/>
+<text x="414" y="463" class="cf" fill="#14223f">planner/place.ts · solve()</text>
+<text x="414" y="481" class="cn">The solver</text>
+<line x1="414" y1="490" x2="706" y2="490" stroke="#e6e3dc"/>
+<text x="414" y="508" class="fn">cells</text><text x="514" y="508" class="fw">15-min starts</text>
+<text x="414" y="526" class="fn">awake</text><text x="514" y="526" class="fw">inside day bounds</text>
+<text x="414" y="544" class="fn">solve</text><text x="514" y="544" class="fw">assign, ripple, audit</text>
+<rect x="760" y="442" width="320" height="114" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="774" y="463" class="cf" fill="#14223f">planner/value.ts · zen.ts</text>
+<text x="774" y="481" class="cn">Other scores</text>
+<line x1="774" y1="490" x2="1066" y2="490" stroke="#e6e3dc"/>
+<text x="774" y="508" class="fn">startValue</text><text x="874" y="508" class="fw">aim before the due</text>
+<text x="774" y="526" class="fn">moveCost</text><text x="874" y="526" class="fw">don't move for free</text>
+<text x="774" y="544" class="fn">zenWeights</text><text x="874" y="544" class="fw">rules your data backs</text>
+<rect x="40" y="614" width="320" height="96" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="54" y="635" class="cf" fill="#14223f">planner/model.ts</text>
+<text x="54" y="653" class="cn">The ~500 KB JSON</text>
+<line x1="54" y1="662" x2="346" y2="662" stroke="#e6e3dc"/>
+<text x="54" y="680" class="fn">newModel · migrateModel</text><text x="227.85" y="680" class="fw">saved state</text>
+<text x="54" y="698" class="fn">afterBuffer</text><text x="227.85" y="698" class="fw">rest after class</text>
+<rect x="400" y="614" width="320" height="96" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="414" y="635" class="cf" fill="#14223f">policy.ts · whyOf</text>
+<text x="414" y="653" class="cn">Why this slot</text>
+<line x1="414" y1="662" x2="706" y2="662" stroke="#e6e3dc"/>
+<text x="414" y="680" class="fn">explainDay/Time/Size</text><text x="567.0" y="680" class="fw">candidates</text>
+<text x="414" y="698" class="fn">grounded</text><text x="567.0" y="698" class="fw">only true reasons</text>
+<rect x="760" y="614" width="320" height="96" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="774" y="635" class="cf" fill="#14223f">insights.ts · mine.ts · atlas.ts</text>
+<text x="774" y="653" class="cn">Findings</text>
+<line x1="774" y1="662" x2="1066" y2="662" stroke="#e6e3dc"/>
+<text x="774" y="680" class="fn">insights</text><text x="874" y="680" class="fw">for Mặt hồ</text>
+<text x="774" y="698" class="fn">mine</text><text x="874" y="698" class="fw">contrasts with odds</text>
+</svg>

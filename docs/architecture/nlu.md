@@ -44,3 +44,52 @@ zen understands you without a language model. A line of speech or text goes thro
 - **Learning** (`learn.ts`, `context.ts`): Bayesian ridge over title features, time-decayed k-NN over similar titles, and token alignment for title auto-correction. Context adds what the text doesn't say: your timetable, habits by title, marks.
 
 More on speech and the roadmap: [mind.md](../mind.md).
+
+## How it learns from you
+
+Understanding gets more personal with use. Whenever you fix a task by hand, `apply` tells the learner which field you changed. Next time, the reader's guesses for alike tasks lean toward what you did. Everything is kept in one JSON document, `kv['nlu.learn']` ([data.md](data.md)), with a 45-day half-life so old habits fade.
+
+| You fix… | zen learns | How |
+| --- | --- | --- |
+| a word in a title ("CTDL" → "Cấu trúc dữ liệu") | a word rule, applied to future titles | `lex` rules count good and bad uses; a rule is active once `good − 2·bad ≥ 2`. Undoing a reader repair adds it to `rejected`, so it stops being made |
+| the length | your real minutes for alike tasks | ridge regression on `log(your minutes / the class's default)` over 14 title features, plus the weighted median of alike samples |
+| the deadline | your usual lead time | the same, on days from creation to due; `dueGate` learns whether you set one at all |
+| the place | your places for alike tasks | one small ridge arm per place label |
+| the kind | the kind of alike tasks | the most common kind among similar samples |
+
+"Alike" means close in a 96-dim title + note vector plus shared salient words ([`sampleSim`](../../src/lib/nlu/learn.ts#L324)). Predictions are **conservative**: the ridge's mean minus one standard deviation of doubt ([`conservative`](../../src/lib/nlu/learn.ts#L199)), so one odd edit never swings the next guess. Nothing you said out loud is ever overridden: a length or date in the text always wins over a learned one.
+
+![How it learns, in code](code-nlu-learning.svg)
+
+| # | Open | Look for |
+| --- | --- | --- |
+| 1 | [apply.ts:453](../../src/lib/apply.ts#L453) | the hand-edit branch: which `learn*` to call |
+| 2 | [learn.ts:375](../../src/lib/nlu/learn.ts#L375) `learnTitle`, [learn.ts:610](../../src/lib/nlu/learn.ts#L610) `learnDuration`, [learn.ts:633](../../src/lib/nlu/learn.ts#L633) `learnDeadline`, [learn.ts:663](../../src/lib/nlu/learn.ts#L663) `learnLocation`, [learn.ts:700](../../src/lib/nlu/learn.ts#L700) `learnKind` | one teacher per field |
+| 3 | [learn.ts:299](../../src/lib/nlu/learn.ts#L299) `nluFeatures`, [learn.ts:220](../../src/lib/nlu/learn.ts#L220) `contextVec` | how a task is described |
+| 4 | [learn.ts:141](../../src/lib/nlu/learn.ts#L141) `updateRidge`, [learn.ts:150](../../src/lib/nlu/learn.ts#L150) `adjustRidgeB` | the same `A += xxᵀ, b += r·x` as LinUCB; re-teaching one task replaces its old lesson |
+| 5 | [reader.ts:509](../../src/lib/nlu/reader/reader.ts#L509) `applyLearnedItem(...)`, [reader.ts:426](../../src/lib/nlu/reader/reader.ts#L426) `correctTitle(...)` | where every new reading consults the memory |
+| 6 | [learn.ts:722](../../src/lib/nlu/learn.ts#L722) `applyLearnedItem` | ridge + nearest samples → length, sittings, due date, place |
+| 7 | [learn.ts:858](../../src/lib/nlu/learn.ts#L858) `learnedKindOf` | used by [adapt.ts:26](../../src/lib/nlu/adapt.ts#L26) `kindOf` |
+
+## Code: the reader
+
+![The reader, in code](code-nlu.svg)
+
+| # | Open | Look for |
+| --- | --- | --- |
+| 1 | [index.tsx:560](../../src/app/index.tsx#L560) | the capture hands text over |
+| 2 | [commands.ts:12](../../src/lib/nlu/commands.ts#L12) `think` → [intent.ts:740](../../src/lib/nlu/intent.ts#L740) `splitOf` | commands on existing tasks are split off first |
+| 3 | [adapt.ts:148](../../src/lib/nlu/adapt.ts#L148) `readActions`, [adapt.ts:111](../../src/lib/nlu/adapt.ts#L111) `readFull` | one text or the best of several |
+| 4 | [reader.ts:566](../../src/lib/nlu/reader/reader.ts#L566) `readBest`, [reader.ts:133](../../src/lib/nlu/reader/reader.ts#L133) `read` | the pipeline driver. Read `read` top to bottom |
+| 5 | [repair.ts:1775](../../src/lib/nlu/reader/repair.ts#L1775) `repair` | S0 |
+| 6 | [segment.ts:221](../../src/lib/nlu/reader/segment.ts#L221) `segment` | S1 |
+| 7 | [mentions.ts:1509](../../src/lib/nlu/reader/mentions.ts#L1509) `mentionsOf` | S2 |
+| 8 | [roles.ts:44](../../src/lib/nlu/reader/roles.ts#L44) `roleOf` | S3 |
+| 9 | [assemble.ts:1344](../../src/lib/nlu/reader/assemble.ts#L1344) `clauseItems` | S4–6, the largest file (about 3,000 lines) |
+| 10 | [sizing.ts:176](../../src/lib/nlu/reader/sizing.ts#L176) `sizeItems` | lengths and sittings |
+| 11 | [frame.ts:276](../../src/lib/nlu/frame.ts#L276) `frameOf`, [size.ts:147](../../src/lib/nlu/size.ts#L147) `sizeOf`, [kind.ts:28](../../src/lib/nlu/kind.ts#L28) `kindOf` | what kind of work, how long |
+| 12 | [classify.ts:16](../../src/lib/nlu/classify.ts#L16) `classify`, [embed.ts:79](../../src/lib/nlu/embed.ts#L79) `embed` | the title vector and the kind classifier |
+| 13 | the learning memory | above |
+| 14 | [outline.ts:309](../../src/lib/nlu/reader/outline.ts#L309) `outline` | pasted lists and syllabi, read by their lines |
+
+How it is tested and trained: [eval.md](eval.md).
