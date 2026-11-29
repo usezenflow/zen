@@ -291,7 +291,7 @@ export function gotLine(q: Query, now: number) {
 export function Found({ tasks, q: raw, now, ...act }: RowActions & { tasks: Task[]; q: string; now: number }) {
   const th = useTheme();
   if (!raw.trim()) return null;
-  const q = parse(raw, now), today = startOfDay(now), groups = found(tasks, q, now), got = gotLine(q, now);
+  const q = parse(raw, now), today = startOfDay(now), groups = found(tasks, q, now, true), got = gotLine(q, now);
   // A said repeat names its cadence (its detail's repeat line); a prep its sitting; the rest keep the day view's sub.
   const subFor = (x: Task) => x.rrule && !x.section ? repeatText(x.rrule, x.start!) : x.forId ? subOf(x, "plan", now, tasks) : undefined;
   return (

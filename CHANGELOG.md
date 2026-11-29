@@ -1,5 +1,15 @@
 # zen
 
+## 26.2.3
+
+### Patch Changes
+
+- Khối cố định của bạn (bận) sửa được: giờ, tiêu đề, địa điểm, ghi chú và lặp lại, như một việc thường; thêm/sửa địa điểm trong menu ba chấm. Lịch học và lịch thi vẫn chỉ đọc
+- Chi tiết việc: menu chọn loại không còn bị cắt ở mép thẻ
+- Tìm kiếm liệt kê mọi buổi của một chuỗi, không chỉ buổi gần nhất
+- Widget bỏ ô tick; mỗi dòng chỉ còn màu loại việc
+- "Có gì mới" thấp hơn và thanh cuộn sát lề phải
+
 ## 26.2.1
 
 ### Patch Changes

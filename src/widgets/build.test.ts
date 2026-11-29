@@ -19,7 +19,7 @@ const tasks = [
 it("builds the mockup's day", () => {
   const w = widgetData(tasks, at(14, 25), art, ["b"]);
   expect(w.next).toMatchObject({ id: "a", big: "5p", small: "đến 14:30", mins: "5′", fill: 0.5 }); // the running block: the card is the one on now
-  expect(w.rows.map((r) => [r.id, r.check, r.done])).toEqual([["b", true, true], ["c", false, false]]); // rows are the day less the next card
+  expect(w.rows.map((r) => [r.id, r.check, r.done])).toEqual([["b", false, true], ["c", false, false]]); // rows are the day less the next card
   expect(w.summary).toBe("2 việc, 1 tiết học");
   expect(w.doneLabel).toBe("Xong (1)");
   expect(w.tomorrow).toBe("Mai: Cấu trúc dữ liệu 7:00");
@@ -148,8 +148,8 @@ it("maps task kinds and fixed types onto the mobile app's art palettes", () => {
   const d = widgetData(items, now);
   expect(d.next?.type).toBe("night");
   expect(d.rows.map((r) => [r.id, r.type, r.check])).toEqual([
-    ["c1", "exam", true],
-    ["s1", "clay", true],
+    ["c1", "exam", false],
+    ["s1", "clay", false],
     ["ex1", "exam", false],
   ]);
 });

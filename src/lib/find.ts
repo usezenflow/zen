@@ -231,14 +231,14 @@ export const asked = (q: Query) => !!(q.words.length || q.types.length || q.days
 const seriesOf = (x: Task) => x.section ?? x.parentId ?? (x.rrule ? `${x.rrule}|${x.title}` : x.id);
 
 /** views.html "Search": placed tasks that match, one per series (its next live time, else its latest),
- *  by day: today and later ascending, then past days newest first. */
-export function found(tasks: Task[], q: Query, now: number): { day: number; xs: Task[] }[] {
+ *  by day: today and later ascending, then past days newest first. `every`: each instance of a series is its own row (the search screens; intent wants one per series). */
+export function found(tasks: Task[], q: Query, now: number, every = false): { day: number; xs: Task[] }[] {
   if (!asked(q)) return [];
   const today = startOfDay(now), parents = new Set(tasks.map((x) => x.parentId));
   const pick = new Map<string, Task>();
   for (const x of tasks) {
     if (x.deletedAt || x.start === undefined || parents.has(x.id) || !matches(x, q, now)) continue;
-    const k = seriesOf(x), cur = pick.get(k);
+    const k = every ? x.id : seriesOf(x), cur = pick.get(k);
     const next = (a: Task) => !a.doneAt && a.start! >= today;
     if (!cur || (next(x) ? !next(cur) || x.start < cur.start! : !next(cur) && x.start > cur.start!)) pick.set(k, x);
   }

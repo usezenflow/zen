@@ -42,8 +42,7 @@ export function widgetData(tasks: Task[], now: number, art: WidgetData["art"] = 
     };
   }
   const toRow = (x: Task): WRow => {
-    const kind = typeOf(x);
-    return { id: x.id, title: x.title, type: widgetArt(x), time: hhmm(x.start!), check: ["plan", "assignment", "exam_prep", "assignment_prep"].includes(kind), done: ticked.includes(x.id), url: url(x.id) };
+    return { id: x.id, title: x.title, type: widgetArt(x), time: hhmm(x.start!), check: false, done: ticked.includes(x.id), url: url(x.id) };
   };
   // Every layout lists three rows at most; a day of daily series once sent twelve per entry and the timeline outgrew the widget (skeletons).
   const rows = today.filter((x) => x.id !== nextToday?.id && x.end! > now).slice(0, ROWS).map(toRow);

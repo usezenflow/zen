@@ -212,9 +212,10 @@ export default function Detail() {
 
   const mine = task.source !== "dlu" && !task.forId;
   // Only a plan or an assignment is the user's to edit; lectures, exams and busy blocks are read-only (delete stays).
-  const flex = ["plan", "assignment", "exam_prep", "assignment_prep"].includes(typeOf(task)); // checkable, flexible work: not the timetable, exams or busy blocks
+  const ownBusy = task.fixed === "busy" && task.source !== "dlu"; // the user's own fixed block: unlike the timetable and exams, it is theirs to edit
+  const flex = ownBusy || ["plan", "assignment", "exam_prep", "assignment_prep"].includes(typeOf(task)); // flexible work or an own busy block: not the timetable or exams
   const editable = (mine || (!!task.forId && task.source !== "dlu")) && flex;
-  const canMove = !task.fixed && flex; // synced work keeps its time editable; only the timetable and exams are frozen
+  const canMove = (!task.fixed || ownBusy) && flex; // synced work keeps its time editable; only the timetable and exams are frozen
   const canTime = !!tt && (editable || canMove);
   const hasDue = editable && !task.fixed && !task.rrule && task.deadline !== undefined;
   // The open time line (a placed one, or an untimed one once its "no free slot" line is tapped). Start and length come from the task's own values.
@@ -397,7 +398,7 @@ export default function Detail() {
           </View>
           {/* views.html .art.head: the current keeps to the right; the title, the kind and the foot number sit on its clean left */}
           <View style={[s.head, { backgroundColor: th.well, borderColor: th.dark ? th.artLine : th.line }]}>
-            <Current mode="stat" kind={artOf(task)} seed={seedOf(task.id)} />
+            <View pointerEvents="none" style={s.clip}><Current mode="stat" kind={artOf(task)} seed={seedOf(task.id)} /></View>
             <View style={s.in}>
               <Field value={title} rev={rev} editable={editable} onText={typeTitle} selectionColor={th.pick} cursorColor={th.pick} onEndEditing={submitTitle} returnKeyType="done" submitBehavior="blurAndSubmit" multiline style={[s.h, { color: th.ink }]} />
               <View style={s.mtRow}>
@@ -536,7 +537,8 @@ const WhyBlock = memo(function WhyBlock({ items, notes, alt, start, now, onMove 
 const s = StyleSheet.create({
   bar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 4 }, // .bar
   o: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" }, // .o
-  head: { height: 210, marginTop: 12, borderRadius: 34, overflow: "hidden", borderWidth: 1 }, // .art.head
+  head: { height: 210, marginTop: 12, borderRadius: 34, borderWidth: 1, zIndex: 2 }, // .art.head: no clip, so the kind dropdown can leave the card; the art clips itself (clip)
+  clip: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: 33, overflow: "hidden" },
   in: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, paddingHorizontal: 22, paddingTop: 22, paddingBottom: 20 }, // .art > .in
   h: { fontFamily: fd("300"), fontSize: 28, lineHeight: 34, letterSpacing: track(28), padding: 0, maxHeight: 68, overflow: "hidden" }, // .t: Lexend 300, two lines
   mtRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 }, // .mt, with its kind dot

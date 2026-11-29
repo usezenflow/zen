@@ -33,8 +33,6 @@
 .wr b { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wr .tm { font-family: var(--display); font-size: 13.75px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* muted, not line: a line-coloured ring vanishes on dark paper */
-.wr .ck { width: 22.5px; height: 22.5px; border-width: 1.5px; border-color: var(--muted); }
-.wr .ck.on { background: var(--chip); border: none; }
 .wr .sw-art { width: 22.5px; height: 22.5px; }
 .wr.done b { text-decoration: line-through; color: var(--muted); }
 .mini-hold { width: 72.5px; height: 72.5px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; margin: auto auto 0; box-shadow: 0 0 0 7.5px var(--chip); }
@@ -65,7 +63,7 @@
 <body>
 <div class="head">
   <h1>Widgets</h1>
-  <p>Widgets only read; the phone owns the layout and refreshes on its own clock, so every widget shows a time, not a live count. Colour lives in the same deep line-field art palettes as the app (chosen per task kind via <code>artOf</code>), with Bricolage Grotesque display titles and numbers over Be Vietnam Pro rows, and the orange ensō koi mark on paper and ink cards. Tapping a widget opens the matching view; the checkbox in a row ticks in place.</p>
+  <p>Widgets only read; the phone owns the layout and refreshes on its own clock, so every widget shows a time, not a live count. Colour lives in the same deep line-field art palettes as the app (chosen per task kind via <code>artOf</code>), with Bricolage Grotesque display titles and numbers over Be Vietnam Pro rows, and the orange ensō koi mark on paper and ink cards. Tapping a widget opens the matching view; rows have no checkbox, only the kind swatch.</p>
   <nav><a href="calm.html">Calm</a><a href="views.html">Views</a><a href="logo.html">Logo</a><a href="capture.html">Capture</a><a href="marks.html">Marks</a><a href="settings.html">Settings</a></nav>
 </div>
 <div class="gallery"></div>
@@ -87,9 +85,8 @@ const swatch2 = (type) => {
   const g = { plan: "#0a5f7a, #2433f2, #0b2f8f", lecture: "#0b5443, #0f8f6a, #173f6e", exam: "#5c1450, #c21f86, #2e2478", assignment: "#6e2a16, #cf4a2c, #1f3c80", night: "#1e2a8a, #7a4dff, #1c58b8", busy: "#8d9196, #c4c7cc, #eceef0" }[type] || "#0a5f7a, #2433f2, #0b2f8f";
   return `<span class="sw-art" style="background:linear-gradient(135deg,${g});${type === "busy" ? "opacity:.65" : ""}"></span>`;
 };
-const row = (tm, title, type, st = "", check = type === "plan" || type === "assignment" || type === "night" || type === "citrus") => {
-  const box = check ? `<span class="ck ${st}">${st ? ic(I.check, 13, 2.5) : ""}</span>` : swatch2(type);
-  return `<div class="wr ${st ? "done" : ""}">${box}<b>${title}</b><span class="tm">${tm}</span></div>`;
+const row = (tm, title, type, st = "") => {
+  return `<div class="wr ${st ? "done" : ""}">${swatch2(type)}<b>${title}</b><span class="tm">${tm}</span></div>`;
 };
 const meter = (p, big, small) => `<div class="meter"><span class="cap2" style="--p:${p}"><i></i></span><div><div class="big">${big}</div><div class="small">${small}</div></div></div>`;
 
@@ -117,7 +114,6 @@ const soon = (hLeft, hRight, rows) => `<div style="flex:1;min-width:0;display:fl
 const med = (left, right) => `<div class="wg w-m" style="flex-direction:row;gap:15px;padding:12.5px 16px">${left}${right}</div>`;
 
 const today = med(nextCard, soon("Hôm nay", "5 việc", row("16:00", "Báo cáo nhóm", "assignment") + row("17:30", "Cơ sở dữ liệu", "lecture") + row("19:00", "Ăn tối với Minh", "busy")));
-const todayTick = today.replace(row("16:00", "Báo cáo nhóm", "assignment"), row("16:00", "Báo cáo nhóm", "assignment", "on"));
 
 // Ink card for a day with no art card to show: koi mark, Bricolage display line, muted count.
 const inkCard = (line, sub) => `<div style="width:122px;flex:none;border-radius:18px;padding:12.5px 15px;display:flex;flex-direction:column;background:var(--chip)">${LOGO(22.5, "color")}<div class="ink-h" style="font-size:16.5px">${line}</div><div style="font-size:13.75px;color:var(--muted);margin-top:2px">${sub}</div></div>`;
@@ -146,10 +142,9 @@ const lock = (dark) => `<div class="wall-art">${art(dark ? "night" : "plan", { w
 mount([
   { tag: "Home, smalls", sub: "Next thing on its lagoon line-field art with Bricolage display type; talk opens the app with the mic on.", html: home(next() + talk) },
   { tag: "Kinds & capture", sub: "Task kinds carry their own line-field palettes (work = night, exam = dusk); capture opens the app with the camera up.", html: home(workNext + scan) },
-  { tag: "Home, medium", sub: "Next on the left, the rest of today on the right. Tap a row to open it, tap its circle to tick it.", html: home(today + exam + clear, 4) },
-  { tag: "Ticked in place", sub: "The circle fills, the row strikes through and stays ticked across timeline steps until the app drains it.", html: home(todayTick, 12) },
+  { tag: "Home, medium", sub: "Next on the left, the rest of today on the right. Tap a row to open it.", html: home(today + exam + clear, 4) },
   { tag: "Today, last one", sub: "The next thing is the last today: it stays on the left, tomorrow fills the right. The right half is never empty.", html: home(todayLast, 8) },
-  { tag: "Today, a few left", sub: "One more today: the two free slots take what comes next, its day beside the time. Tap and tick work the same.", html: home(todayFew, 8) },
+  { tag: "Today, a few left", sub: "One more today: the two free slots take what comes next, its day beside the time. Tap works the same.", html: home(todayFew, 8) },
   { tag: "Little ahead", sub: "Tomorrow has one thing and nothing comes after: the leftover slots take try-saying lines, each opening the mic.", html: home(todayRunOut, 8) },
   { tag: "Today, all done", sub: "Everything ticked. The left card keeps the koi mark and count in ink; the right half shows tomorrow as rows.", dark: true, html: home(todayDone, 8) },
   { tag: "Today, free, no exam", sub: "Nothing today and no exam coming: the ink card says so, tomorrow fills the right.", html: home(todayBare, 8) },

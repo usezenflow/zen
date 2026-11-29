@@ -66,6 +66,9 @@ describe("understood", () => {
     expect(ids(xs, "doc sach t4")).toEqual(["read2"]);
     expect(ids(xs, "mỗi ngày")).toEqual(["lec", "read1"]); // any series
   });
+  it("every: all instances of a series", () => {
+    expect(found(xs, parse("doc sach", NOW), NOW, true).flatMap((g) => g.xs.map((x) => x.id))).toEqual(["read1", "read2"]);
+  });
   it("only stop words list nothing", () => {
     expect(ids(xs, "của mình")).toEqual([]);
   });

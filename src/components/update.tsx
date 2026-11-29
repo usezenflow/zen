@@ -27,7 +27,7 @@ export function UpdateDialog({ d, onClose }: { d: Dlg; onClose: () => void }) {
       <View style={[s.scrim, { backgroundColor: th.dark ? "rgba(0,0,0,.55)" : "rgba(19,33,58,.22)" }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("close")} />
         {/* A long changelog scrolls inside the sheet; the buttons always stay on screen */}
-        <View style={[s.sheet, { maxHeight: win.height - ins.top - 24, width: win.width, backgroundColor: th.bg, paddingBottom: 38 + ins.bottom, boxShadow: th.dark ? "0 -1px 0 #1a2232, 0 -20px 40px rgba(0,0,0,.6)" : "0 -10px 30px rgba(0,0,0,.18)" }]} accessibilityViewIsModal>
+        <View style={[s.sheet, { maxHeight: Math.min(win.height * 0.6, win.height - ins.top - 24), width: win.width, backgroundColor: th.bg, paddingBottom: 38 + ins.bottom, boxShadow: th.dark ? "0 -1px 0 #1a2232, 0 -20px 40px rgba(0,0,0,.6)" : "0 -10px 30px rgba(0,0,0,.18)" }]} accessibilityViewIsModal>
           <View style={[s.grab, { backgroundColor: th.line }]} />
           <View style={s.labRow}><Mark kind="serpent" size={20} /><Text style={[s.lab, { color: th.muted }]}>{t(up ? "newVersion" : "whatsNew")}</Text></View>
           <Text style={[s.h, { color: th.ink }]}>zen {up ? d.update.version : d.version}</Text>
@@ -125,8 +125,8 @@ const s = StyleSheet.create({
   abtn: { marginTop: 10 },
   sheet: { borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingTop: 10, paddingHorizontal: 24 }, // .sheet: 10 / 24 / 38
   grab: { alignSelf: "center", width: 38, height: 5, borderRadius: 3, marginBottom: 14 },
-  list: { flexGrow: 0, flexShrink: 1, marginTop: 12 },
-  listIn: { gap: 10 },
+  list: { flexGrow: 0, flexShrink: 1, marginTop: 12, marginHorizontal: -24 }, // full-bleed: the scrollbar sits on the sheet edge
+  listIn: { gap: 10, paddingHorizontal: 24 },
   labRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   lab: { fontSize: 15, lineHeight: 20, fontFamily: ff("400") }, // .mt
   h: { marginTop: 4, fontSize: 26, lineHeight: 31, fontFamily: fd("300"), letterSpacing: track(26) }, // .sheet .q

@@ -423,6 +423,13 @@ describe("said times, edits, replans, causes", () => {
     expect(live()).toHaveLength(0);
   });
 
+  it("a busy block's time edited by hand stays fixed where it was put", async () => {
+    await apply([{ op: "create", title: "Gym", kind: "exercise", fixed: "busy", when: iso(clock(2, 18)), effortMinutes: 60 }], NOW);
+    const [g0] = mine("Gym");
+    await apply([{ op: "edit", target: g0.id, when: iso(clock(3, 9)), effortMinutes: 90 }], NOW);
+    expect(mine("Gym")[0]).toMatchObject({ fixed: "busy", start: clock(3, 9), end: clock(3, 9) + 90 * 60_000 });
+  });
+
   it("a fixed block without a length takes the model's", async () => {
     await apply([{ op: "create", title: "Gym", kind: "exercise", fixed: "busy", when: iso(clock(2, 18)) }], NOW);
     const [g] = mine("Gym");

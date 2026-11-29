@@ -65,7 +65,7 @@ export function Search({ origin, tasks, now, acts, initial, onClose }: { origin:
   // The line under a suggestion: what it gathers and how many ("Lịch học, Bài thi · 5 việc"), or the filters Zen read in it;
   // for a sample with nothing to find yet, what it would read.
   const subOf = (v: string) => {
-    const pq = parse(v, now), xs = found(tasks, pq, now).flatMap((g) => g.xs), got = gotLine(pq, now);
+    const pq = parse(v, now), xs = found(tasks, pq, now, true).flatMap((g) => g.xs), got = gotLine(pq, now);
     if (!xs.length) return got || t("sampleAbbr");
     const name = mine.find((c) => c.q === v)?.name; // initials say which course they stand for
     if (name) return `${name} · ${t("nTasks", { n: xs.length })}`;
@@ -136,7 +136,7 @@ export function Search({ origin, tasks, now, acts, initial, onClose }: { origin:
               <TextInput
                 ref={input} value={q} onChangeText={setQ} placeholder={t("search")} placeholderTextColor={th.muted}
                 cursorColor={th.pick} selectionColor={th.pick} returnKeyType="search" autoCorrect={false} accessibilityLabel={t("search")}
-                onSubmitEditing={() => { if (found(tasks, parse(q, now), now).length) save(q); }}
+                onSubmitEditing={() => { if (found(tasks, parse(q, now), now, true).length) save(q); }}
                 style={[s.fldT, { color: th.ink }]}
               />
               {!!q && (
