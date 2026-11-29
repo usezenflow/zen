@@ -108,8 +108,9 @@ const home = `${SB}
       <div class="in">
         <div class="t">Ôn chương 3<br>Cấu trúc dữ liệu</div>
         <div class="mt"><span class="kind" style="--k:var(--k-lecture)">Ôn thi</span><span>·</span><span>14:00 đến 15:00</span></div>
+        <div class="soon"><i></i><i></i><i></i><i></i><span>Bắt đầu sau 18p</span></div>
         <div class="foot"><div class="big">42<small>phút</small></div>
-          <div class="acts"><span class="pill"><span data-i="clock" data-s="18"></span>Để sau</span><span class="pill solid icon-only" data-i="play" data-s="22" aria-label="Bắt đầu"></span></div></div>
+          <div class="acts"><span class="pill"><span data-i="check" data-s="18"></span>Xong</span><span class="pill solid icon-only" data-i="play" data-s="22" aria-label="Bắt đầu"></span></div></div>
       </div>
     </div>
     <div class="sec">Sau đó</div>
@@ -134,7 +135,7 @@ const going = `${SB}
       <div class="in">
         <div class="t">Ôn chương 3<br>Cấu trúc dữ liệu</div>
         <div class="mt"><span class="kind" style="--k:var(--k-lecture)">Đang làm</span><span>·</span><span>còn lại đến 15:00</span></div>
-        <div class="prog"><i style="width:30%"></i></div>
+        <div class="marks" style="--k:var(--k-lecture)"><i class="gone"></i><i class="gone"></i><i class="gone"></i><i class="now"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="foot"><div class="big">42<small>phút</small></div>
           <div class="acts"><span class="pill icon-only" data-i="more" aria-label="Thêm giờ, dừng"></span><span class="pill solid"><span data-i="check" data-s="18"></span>Xong</span></div></div>
       </div>
@@ -179,7 +180,7 @@ function build() {
   for (const world of ["ink", "night"]) {
     const row = document.getElementById(world);
     row.append(phone(world, home, "<b>Home.</b> The next task, then the day as a path. The current drifts under the card."));
-    row.append(phone(world, going, "<b>In progress.</b> Bắt đầu was pressed: the card turns to what is left, a thin line shows the block, Xong is the one solid button."));
+    row.append(phone(world, going, "<b>In progress.</b> Bắt đầu was pressed: the card turns to what is left, marks burn down from the left (spent ones sink, the one for now glows in the kind's hue), Xong is the one solid button."));
     row.append(phone(world, listen, "<b>Holding to speak.</b> The current swells with your voice; photo, PDF and typing fan out."));
     row.append(phone(world, spring(world), "<b>Widgets and the app icon</b> (Z serpent). Today's rows tick off in place."));
   }

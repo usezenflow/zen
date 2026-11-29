@@ -6,7 +6,7 @@ let reads = 0;
 vi.mock("expo-sqlite", () => ({
   openDatabaseAsync: async () => ({
     execAsync: async () => {},
-    getAllAsync: async (sql: string) => { reads++; return sql.includes("id, title") ? rows.map((r) => ({ id: r.id, title: r.title })) : rows.map((r) => ({ ...r })); },
+    getAllAsync: async (sql: string) => { reads++; return sql.includes("DISTINCT title") ? [...new Set(rows.map((r) => r.title))].map((title) => ({ title })) : rows.map((r) => ({ ...r })); },
     getFirstAsync: async (sql: string) => (sql.includes("kv") ? (kv.has("vec.version") ? { value: kv.get("vec.version") } : null) : null),
     runAsync: async (sql: string, v: unknown[]) => {
       if (sql.startsWith("UPDATE tasks SET vec")) rows.find((r) => r.id === v[1])!.vec = v[0];
@@ -14,6 +14,7 @@ vi.mock("expo-sqlite", () => ({
       else if (sql.startsWith("INSERT OR REPLACE INTO tasks")) rows.push({ id: v[0], title: v[1], vec: null, kind: v[3], effort: v[4], deadline: null, notBefore: null, rrule: null, start: null, end: null, doneAt: null, meta: v[11] });
     },
     withTransactionAsync: async (fn: () => Promise<void>) => fn(),
+    prepareAsync: async () => ({ executeAsync: async (v: unknown[]) => { for (const r of rows) if (r.title === v[1]) r.vec = v[0]; }, finalizeAsync: async () => {} }),
   }),
 }));
 vi.mock("../planner", () => ({ newModel: () => ({}) }));

@@ -52,7 +52,7 @@ export function inferred(acts: Action[], sized?: string): string | undefined {
   const due = !sized ? acts.find((a) => a.deadlineGuessed && a.deadline) : undefined;
   const loc = acts.find((a) => a.locationGuessed && a.location);
   const what = [
-    guess && lenW(guess.effortMinutes!),
+    guess && t("guessLen", { len: lenW(guess.effortMinutes!) }), // the task's whole length, said as such
     sized ?? (due && t("due", { time: dmOf(due.deadline!) }).toLocaleLowerCase("vi")),
     loc?.location,
   ].filter(Boolean).join(", ");

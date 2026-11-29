@@ -40,8 +40,8 @@ it("empties after the last item and schedules each boundary", () => {
 it("counts down to an upcoming start, as the mockup at 14:20", () => {
   const w = widgetData(tasks, at(14, 10), art);
   expect(w.next).toMatchObject({ id: "a", big: "10p", small: "đến 14:20", mins: "10′", rect: "14:20, còn 10p", left: "còn 10p" }); // the earliest upcoming today by start
-  expect(w.next!.fill).toBeCloseTo(1 / 3);
-  expect(widgetData(tasks, at(12), art).next!.fill).toBe(1);
+  expect(w.next!.fill).toBeCloseTo(5 / 6); // time left: charges over the last hour to the start
+  expect(widgetData(tasks, at(12), art).next!.fill).toBe(0); // more than an hour out: empty, never full
 });
 
 it("shortens course names like students do", () => {

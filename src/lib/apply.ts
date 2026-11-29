@@ -5,7 +5,7 @@ import { RIPPLE, dayGone, type Win } from "../planner/place";
 import { partIdx } from "../planner/features";
 import { skipPrep } from "../planner/prep";
 import { cosine, effort, forgetWhen as forgetLearned, settleHyp as settleLearned, slipOf } from "../planner/habits";
-import { minSitting, resize } from "../planner/split";
+import { minSitting, padded, resize } from "../planner/split";
 import { addClassLog, classLogsOf, classMults } from "./nlu/context";
 import { fill, partAt, t } from "./i18n";
 import { day, hm, when as at12 } from "./when";
@@ -605,7 +605,13 @@ async function transactRun(now: number, mutate: (w: Work) => Promise<void> | voi
     for (const a of set) for (const x of [...w.tasks.values()]) {
       if (x.id === a.id || x.fixed || !span(x) || !(x.start! < a.end! && a.start! < x.end!)) continue;
       // A hand-set hold is as firm as a pin: it gives way too, and loses its hold so plan() moves it and records the Move cause.
-      if (!x.pinned && !holding(x, now)) { if (x.start! <= now && now < x.end!) w.tasks.set(x.id, { ...x, start: undefined, end: undefined }); continue; } // a running flexible block is busy to the planner: free it so it is planned again
+      // A running flexible block keeps its time: it ends where the new one starts. It once lost its time to "be planned again",
+      // and when the planner found no room it fell to "Chưa có giờ trống" for no reason the user could see.
+      // Covered from before its start (a time dragged into the past), it cannot be cut short: then it is freed and planned again, as before.
+      if (!x.pinned && !holding(x, now)) {
+        if (x.start! <= now && now < x.end!) w.tasks.set(x.id, a.start! > x.start! ? { ...x, end: a.start!, effort: Math.max(5, Math.round((a.start! - x.start!) / 60_000)) } : { ...x, start: undefined, end: undefined });
+        continue;
+      }
       if (x.start! <= now) continue;
       w.tasks.set(x.id, { ...x, pinned: false, holdUntil: undefined, notBefore: x.notBefore === x.start ? undefined : x.notBefore, userEdited: x.userEdited?.filter((f) => f !== "start") });
     }
@@ -645,7 +651,8 @@ async function transactRun(now: number, mutate: (w: Work) => Promise<void> | voi
     }
     const extras = await planExtras([...w.tasks.values()], w.events, now); // the balance areas and the evidence-based rules: neutral until configured or proven
     // An elapsed task that is not done keeps its time: the planner never moves it by itself (day.tsx shows it under "Quá giờ").
-    const elapsed = (x: Task) => x.start !== undefined && x.end !== undefined && x.end + GRACE <= now && !x.doneAt && !x.deletedAt && !x.fixed;
+    // Asked to move ("later"), it must reach the planner: left out, it kept its time and the toast blamed a full day that was empty.
+    const elapsed = (x: Task) => x.id !== o.plan?.later && x.start !== undefined && x.end !== undefined && x.end + GRACE <= now && !x.doneAt && !x.deletedAt && !x.fixed;
     const runPlan = (extra: Opts = {}) => plan([...w.tasks.values()].filter((x) => !elapsed(x)), [], w.model, now, { ...extras, ...o.plan, avoid, ...(hasPull ? { pull: pullGaps } : {}), ...(only ? { only } : {}), ...(fillOnly ? { fill: true } : {}), ...extra });
     // The ripple: plan the change's own days first, then wider rings, until no piece it moved is worse off than its best slot anywhere (place.ts audit).
     let r: ReturnType<typeof runPlan> | undefined, rungs = 0, wide: string[] | undefined;
@@ -853,17 +860,59 @@ export const preview = (id: string, e: LiveEdit, now = Date.now()) => transact(n
 export const retime = (id: string, start: number, minutes?: number, now = Date.now(), rest?: number) => liveEdit(id, { when: start, effortMinutes: minutes }, now, rest);
 
 export const swipeDone = (id: string, now = Date.now()) => transact(now, (w) => act(w, { op: "done", target: id }), { cause: "early-done", text: (_, w) => w.toast });
+const DAY_END = 22 * 3600_000, DAY_FROM = 7 * 3600_000; // flexible work runs 07:00 to 22:00 (place.ts awake)
+/** The first start at or after `from`, on the 5-minute grid, where `len` fits clear of every open timed block and ends by 22:00 that day. */
+export const firstFree = (all: Task[], id: string, from: number, len: number): number | undefined => {
+  const busy = all.filter((x) => x.id !== id && !x.doneAt && !x.deletedAt && x.start !== undefined && x.end !== undefined && x.end > from).sort((a, b) => a.start! - b.start!);
+  const grid = (v: number) => Math.ceil(v / 300_000) * 300_000;
+  let s = Math.max(grid(from), dayStart(from) + DAY_FROM); // flexible work starts from 07:00
+  for (const b of busy) {
+    if (s + len <= b.start!) break;
+    if (b.end! > s) s = grid(b.end!);
+  }
+  return s + len <= dayStart(from) + DAY_END ? s : undefined;
+};
+
+/** Put off ("later", "Dừng"): never sooner than this. 15 minutes read as no break at all; 4 h would push nearly every afternoon or
+ *  evening deferral past 22:00 to tomorrow. 2 h is a real break and usually still lands today. */
+export const DEFER_GAP = 2 * HOUR_MS;
+/** Books a put-off task in the first free slot from DEFER_GAP on, today, before its due. true when placed; else it gets the same
+ *  floor as notBefore and the planner books it (another day). A split parent always goes to the planner (its sittings are what move). */
+const deferIn = (w: Work, id: string, now: number): boolean => {
+  const tk = w.tasks.get(id), from = now + DEFER_GAP;
+  if (!tk) return false;
+  const len = tk.start !== undefined && tk.end !== undefined ? tk.end - tk.start : tk.effort * 60_000;
+  const split = [...w.tasks.values()].some((c) => c.parentId === id && !c.deletedAt);
+  const s = split ? undefined : firstFree([...w.tasks.values()], id, from, len);
+  const due = Math.min(tk.deadline ?? Infinity, tk.notAfter ?? Infinity);
+  if (s === undefined || s + len > due) { w.tasks.set(id, { ...tk, notBefore: Math.max(tk.notBefore ?? 0, from) }); return false; }
+  w.tasks.set(id, { ...tk, start: s, end: s + len });
+  return true;
+};
+
 export const swipeLater = (id: string, now = Date.now()) => {
   let was: number | undefined;
-  // The planner may put it back where it was (a full day): say so, not "moved". A class or busy block never moves: nothing to learn, nothing said.
-  return transact(now, (w) => { const tk = w.tasks.get(id); if (tk?.fixed) return; if (tk) { was = tk.start; w.log("later", tk); } w.toast = t("later"); },
-    { cause: "user-task", plan: { later: id, only: [id] }, text: (_, w) => (was !== undefined && w.tasks.get(id)?.start === was ? t("laterStay") : w.toast) });
+  const plan: Opts = { later: id, only: [id] };
+  // The first free slot 2 h on (deferIn), else the planner; it may still find nothing (a full run to the due): say so, not "moved".
+  // A class or busy block never moves: nothing to learn, nothing said.
+  return transact(now, (w) => {
+    const tk = w.tasks.get(id); if (tk?.fixed) return;
+    if (tk) { was = tk.start; w.log("later", tk); if (deferIn(w, id, now)) plan.only = []; } // placed by hand: the planner moves nothing
+    w.toast = t("later");
+  }, { cause: "user-task", plan, text: (_, w) => {
+      if (was === undefined) return w.toast;
+      // Where it went, named: its first new start (a long block may come back as sittings under it).
+      const first = [...w.tasks.values()].filter((x) => (x.id === id || x.parentId === id) && !x.deletedAt && x.start !== undefined).map((x) => x.start!).sort((a, b) => a - b)[0];
+      const title = w.tasks.get(id)?.title ?? "";
+      return first === undefined || first === was ? t("laterStay", { title }) : t("laterTo", { title, when: at12(first, now) });
+    } });
 };
 
 /** "Dừng" on a block under way: the minutes worked so far are kept (workedMin), the block shrinks to what is left (15 at least)
- *  and the planner books that in the next free slot, as Để sau does. One transaction, so Hoàn tác takes all of it back. */
+ *  and is booked as "later" is: the first free slot 2 h on (it once came back 15 min later), else the planner. One transaction, so Hoàn tác takes all of it back. */
 export const stopLater = (id: string, now = Date.now()) => {
   let rest = 0;
+  const plan: Opts = { later: id, only: [id] };
   return transact(now, (w) => {
     const tk = w.tasks.get(id);
     if (!tk || tk.fixed || tk.start === undefined || now <= tk.start) return;
@@ -871,7 +920,8 @@ export const stopLater = (id: string, now = Date.now()) => {
     rest = Math.max(15, Math.ceil((tk.effort - worked) / 5) * 5);
     w.tasks.set(id, { ...tk, workedMin: (tk.workedMin ?? 0) + worked, effort: rest, end: undefined });
     w.log("later", tk);
-  }, { cause: "user-task", plan: { later: id, only: [id] }, text: (_, w) => { const s = w.tasks.get(id)?.start; return rest && s !== undefined ? t("stopRest", { time: at12(s, now) }) : t("later"); } });
+    if (deferIn(w, id, now)) plan.only = [];
+  }, { cause: "user-task", plan, text: (_, w) => { const s = w.tasks.get(id)?.start; return rest && s !== undefined ? t("stopRest", { time: at12(s, now) }) : t("later"); } });
 };
 
 /** Starts the suggested gap task now. */
@@ -880,6 +930,15 @@ export const take = (id: string, start: number, end: number, now = Date.now()) =
     // A scoped solve: only what the new slot displaces (and what waits for a time, for the old slot) is re-placed, not the whole calendar.
     w.only = [...w.tasks.values()].filter((x) => x.id !== id && !x.fixed && !x.doneAt && !x.deletedAt && x.start !== undefined && x.end !== undefined && x.start < end && start < x.end).map((x) => x.id).concat(waiting([...w.tasks.values()], now).map((x) => x.id));
   }, { cause: "user-task" });
+
+/** Bắt đầu on a "Quá giờ" row: the whole block again in the first free gap today, after what runs now (never on top of it);
+ *  no gap left today, the planner books it (as Để sau does) and the toast names where. Its time is never just dropped. */
+export const resume = async (id: string, now = Date.now()) => {
+  const all = await store.allTasks(), tk = all.find((x) => x.id === id);
+  if (!tk || tk.start === undefined || tk.end === undefined) return swipeLater(id, now);
+  const len = tk.end - tk.start, s = firstFree(all, id, now, len);
+  return s === undefined ? swipeLater(id, now) : take(id, s, s + len, now);
+};
 
 /** "Lặp lại … hằng tuần" said yes: the repeat is created through the usual series path (Action.repeat). */
 export const acceptSeries = (o: SeriesOffer, now = Date.now()) => apply([{ op: "create", title: o.title, kind: o.kind, effortMinutes: o.effort, repeat: o.rrule }], now);
@@ -1180,14 +1239,44 @@ export const moveMine = (id: string, now = Date.now()) =>
 /** Moves a flexible task (or its open sittings) to another day, keeping its part of the day (tods): no clock, the planner picks the slot that day.
  *  `part` (minutes after midnight) sets the part instead ("Dời: chiều nay"). A fixed task (a class, an exam, a busy block) is not moved; nothing is written then. */
 export const moveToDay = async (id: string, dayMs: number, now = Date.now(), part?: [number, number]): Promise<Result> => {
+  const all = await store.allTasks();
+  const twin = mergeTwin(all, id, dayMs);
+  if (twin && !part) return mergeInto(id, twin.id, now);
   const ids = new Set<string>();
-  const was = (await store.allTasks()).filter((x) => x.id === id || x.parentId === id);
+  const was = all.filter((x) => x.id === id || x.parentId === id);
   const r = await moveToDayRun(id, dayMs, now, part, ids);
   // The day had no room: the task would be left with no time and a one-day window. Put it back where it was instead.
   const after = new Set((await store.allTasks()).filter((x) => ids.has(x.id) && x.start === undefined).map((x) => x.id));
   if (r.changed && was.some((x) => after.has(x.id) && x.start !== undefined)) { await r.undo(); return { ...r, changed: false, toast: t("noRoom"), undoable: false }; }
   return r;
 };
+/** A repeat's occurrence dropped on a day that already has one of the same series, starting within 2 h of it or in the same part
+ *  of the day: that occurrence, which the drop then merges into. Not for a done, fixed or untimed one. */
+export const mergeTwin = (all: Task[], id: string, dayMs: number): Task | undefined => {
+  const me = all.find((x) => x.id === id);
+  if (!me?.rrule || me.fixed || me.start === undefined) return undefined;
+  const d = dayStart(dayMs), key = seriesKey(me), tod = (v: number) => v - dayStart(v);
+  if (d === dayStart(me.start)) return undefined; // dropped on its own day: nothing to merge
+  return all.find((x) => x.id !== id && x.rrule && seriesKey(x) === key && !x.doneAt && !x.deletedAt && !x.fixed && x.start !== undefined && x.end !== undefined
+    && dayStart(x.start) === d && (Math.abs(tod(x.start) - tod(me.start!)) < 2 * HOUR_MS || partAt(new Date(x.start).getHours()) === partAt(new Date(me.start!).getHours())));
+};
+
+/** Merges a repeat's occurrence into its twin on another day: the dragged one goes (this one only; the series stays), the twin keeps
+ *  its time and grows by the sitting buffer (padded, as resize pads a sitting: at most 30 min), never by the dragged one's whole length.
+ *  One transaction: Hoàn tác brings both back. */
+export const mergeInto = (id: string, into: string, now = Date.now()) =>
+  transact(now, (w) => {
+    const me = w.tasks.get(id), tw = w.tasks.get(into);
+    if (!me || !tw || tw.start === undefined) return;
+    const len = padded(tw.effort, slipOf(w.model, tw.kind), tw.misses), end = tw.start + len * 60_000;
+    // marked gone as a delete is (the series keeps the record, so it is not made again), but not logged: a merge is no "not this slot"
+    w.tasks.set(id, { ...me, deletedAt: now, userEdited: [...new Set([...(me.userEdited ?? []), "deleted"])] });
+    w.tasks.set(into, { ...tw, effort: len, end });
+    // what the longer block now covers is planned again; nothing else moves
+    w.only = [...w.tasks.values()].filter((x) => x.id !== into && !x.fixed && !x.doneAt && !x.deletedAt && x.start !== undefined && x.end !== undefined && x.start < end && tw.start! < x.end).map((x) => x.id);
+    w.toast = t("merged", { title: tw.title, when: at12(tw.start, now), n: len - tw.effort });
+  }, { cause: "user-task", text: (_, w) => w.toast });
+
 const moveToDayRun = (id: string, dayMs: number, now: number, part: [number, number] | undefined, ids: Set<string>) => {
   let title = "";
   return transact(now, (w) => {
@@ -1267,13 +1356,24 @@ export async function canRebalance(now = Date.now()): Promise<boolean> {
   return !!(await planRebalance(now, await store.allTasks()));
 }
 
+// The last dry plan, per calendar and quarter hour: the week's link and its tap (and the once-a-day offer) share one solve.
+let rebCache: { key: string; moves: Move[] | undefined } | undefined;
 async function planRebalance(now: number, tasks: Task[]): Promise<Move[] | undefined> {
+  const key = `${taskSig(tasks)}@${Math.floor(now / (15 * 60_000))}`;
+  if (rebCache?.key === key) return rebCache.moves;
+  // A proposal only counts when it drops an overloaded day or saves an at-risk deadline: with neither, the solve (seconds on a dense calendar, on the JS thread) cannot help.
+  const open = (w: Warn) => tasks.some((x) => x.id === w.id && !x.doneAt && !x.deletedAt);
+  const risky = atRisk((await loadWarn()).filter(open), now);
+  const moves = !risky.length && !overDays(tasks, now).size ? undefined : await solveRebalance(now, tasks, risky);
+  rebCache = { key, moves };
+  return moves;
+}
+async function solveRebalance(now: number, tasks: Task[], risky: Warn[]): Promise<Move[] | undefined> {
   const box: { w?: Work } = {};
   const r = await transact(now, (w) => { box.w = w; }, { dry: true, cause: "deadline", fill: false });
   const moves = r.moves ?? [];
-  const open = (w: Warn) => tasks.some((x) => x.id === w.id && !x.doneAt && !x.deletedAt);
   const after = new Set(atRisk(r.warn ?? [], now).map((w) => w.id));
-  const saved = atRisk((await loadWarn()).filter(open), now).some((w) => !after.has(w.id));
+  const saved = risky.some((w) => !after.has(w.id));
   const helps = overDays(tasks, now).size > overDays([...box.w!.tasks.values()], now).size || saved;
   return moves.length && helps ? moves : undefined;
 }

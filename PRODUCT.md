@@ -38,7 +38,7 @@ zen turns loose intentions into a day that actually happens. You say or type wha
 
 - Local-first: expo-sqlite store, credentials in expo-secure-store, background sync through expo-background-task. Decision record: `docs/adr/0001-local-first.md`.
 - Voice by `expo-speech-recognition` (`vi-VN`). Understanding is rules in `src/lib/nlu`. Planning is `src/planner`.
-- Voice only creates tasks. Edit, done and delete happen on the task, by hand.
+- Voice creates tasks, and a line that names one of yours can act on it: done, delete, move, rename, extend, shorten, reopen, postpone, undo. Anything that touches many tasks, or a whole series, confirms first with a count.
 - Synced timetable and exam slots are fixed. Everything else zen may place and replan.
 - UI copy is Vietnamese only today (`src/lib/i18n.ts`). Open decision: whether a general audience needs other languages.
 - Open decision: how DLU-specific surfaces (marks, fees, portal settings) appear for people who never connect a campus account.

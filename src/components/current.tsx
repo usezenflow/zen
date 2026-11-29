@@ -20,7 +20,7 @@ const CFG: Record<CurrentMode, Cfg> = {
   wall: { mid: 0.5, amp: 0.22, lines: 170, spread: 0.22, lit: 0.5, drop: true },
   band: { mid: 0.5, amp: 0.25, lines: 80, spread: 0.26, lit: 0.6 },
   toast: { mid: 0.55, amp: 0.22, lines: 60, spread: 0.28, lit: 0.8 },
-  head: { mid: 0.78, amp: 0.14, lines: 110, spread: 0.16, lit: 0.7, scrim: true },
+  head: { mid: 0.6, amp: 0.14, lines: 110, spread: 0.16, lit: 0.7, scrim: true },
   stat: { mid: 0.84, amp: 0.1, lines: 90, spread: 0.14, lit: 0.7, scrim: "side" }, // a number card: the current keeps to the bottom right, the number sits on a clean left
 };
 const INK = "#13213a", KOI = "#ff8a5c";

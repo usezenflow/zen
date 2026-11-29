@@ -30,7 +30,7 @@ const R: Record<ReasonKey, W> = {
   gap: { short: ["Có khoảng nghỉ"], long: ["Có nghỉ trước và sau"], neg: "Hơi sát {title}" },
   stable: { short: ["Giữ giờ cũ"], long: ["Gần giờ cũ"] },
   late: { short: ["Bù việc trễ, làm {pt}", "{ahead}", "Kịp hạn"], long: ["Việc đã trễ, bù lại {pt}", "Hạn {due}, {aheadLong}", "Xong trước hạn"], neg: "Có thể trễ hạn {due}" },
-  explore: { short: ["Đang thử giờ này"], long: ["Zen chưa có đủ dữ liệu về loại việc này nên đang thử giờ này"] },
+  explore: { short: ["Đang thử giờ này"], long: ["zen chưa có đủ dữ liệu về loại việc này nên đang thử giờ này"] },
   rule: { short: ["Theo lời bạn dặn"], long: ["Bạn dặn: {text}"] },
   missed: { short: ["Lỡ {time}, không sao"], long: ["Lúc {time} chưa làm được, dời sang đây"] },
   missed3: { short: ["Lỡ {n} lần, đổi giờ"], long: ["Lỡ {n} lần buổi {part}, thử giờ khác"] },

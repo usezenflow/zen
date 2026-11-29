@@ -1,9 +1,9 @@
 import * as Haptics from "expo-haptics";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { Easing, Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import Svg, { Defs, Pattern, Rect } from "react-native-svg";
+import Svg, { Path, Rect } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
 import { artOf } from "@/lib/art";
 import { addDays, holLines, keptOn, onDay, short, startOfDay, type Hols } from "@/components/cal";
@@ -15,16 +15,20 @@ import { useTheme, ff, motion } from "@/lib/theme";
 import type { Move, Rule, Task } from "@/lib/types";
 
 /** Diagonal hairline stripes (.hb / .hol in ui.css): lines every `gap` px, 1.5px thick. */
+// Diagonal "/" lines drawn as one path (a rotated <Pattern> renders with jagged seams on device: the "spiky" blocks).
+// `period`: stripe to stripe, measured across the stripes; the svg clips to the box, so the path just covers the largest block.
+const SPAN = 1200;
+const diag = (period: number) => {
+  const dx = period * Math.SQRT2;
+  let d = "";
+  for (let x = 0; x < SPAN * 2; x += dx) d += `M${x.toFixed(1)} 0L${(x - SPAN).toFixed(1)} ${SPAN}`;
+  return d;
+};
+const D7 = diag(7), D10 = diag(10);
 export function Stripes({ color, gap = 7 }: { color: string; gap?: number }) {
-  const id = useId().replace(/\W/g, "");
   return (
-    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-      <Defs>
-        <Pattern id={id} patternUnits="userSpaceOnUse" width={gap} height={gap} patternTransform="rotate(45)">
-          <Rect width={1.5} height={gap} fill={color} />
-        </Pattern>
-      </Defs>
-      <Rect width="100%" height="100%" fill={`url(#${id})`} />
+    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
+      <Path d={gap === 7 ? D7 : diag(gap)} stroke={color} strokeWidth={1.5} />
     </Svg>
   );
 }
@@ -36,16 +40,10 @@ export const alpha = (hex: string, a: number) => `rgba(${rgb(hex).join(", ")}, $
 
 /** The 135° hatch of a fixed block (.wk .b.fixed): 5pt stripes alternating two mixes of the kind's colour. */
 function Hatch({ a, b }: { a: string; b: string }) {
-  const id = useId().replace(/\W/g, "");
   return (
-    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-      <Defs>
-        <Pattern id={id} patternUnits="userSpaceOnUse" width={10} height={10} patternTransform="rotate(45)">
-          <Rect width={5} height={10} fill={a} />
-          <Rect x={5} width={5} height={10} fill={b} />
-        </Pattern>
-      </Defs>
-      <Rect width="100%" height="100%" fill={`url(#${id})`} />
+    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
+      <Rect width="100%" height="100%" fill={b} />
+      <Path d={D10} stroke={a} strokeWidth={5} />
     </Svg>
   );
 }

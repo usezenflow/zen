@@ -28,12 +28,12 @@ type Micro = { id: string; startedAt: number; endsAt: number };
 const MICRO_KEY = "now.micro";
 const parseMicro = (v: string | null): Micro | null => { try { return v ? JSON.parse(v) : null; } catch { return null; } };
 
-// views.html "Day, next up": a flexible block not started yet also offers Làm luôn (onStart: that sitting moves to now).
-// calm.html "Hết giờ": a block whose end passed unticked; Thêm 15 phút and Chuyển việc replace the usual buttons.
+// views.html "Day, next up": a flexible block not started yet offers Bắt đầu (onStart: that sitting moves to now) and Xong.
 // onKind: the kind chip's tap, with the chip's window top and bottom so the caller can open the kind menu beside it.
 export type KindPick = (task: Task, top: number, bottom: number) => void;
 // onMore: the "⋯" beside Xong while a block is under way, with the button's window top and bottom; the caller opens Thêm giờ / Dừng there.
-export function NowCard({ card, onDone, onStart, onDelay, onOpen, onLater, onMicroRest, onMicro, onKind, onExtend, onMore, over, still }: { still?: boolean; card: Card; onDone: () => void; onStart?: () => void; onDelay?: () => void; onOpen?: () => void; onLater?: () => void; onMicroRest?: (minutes: number) => void; onMicro?: (id?: string) => void; onKind?: KindPick; onExtend?: () => void; onMore?: (top: number, bottom: number, right: number) => void; over?: { next?: Task } }) {
+// A block not begun offers only Xong (done early, no tick owed later) and Bắt đầu; an overdue block is never the card (day.tsx lists it under "Quá giờ").
+export function NowCard({ card, onDone, onStart, onOpen, onMicroRest, onMicro, onKind, onMore, still }: { still?: boolean; card: Card; onDone: () => void; onStart?: () => void; onOpen?: () => void; onMicroRest?: (minutes: number) => void; onMicro?: (id?: string) => void; onKind?: KindPick; onMore?: (top: number, bottom: number, right: number) => void }) {
   const th = useTheme();
   const [now, setNow] = useState(() => Date.now());
   const [micro, setMicro] = useState<Micro | null>(null);
@@ -53,15 +53,15 @@ export function NowCard({ card, onDone, onStart, onDelay, onOpen, onLater, onMic
   const p = mic ? Math.max(0, Math.min(1, (now - mic.startedAt) / (mic.endsAt - mic.startedAt))) : going ? Math.max(0, Math.min(1, (now - start) / (end - start))) : 0;
   const mins = Math.max(1, Math.round((going ? end - now : end - start) / 60000));
   const left = Math.max(1, Math.ceil(((mic?.endsAt ?? 0) - now) / 60000));
-  const moving = !going && !task.fixed && !card.gap && !!onLater;
+  const moving = !going && !task.fixed && !card.gap && !!onStart;
   // The foot's figure: the minutes left in a block under way, else its start time; the line beside it says the rest.
   // currents.html "In progress": "42" with "phút" beside it; what is left moves up to the meta line ("Đang làm · còn lại đến 15:00")
   const big = mic ? (micDone ? t("microFull", { n: MICRO_MIN }) : t("nMin", { n: left })) : going ? String(mins) : card.gap ? lenW(mins) : hhmm(start);
   const small = mic ? (micDone ? t("microSub") : t("until", { time: hhmm(mic.endsAt) })) : going ? t("minWord") : card.gap ? "" : t("nMin", { n: mins }); // the gap card keeps its foot to the length and the two buttons: "11h45p trống" crowded them out
   // an unscheduled offer says what it is due, not "next": "Hạn hôm nay 23:59"
   const due = card.gap && task.deadline !== undefined ? t("dueAt", { t: when(task.deadline, now).replace(/^(Hôm|Ngày)/, (c) => c.toLowerCase()) }) : undefined;
-  const doing = going && !mic && !over;
-  const label = over ? t("overLab", { time: hhmm(end) }) : doing ? t("leftUntil", { time: hhmm(end) }) : due ?? t(going || mic ? "doingNow" : "nextUp");
+  const doing = going && !mic;
+  const label = doing ? t("leftUntil", { time: hhmm(end) }) : due ?? t(going || mic ? "doingNow" : "nextUp");
   const moreAt = useRef<ComponentRef<typeof View>>(null);
   const pal = artOf(task);
   return (<>
@@ -75,42 +75,64 @@ export function NowCard({ card, onDone, onStart, onDelay, onOpen, onLater, onMic
         <Text style={[s.kind, { color: th.muted }]}>·</Text>
         <Text numberOfLines={1} style={[s.kind, { color: th.muted, flexShrink: 1 }]}>{label}</Text>
       </View>
-      {/* currents.css .prog: under way, a 3 px line under the meta shows the block (ink on an 18% ink track) */}
-      {(going || !!mic) && (
-        <View testID="fill" pointerEvents="none" accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 1, now: p }} style={[s.prog, { backgroundColor: th.dark ? "rgba(233,238,247,.18)" : "rgba(19,33,58,.18)" }]}>
-          <View style={[s.progFill, { backgroundColor: th.ink, width: `${Math.round(p * 100)}%` }]} />
-        </View>
-      )}
+      {(going || !!mic) ? <Marks p={p} len={mic ? mic.endsAt - mic.startedAt : end - start} hue={th.hue[pal]} />
+        : !card.gap && start > now && start - now <= 3600_000 && <Soon ms={start - now} />}
       <View style={s.foot}>
         <View style={s.bigRow}>
           <Rise text={big} style={[s.big, { color: th.ink }]} />
           {!!small && <Text numberOfLines={1} style={[s.small, { color: th.muted }]}>{small}</Text>}
         </View>
         <View style={s.acts}>
-          {over ? <>
-            <Pill solid icon="plus" label={t("overExtend")} a11y={t("overExtend")} onPress={onExtend} />
-            <Pill icon="sync" label={t("overMove")} a11y={t("overMove")} onPress={onLater} />
-          </> : <>
-            {/* mockups .acts: Để sau as the clock pill, Bắt đầu as the one round solid play button */}
-            {card.gap && onStart && <Pill icon="clock" label={t("laterBtn")} a11y={t("laterBtn")} onPress={onLater} />}
-            {/* under way: Để sau is gone; "⋯" holds Thêm giờ and Dừng, Xong stays the one solid button */}
+          <>
+            {/* mockups .acts: not begun, Xong as the outline pill (done early), Bắt đầu as the one round solid play button */}
+            {card.gap && onStart && <Pill icon="check" label={t("markDone")} a11y={t("markDone")} testID="nowDoneEarly" onPress={onDone} />}
+            {/* under way: "⋯" holds Thêm giờ and Dừng, Xong stays the one solid button */}
             {doing && !task.fixed && onMore && <View ref={moreAt} collapsable={false}><Pill iconOnly icon="more" a11y={t("moreActs")} testID="nowMore" onPress={() => moreAt.current?.measureInWindow((x, y, w, h) => onMore(y, y + h, x + w))} /></View>}
             {!moving && !micDone && (!task.fixed || !!card.gap) && (card.gap && onStart
-              ? <Pill solid iconOnly icon="play" a11y={t("startNow")} testID="nowStartEarly" onPress={onStart} />
+              ? <Pill solid iconOnly icon="play" a11y={t("startLab")} testID="nowStartEarly" onPress={onStart} />
               : <Pill solid icon="check" label={t("markDone")} a11y={t("markDone")} testID="nowDone" onPress={onDone} />)}
             {mic && micDone ? <>
               <Pill icon="clock" label={t("microRest")} a11y={t("microRest")} onPress={() => { saveMicro(null); onMicroRest?.(MICRO_MIN); }} />
               {onStart && <Pill solid icon="play" label={t("microGo")} a11y={t("microGo")} onPress={() => { saveMicro(null); onStart(); }} />}
             </> : <>
-              {moving && <Pill icon="clock" label={t("laterBtn")} a11y={t("laterBtn")} onPress={onLater} />}
+              {moving && <Pill icon="check" label={t("markDone")} a11y={t("markDone")} testID="nowDoneEarly" onPress={onDone} />}
               {moving && onStart && <Pill solid iconOnly icon="play" a11y={t("startLab")} testID="nowStart" onPress={onStart} />}
             </>}
-          </>}
+          </>
         </View>
       </View>
     </View>
-    {over && <Text style={[s.note, { color: th.muted }]}>{over.next ? t("overNext", { next: over.next.title, title: task.title }) : t("overStay", { title: task.title })}</Text>}
   </>);
+}
+
+// Time as marks, not a bar (currents-views "Marks"). Under way: one mark per slice of the block; the spent ones sink to a hairline,
+// what is left stands in ink, and the mark for now is taller in the kind's hue, so the row burns down from the left like a fuse.
+const MARKS_MAX = 30;
+function Marks({ p, len, hue }: { p: number; len: number; hue: string }) {
+  const th = useTheme();
+  const n = Math.max(6, Math.min(MARKS_MAX, Math.round(len / 300_000))); // a mark per 5 minutes, 6 to 30 of them
+  const gone = Math.min(n - 1, Math.floor(p * n));
+  return (
+    <View testID="fill" pointerEvents="none" accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 1, now: p }} style={s.marks}>
+      {Array.from({ length: n }, (_, i) => (
+        <View key={i} style={[s.mark, i < gone ? { height: 4, backgroundColor: th.dark ? "rgba(233,238,247,.22)" : "rgba(19,33,58,.2)" }
+          : i === gone ? [s.markNow, { backgroundColor: hue }, th.dark && { shadowColor: hue, shadowOpacity: 1, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } }]
+          : { backgroundColor: th.ink }]} />
+      ))}
+    </View>
+  );
+}
+
+// Coming up within the hour: one hollow dot per 5 minutes until the start, each going out as it passes; nothing to fill yet.
+function Soon({ ms }: { ms: number }) {
+  const th = useTheme();
+  const n = Math.max(1, Math.ceil(ms / 300_000));
+  return (
+    <View testID="soon" pointerEvents="none" accessible accessibilityLabel={t("startsIn", { n: Math.max(1, Math.round(ms / 60_000)) })} style={s.marks}>
+      {Array.from({ length: n }, (_, i) => <View key={i} style={[s.dotSoon, { borderColor: th.ink }]} />)}
+      <Text style={[s.soonT, { color: th.muted }]}>{t("startsIn", { n: Math.max(1, Math.round(ms / 60_000)) })}</Text>
+    </View>
+  );
 }
 
 // Pill (mockups/currents.css .pill): 52 high, 1 px line on the page, or the ink-filled .solid one; .icon-only is 52 wide.
@@ -158,6 +180,7 @@ function Rise({ text, style }: { text: string; style: object }) {
 }
 
 // Each new word fades in rising 4px (views.html "Day, listening").
+const HINTS = ["try1", "try2", "try3", "try4", "try5", "try6"] as const;
 const LINE = 34, MAX = LINE * 4; // transcript: four lines, then the oldest fades out at the top
 const wordIn = new Keyframe({ 0: { opacity: 0, transform: [{ translateY: 4 }] }, 100: { opacity: 1, transform: [{ translateY: 0 }], easing: EASE } }).duration(180);
 
@@ -166,6 +189,7 @@ const wordIn = new Keyframe({ 0: { opacity: 0, transform: [{ translateY: 4 }] },
 export function Live({ state, words = "", level }: { state: Exclude<HoldState, "idle">; words?: string; level?: SharedValue<number> }) {
   const th = useTheme();
   const [tall, setTall] = useState(false);
+  const [hint] = useState(() => t(HINTS[Math.floor(Date.now() / 1000) % HINTS.length]));
   const list = words.trim().split(/\s+/).filter(Boolean);
   return (
     <View style={s.live}>
@@ -178,6 +202,8 @@ export function Live({ state, words = "", level }: { state: Exclude<HoldState, "
         {tall && <View pointerEvents="none" style={[s.wordsFade, { backgroundImage: `linear-gradient(${th.bg}, ${th.bg}00)` }]} />}
       </View>
       <Text testID="listen-status" style={[s.status, { color: th.muted }]}>{t(state === "thinking" ? "thinking" : "listening")}</Text>
+      {/* Before the first word: one thing zen understands, a different one each take (commands are otherwise invisible) */}
+      {state === "listening" && !list.length && <Text testID="say-hint" style={[s.status, { color: th.muted, opacity: 0.7, marginTop: 6 }]}>{t("sayHint", { x: hint })}</Text>}
       <View pointerEvents="none" style={s.band}>
         <Current mode="wave" kind="plan" seed={7} level={level} />
       </View>
@@ -368,8 +394,11 @@ const s = StyleSheet.create({
   pillIcon: { width: 52, paddingHorizontal: 0, flexShrink: 0 }, // .pill.icon-only
   pillT: { fontSize: 16, lineHeight: 20, fontFamily: ff("500") },
   half: { flex: 1 }, // the moves pair: two pills share the row
-  prog: { marginTop: 12, height: 3, borderRadius: 3, overflow: "hidden" },
-  progFill: { height: 3 },
+  marks: { marginTop: 12, height: 16, flexDirection: "row", alignItems: "center", gap: 4 },
+  mark: { flex: 1, maxWidth: 6, height: 10, borderRadius: 2 },
+  markNow: { height: 16 },
+  dotSoon: { width: 7, height: 7, borderRadius: 4, borderWidth: 1.5 },
+  soonT: { marginLeft: 6, fontSize: 15, lineHeight: 20, fontFamily: ff("400") },
   rise: { flexDirection: "row", overflow: "hidden", marginVertical: -5 }, // pulls the taller line back to the old footprint
   // allowed: the moves story and the rebalance pair
   mv: { paddingVertical: 14 }, // .mv: 14 0; a hairline between rows
@@ -399,7 +428,6 @@ const s = StyleSheet.create({
   mvS: { marginTop: 2, fontSize: 16, fontFamily: ff("500") },
   mvX: { height: 36, paddingHorizontal: 12, borderRadius: 99, alignItems: "center", justifyContent: "center" },
   mvXT: { fontSize: 16, fontFamily: ff("500") },
-  note: { marginTop: 12, fontSize: 17, lineHeight: 23, fontFamily: ff("500") }, // calm.html: the caption under the card
   st: { flexDirection: "row", alignItems: "center", gap: 10 },
   steps: { position: "absolute", left: 24, right: 24, bottom: 150, gap: 10, zIndex: 7 }, // .steps
 });

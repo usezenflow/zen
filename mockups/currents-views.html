@@ -40,10 +40,10 @@
 .chk.on { background: var(--ok); color: var(--bg); box-shadow: none; }
 .quick { position: absolute; left: 16px; right: 16px; bottom: 30px; display: flex; gap: 10px; align-items: center; }
 .quick .in2 { flex: 1; height: 52px; border-radius: 99px; display: flex; align-items: center; gap: 10px; padding: 0 18px; font-size: 16px; color: var(--mute); background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); }
-.bars { display: grid; grid-template-columns: repeat(18, 1fr); align-items: end; gap: 4px; height: 84px; margin-top: 16px; }
-.bars i { border-radius: 4px; background: color-mix(in srgb, var(--k) 70%, transparent); }
-.night .bars i { box-shadow: 0 0 10px color-mix(in srgb, var(--k) 50%, transparent); }
-.axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--mute); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.wk { display: grid; grid-template-columns: 42px repeat(7, 1fr); gap: 3px; margin-top: 14px; font-size: 12px; font-weight: 500; color: var(--mute); }
+.wk b { font-weight: 500; text-align: center; }
+.wk span { text-align: left; }
+.wk i { height: 20px; border-radius: 5px; background: var(--k); }
 .mv { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 14px 0; }
 .mv + .mv { border-top: 1px solid var(--line); }
 .mv .when { font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
@@ -57,7 +57,7 @@
 <body>
 <div class="page">
   <h1>Views and detail</h1>
-  <p class="lede">The rest of the app in the new worlds: week and month, a task in detail, Nhịp, what zen moved, the "which one" sheet, marks and fees. Same rules as home: paper or deep sea, ink as the only action colour, colour only for kinds of task.</p>
+  <p class="lede">The rest of the app in the new worlds: week and month, a task in detail, Mặt hồ, what zen moved, the "which one" sheet, marks and fees. Same rules as home: paper or deep sea, ink as the only action colour, colour only for kinds of task.</p>
   <div class="nav"><a href="currents.html">Marks, type, home</a><a class="on" href="currents-views.html">Views and detail</a><a href="currents-settings.html">Settings</a></div>
   <div class="switch"><button data-w="ink">Ink water</button><button data-w="night">Night current</button></div>
   <div class="row" id="g"></div>
@@ -65,7 +65,7 @@
 <script src="currents.js"></script>
 <script>
 const hdr = (hi, h, right = `<span class="o" data-i="search"></span><span class="o" data-i="gear"></span>`) => `<div class="top"><div><div class="hi">${hi}</div><div class="h">${h}</div></div><div class="btns">${right}</div></div>`;
-const tabs = (on) => `<div class="tabs"><div class="tl">${["Ngày", "Tuần", "Tháng"].map((t) => `<span class="${t === on ? "on" : ""}">${t}</span>`).join("")}</div><span class="mind" style="${on === "" ? "background:var(--ink);color:var(--on);border-color:transparent" : ""}"><span data-mark="serpent" data-c="current" data-s="18"></span>Nhịp</span></div>`;
+const tabs = (on) => `<div class="tabs"><div class="tl">${["Ngày", "Tuần", "Tháng"].map((t) => `<span class="${t === on ? "on" : ""}">${t}</span>`).join("")}</div><span class="mind" style="${on === "" ? "background:var(--ink);color:var(--on);border-color:transparent" : ""}"><span data-mark="serpent" data-c="current" data-s="18"></span>Mặt hồ</span></div>`;
 const bar = (right = "") => `<div class="bar"><span class="o" data-i="back" aria-label="Quay lại"></span><span class="btns">${right}</span></div>`;
 const it = (k, tm, tt, ts) => `<div class="it" style="--k:var(--k-${k})"><span class="dot"></span><span class="tm">${tm}</span><div><div class="tt">${tt}</div><div class="ts">${ts}</div></div></div>`;
 const hold = `<div class="fade"></div><div class="hold"><span class="mic" data-i="mic" data-s="28"></span><span class="hl">Giữ để nói</span></div>`;
@@ -120,13 +120,15 @@ const exam = `${SB}<div class="pad">${bar(`<span class="o" data-i="more"></span>
   <div class="grp-h">Ôn thi · 3 buổi, buổi cuối nhẹ nhất</div>
   <div class="path"><svg class="trail"></svg>${it("prep", "T7 28", "Ôn chương 3", "14:00 · 1 giờ")}${it("prep", "T2 30", "Ôn chương 4 và 5", "16:00 · 1 giờ 30")}${it("prep", "T4 2", "Làm đề cũ", "19:30 · 45 phút")}</div></div>`;
 
-// Nhịp: who you are by the clock, what zen learned, what you told it.
+// Mặt hồ: who you are by the week (weekday x part of the day; the title reads the same grid), what zen learned, what you told it.
 const owl = `<svg width="52" height="52" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"><circle cx="36" cy="46" r="13"/><circle cx="64" cy="46" r="13"/><path d="M44 66 L50 76 L56 66"/><path d="M22 28 L36 34 M78 28 L64 34"/><circle cx="36" cy="46" r="3" fill="var(--koi)" stroke="none"/><circle cx="64" cy="46" r="3" fill="var(--koi)" stroke="none"/></svg>`;
-const BARS = [1, 2, 2, 3, 4, 3, 2, 3, 4, 5, 4, 5, 7, 9, 10, 8, 6, 3];
-const rhythm = `${SB}<div class="pad">${hdr("Tuần này", "Nhịp", `<span class="o" data-i="gear"></span>`)}${tabs("")}
+// rows: Sáng, Trưa, Chiều, Tối; columns T2..CN; 1 = yours (the full cells the title names)
+const WK = [[0.3, 0.2, 0.3, 0.1, 0.2, 0.4, 0.2], [0.1, 0.2, 0.1, 0.2, 0.1, 0.3, 0.2], [0.4, 0.5, 0.3, 0.5, 0.4, 0.2, 0.1], [1, 0.6, 1, 0.7, 1, 0.3, 0.4]];
+const wkGrid = `<div class="wk" style="--k:var(--k-night)"><span></span>${["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((d) => `<b>${d}</b>`).join("")}${["Sáng", "Trưa", "Chiều", "Tối"].map((p, r) => `<span>${p}</span>${WK[r].map((v) => `<i style="opacity:${v === 1 ? 1 : 0.15 + 0.75 * v}"></i>`).join("")}`).join("")}</div>`;
+const rhythm = `${SB}<div class="pad">${hdr("Tuần này", "Mặt hồ", `<span class="o" data-i="gear"></span>`)}${tabs("")}
   <div class="art" style="margin-top:18px;height:236px"><canvas data-art="band" data-kind="night" data-seed="6"></canvas>
-    <div class="in"><div style="display:flex;align-items:center;gap:14px"><span style="color:var(--ink)">${owl}</span><div><div class="t" style="font-size:26px">Bạn là cú đêm</div><div class="mt" style="margin-top:2px">Xong nhiều nhất sau 20:00</div></div></div>
-      <div class="bars" style="--k:var(--k-night)">${BARS.map((v) => `<i style="height:${v * 10}%"></i>`).join("")}</div><div class="axis"><span>6</span><span>12</span><span>18</span><span>23</span></div></div></div>
+    <div class="in"><div style="display:flex;align-items:center;gap:14px"><span style="color:var(--ink)">${owl}</span><div><div class="t" style="font-size:26px">Bạn là cú đêm</div><div class="mt" style="margin-top:2px">Nhất là T2, T4, T6</div></div></div>
+      ${wkGrid}</div></div>
   <div class="grp-h">zen đã học</div>
   <div class="grp">
     <div class="rw noico"><span class="lbl">“CTDL” là Cấu trúc dữ liệu<small>Bạn sửa hai lần</small></span><span class="v">Quên</span></div>
@@ -188,7 +190,20 @@ const created = `${SB}<div class="toast"><canvas data-art="toast" data-kind="pre
   <div class="pad">${hdr("Chào bạn", "Thứ Bảy, 28/11")}${tabs("Ngày")}
   <div class="art now"><canvas data-art="now" data-kind="lecture" data-seed="3"></canvas>
     <div class="in"><div class="t">Ôn chương 3<br>Cấu trúc dữ liệu</div><div class="mt"><span class="kind" style="--k:var(--k-lecture)">Ôn thi</span><span>·</span><span>14:00 đến 15:00</span></div>
-      <div class="foot"><div class="big">42<small>phút</small></div><div class="acts"><span class="pill"><span data-i="clock" data-s="18"></span>Để sau</span><span class="pill solid icon-only" data-i="play" data-s="22" aria-label="Bắt đầu"></span></div></div></div></div></div>${hold}`;
+      <div class="foot"><div class="big">42<small>phút</small></div><div class="acts"><span class="pill"><span data-i="check" data-s="18"></span>Xong</span><span class="pill solid icon-only" data-i="play" data-s="22" aria-label="Bắt đầu"></span></div></div></div></div></div>${hold}`;
+
+// Quá giờ: Báo cáo ran 11:04–14:04 unticked. It never holds the card; the card is what runs now, and the overdue block waits in a dashed box
+// under the day with Bắt đầu (runs it from now) and Xong. Nothing is owed: left alone it simply stays past.
+const overdue = `${SB}<div class="pad">${hdr("Chào bạn", "Thứ Bảy, 28/11")}${tabs("Ngày")}
+  <div class="art now"><canvas data-art="now" data-kind="lecture" data-seed="3"></canvas>
+    <div class="in"><div class="t">Code B-tree</div><div class="mt"><span class="kind" style="--k:var(--k-lecture)">Đang làm</span><span>·</span><span>còn lại đến 18:00</span></div>
+      <div class="marks" style="--k:var(--k-lecture)">${'<i class="gone"></i>'.repeat(4)}<i class="now"></i>${"<i></i>".repeat(25)}</div>
+      <div class="foot"><div class="big">192<small>phút</small></div><div class="acts"><span class="pill icon-only" data-i="more" aria-label="Thêm giờ, dừng"></span><span class="pill solid"><span data-i="check" data-s="18"></span>Xong</span></div></div></div></div>
+  <div class="sec">Sau đó</div>
+  <div class="path"><svg class="trail"></svg>${it("lecture", "18:30", "Code B-tree", "Buổi 2 · 2 giờ")}${it("plan", "20:30", "Đọc code outline", "45 phút")}</div>
+  <div class="sec" style="margin-top:28px">Quá giờ</div>
+  <div class="over"><div class="it" style="--k:var(--k-assignment)"><span class="dot"></span><span class="tm">11:04</span><div><div class="tt">Báo cáo cuối kỳ</div><div class="ts">Hết giờ lúc 14:04</div></div>
+    <div class="ob"><span data-i="play" data-s="16" aria-label="Bắt đầu"></span><span class="solid" data-i="check" data-s="16" aria-label="Xong"></span></div></div></div></div>${hold}`;
 
 // States in place: the day's last task done (Swallow) and marks loading (Coil).
 const allDone = `${SB}<div class="pad">${hdr("Chào bạn", "Thứ Bảy, 28/11")}${tabs("Ngày")}
@@ -205,9 +220,10 @@ gallery(document.getElementById("g"), [
   { html: month, label: "<b>Month.</b> Today filled, the chosen day ringed, up to three kind dots a day; that day's path below." },
   { html: detail, label: "<b>Detail, assignment in sittings.</b> Each sitting ticks off on its own; Sửa nhanh takes a sentence." },
   { html: exam, label: "<b>Detail, exam.</b> The time is the school's and locked; zen plans lighter prep toward the day." },
-  { html: rhythm, label: "<b>Nhịp.</b> Who you are by the clock, what zen learned (each can be forgotten), and what you told it." },
+  { html: rhythm, label: "<b>Mặt hồ.</b> Who you are by the week (one grid, weekday by part of the day), what zen learned (each can be forgotten), and what you told it." },
   { html: moves, label: "<b>What zen moved.</b> The story replaces the card: old time struck, new time, one reason each." },
   { html: ask, label: "<b>Which one.</b> A sheet at thumb height; numbered, so “cái 1” works by voice. 1 / 2 means another question follows." },
+  { html: overdue, label: "<b>Quá giờ.</b> A block that ran out unticked never takes the card: the card is what runs now. The overdue one waits in a dashed box under the day, its time in seal, with Bắt đầu and Xong at its edge. Nothing is owed; there is no Để sau." },
   { html: created, label: "<b>Created.</b> A glass toast says what landed and when; the task's current runs faintly through it. Hoàn tác takes it back." },
   { html: marks, label: "<b>Marks.</b> One number on the card, then each term with its average. The circle refreshes from the school." },
   { html: allDone, label: "<b>All done.</b> The card becomes the Swallow, lifting once; the day's done tasks sit below." },

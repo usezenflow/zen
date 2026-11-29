@@ -185,9 +185,13 @@ export function parse(raw: string, now: number): Query {
 
 const minuteOf = (ms: number) => { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); };
 
+// A task's folded words, once per task object: a search scans every task per query, and a refresh hands over new objects anyway.
+const hays = new WeakMap<Task, string[]>();
+const hayOf = (x: Task) => { let h = hays.get(x); if (!h) hays.set(x, (h = [x.title, x.course, x.location, x.teacher].filter(Boolean).flatMap((s) => words(s!).map((w) => w.w)))); return h; };
+
 /** Does `x` pass every filter and hit every word? */
 export function matches(x: Task, q: Query, now: number): boolean {
-  const hay = [x.title, x.course, x.location, x.teacher].filter(Boolean).flatMap((s) => words(s!).map((w) => w.w)), ty = typeOf(x);
+  const hay = hayOf(x), ty = typeOf(x);
   if (q.types.length && !q.types.some((c) => c.type === ty || (c.type === "exam" && ty === "exam_prep") || (c.type === "assignment" && ty === "assignment_prep") || c.words.every((w) => whole(w, hay).length))) return false;
   if (q.status === "live" && x.doneAt) return false;
   if (q.status === "done" && !x.doneAt) return false;
@@ -281,7 +285,8 @@ export type Suggestion = { q: string; name?: string }; // name: the course a sho
 export function suggest(tasks: Task[], now: number): Suggestion[] {
   const open = tasks.filter((x) => !x.deletedAt && !x.doneAt && x.start !== undefined && x.start >= startOfDay(now));
   const first = (xs: Task[], f: (x: Task) => number) => [...xs].sort((a, b) => f(a) - f(b))[0];
-  const n = (q: string) => found(tasks, parse(q, now), now).reduce((a, g) => a + g.xs.length, 0);
+  const counts = new Map<string, number>(); // each candidate is counted once: the sort below asks again and again
+  const n = (q: string) => { let k = counts.get(q); if (k === undefined) counts.set(q, (k = found(tasks, parse(q, now), now).reduce((a, g) => a + g.xs.length, 0))); return k; };
   const mon = mondayOf(now);
   const week = (ms: number) => (ms < addDays(mon, 7) ? "tuần này" : "tuần sau");
   // Courses are named from timetable rows (lectures, exams), never from LMS course text, which teachers type and misspell.

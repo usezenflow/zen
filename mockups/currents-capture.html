@@ -89,7 +89,7 @@ const it = (k, tm, tt, ts) => `<div class="it" style="--k:var(--k-${k})"><span c
 const day = `${SB}<div class="pad">${hdr}${tabs}
   <div class="art now"><canvas data-art="now" data-kind="lecture" data-seed="3"></canvas>
     <div class="in"><div class="t">Ôn chương 3<br>Cấu trúc dữ liệu</div><div class="mt"><span class="kind" style="--k:var(--k-lecture)">Ôn thi</span><span>·</span><span>14:00 đến 15:00</span></div>
-      <div class="foot"><div class="big">42<small>phút</small></div><div class="acts"><span class="pill"><span data-i="clock" data-s="18"></span>Để sau</span><span class="pill solid icon-only" data-i="play" data-s="22" aria-label="Bắt đầu"></span></div></div></div></div>
+      <div class="foot"><div class="big">42<small>phút</small></div><div class="acts"><span class="pill"><span data-i="check" data-s="18"></span>Xong</span><span class="pill solid icon-only" data-i="play" data-s="22" aria-label="Bắt đầu"></span></div></div></div></div>
   <div class="sec">Sau đó</div>
   <div class="path"><svg class="trail"></svg>${it("assignment", "15:30", "Viết báo cáo nhóm", "Bài tập · 1 giờ 30")}${it("clay", "17:30", "Chạy bộ quanh hồ", "Bản thân · 40 phút")}${it("plan", "19:30", "Học tiếng Anh", "Kế hoạch · 45 phút")}</div></div>`;
 const dock = (label, st = "") => `<div class="fade"></div><div class="hold" style="z-index:8">${st === "think" ? `<span class="mic"><span data-mark="wake" data-c="current" data-s="44"></span></span>` : `<span class="mic ${st}" data-i="mic" data-s="28"></span>`}<span class="hl">${label}</span></div>`;

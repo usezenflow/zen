@@ -35,12 +35,12 @@ export function nudgesOf(tasks: Task[], now: number): Nudge[] {
     .slice(0, MAX);
 }
 
-/** The start nudge offers Bắt đầu (opens the app) or Để sau. The end-of-day question has no buttons: it opens the app, where each block is ticked. */
+/** The start nudge offers Bắt đầu (opens the app) or Xong (done early, in the background). The end-of-day question has no buttons: it opens the app, where each block is ticked. */
 export async function registerNudgeCategories() {
   if (Platform.OS === "web") return;
   await Notifications.setNotificationCategoryAsync(START_CAT, [
     { identifier: "start", buttonTitle: t("startLab"), options: { opensAppToForeground: true } },
-    { identifier: "later", buttonTitle: t("laterAfter"), options: { opensAppToForeground: false } },
+    { identifier: "done", buttonTitle: t("markDone"), options: { opensAppToForeground: false } },
   ]);
 }
 

@@ -241,7 +241,7 @@ const overrun = toast("<b>Đọc sách</b> đã quá giờ", "Xong chưa?", [["�
   <div class="list" style="margin-top:6px">${row("13:30", "Cơ sở dữ liệu", "lecture", "A2.104")}${row("14:00", "Đọc sách", "plan")}${row("17:30", "Ôn Giải tích", "plan")}</div>`;
 
 // 7q: the start nudge on the lock screen: two big actions, no app opening needed.
-const nudge = `<div class="ntf"><small>Zen · bây giờ</small><b>Đọc sách, chỉ cần 2p đầu</b><div class="acts"><span>Bắt đầu</span><span>Để sau</span></div></div>`;
+const nudge = `<div class="ntf"><small>Zen · bây giờ</small><b>Đọc sách, chỉ cần 2p đầu</b><div class="acts"><span>Bắt đầu</span><span>Xong</span></div></div>`;
 
 // 8. Long-press a moved row: put it back, take the other good time, or pin it.
 const back = `${head("T3", "17/11", "3 việc, 1 tiết học")}${tabs("Ngày")}
@@ -564,7 +564,7 @@ mount([
   { tag: "7n. The day's leftovers", sub: "At 21:30 what is still undone moves to tomorrow after 9h instead of rotting in the past. One toast; Hoàn tác brings the whole sweep back.", html: chrome(sweep) },
   { tag: "7o. A full day", sub: "When the day holds more than it fits, the lightest piece goes to tomorrow afternoon without you dragging anything.", html: chrome(packed) },
   { tag: "7p. Past its time", sub: "A block ends and nothing is ticked: one calm question, “Xong chưa?”, with Xong or Để sau (a notification; on Android also this toast when the app opens). Nothing moves by itself. Để sau moves it to the next part of a day.", html: chrome(overrun) },
-  { tag: "7q. The start nudge", sub: "At the start time the notification offers Bắt đầu (the first 2p) or Để sau. Để sau moves it to a later part of the day.", html: chrome(nudge) },
+  { tag: "7q. The start nudge", sub: "At the start time the notification offers Bắt đầu (the first 2p) or Xong (done early, without opening the app). There is no Để sau.", html: chrome(nudge) },
   { tag: "8. Put it back", sub: "Long-press a moved row. Back to the old time, the other good time, or pin it. The first two teach the model, the same as changing the time by hand; pinning just holds it.", html: chrome(back) },
   { tag: "9. Heads up", sub: "After a re-plan, a due date that cannot be met in free time shows on today's list: how much work is left and how much time is free. Each pill pushes one other flexible task to after that due date, longest first; each pill is a full-width block, the task name on the left (one too long ends in an ellipsis) and its day on the right, so every pill shares both edges. One tap applies. Tapping the words opens the task. The card shows only while it is true: real shortfall, the task still open; a task late by its own pin with time to spare raises none.", html: chrome(heads) },
   { tag: "10. A rule, said once", sub: "“Tối thứ sáu để trống nhé.” Zen repeats it in its own words and names the first task it moved to keep it. The week shows the kept evening as a striped block; the day shows it with its words and hours.", html: chrome(rule) },

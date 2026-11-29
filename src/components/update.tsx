@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Svg, { Circle } from "react-native-svg";
-import { AppState, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppState, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Mark } from "@/components/animals";
 import { Tap } from "@/components/tap";
@@ -16,7 +16,7 @@ export type Dlg = { kind: "update"; update: Update } | { kind: "new"; version: s
 
 /** settings.html Update sheet: a bottom sheet over a dimmed screen (.sheet). Modal so it also sits above the settings screen. */
 export function UpdateDialog({ d, onClose }: { d: Dlg; onClose: () => void }) {
-  const th = useTheme(), ins = useSafeAreaInsets();
+  const th = useTheme(), ins = useSafeAreaInsets(), win = useWindowDimensions();
   const up = d.kind === "update";
   // the download runs behind: the sheet closes at once and the top toast shows the ring (DownloadToast)
   const go = (via?: "altstore") => { if (up) void (via ? install(d.update, via) : install(d.update)); onClose(); };
@@ -27,13 +27,13 @@ export function UpdateDialog({ d, onClose }: { d: Dlg; onClose: () => void }) {
       <View style={[s.scrim, { backgroundColor: th.dark ? "rgba(0,0,0,.55)" : "rgba(19,33,58,.22)" }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("close")} />
         {/* A long changelog scrolls inside the sheet; the buttons always stay on screen */}
-        <View style={[s.sheet, { backgroundColor: th.bg, paddingBottom: 38 + ins.bottom, boxShadow: th.dark ? "0 -1px 0 #1a2232, 0 -20px 40px rgba(0,0,0,.6)" : "0 -10px 30px rgba(0,0,0,.18)" }]} accessibilityViewIsModal>
+        <View style={[s.sheet, { maxHeight: win.height - ins.top - 24, width: win.width, backgroundColor: th.bg, paddingBottom: 38 + ins.bottom, boxShadow: th.dark ? "0 -1px 0 #1a2232, 0 -20px 40px rgba(0,0,0,.6)" : "0 -10px 30px rgba(0,0,0,.18)" }]} accessibilityViewIsModal>
           <View style={[s.grab, { backgroundColor: th.line }]} />
           <View style={s.labRow}><Mark kind="serpent" size={20} /><Text style={[s.lab, { color: th.muted }]}>{t(up ? "newVersion" : "whatsNew")}</Text></View>
           <Text style={[s.h, { color: th.ink }]}>zen {up ? d.update.version : d.version}</Text>
           <ScrollView style={s.list} contentContainerStyle={s.listIn} showsVerticalScrollIndicator>
             {(up ? d.update.notes : d.notes).map((n, i) => (
-              <View key={i} style={s.li}><View style={[s.dot, { backgroundColor: th.muted }]} /><Text style={[s.note, { color: th.ink, flex: 1 }]}>{n}</Text></View>
+              <View key={i} style={s.li}><View style={[s.dot, { backgroundColor: th.muted }]} /><Text style={[s.note, { color: th.ink, flex: 1, minWidth: 0 }]}>{n}</Text></View>
             ))}
           </ScrollView>
           <Tap onPress={() => go()} style={[s.btn, { backgroundColor: th.ink }]} accessibilityRole="button">

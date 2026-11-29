@@ -63,7 +63,10 @@ export function Toast({ text, sub, onAction, actionLabel, onAlt, altLabel, altPl
     {/* the float: the shadow sits on this outer view, since the glass body clips its own corners */}
     <Animated.View entering={toastIn} exiting={toastOut} style={[s.toast, { shadowColor: th.dark ? "#000" : "#13213a", shadowOpacity: th.dark ? 0.8 : 0.45 }]}>
       {/* with an alternative pill the actions drop to their own full-width row under the text; text-only actions stay on the one row */}
-      <View style={[s.body, alt && s.bodyStack, { borderColor: th.dark ? "rgba(255, 255, 255, 0.1)" : "rgba(255, 255, 255, 0.7)" }]}>
+      {/* VoiceOver / TalkBack: the action and the dismiss are actions on the toast itself (escape is the two-finger scrub) */}
+      <View accessible={false} accessibilityActions={[...(onAction ? [{ name: "activate", label: actionLabel ?? t("undo") }] : []), ...(onDismiss ? [{ name: "escape" }, { name: "dismiss", label: t("close") }] : [])]}
+        onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === "activate") onAction?.(); else onDismiss?.(); }}
+        style={[s.body, alt && s.bodyStack, { borderColor: th.dark ? "rgba(255, 255, 255, 0.1)" : "rgba(255, 255, 255, 0.7)" }]}>
         <BlurView intensity={40} tint={th.dark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: glass }]} />
         <Current mode="toast" kind={tileArt} seed={2} style={{ opacity: 0.35 }} />

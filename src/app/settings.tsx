@@ -149,7 +149,7 @@ function Keywords({ area, areas, onChange }: { area: Area; areas: Area[]; onChan
           <Text style={[s.chipIn, { opacity: 0 }]} numberOfLines={1} importantForAccessibility="no-hide-descendants">{draft || t("areaAddWord")}</Text>
           <TextInput value={draft} onChangeText={onText} onSubmitEditing={() => commit(draft)} onBlur={() => commit(draft)} blurOnSubmit={false}
             placeholder={t("areaAddWord")} placeholderTextColor={th.muted} accessibilityLabel={t("areaAddWord")} returnKeyType="done"
-            style={[s.chipIn, StyleSheet.absoluteFill, { color: th.ink, left: 14, right: 14 }]} />
+            style={[s.chipIn, StyleSheet.absoluteFill, { color: th.ink, left: 31, right: 12 }]} /* past the plus: 12 padding + 13 icon + 6 gap */ />
         </View>
       )}
     </View>
@@ -199,7 +199,7 @@ function Areas({ areas, tasks, now, onSave }: { areas: Area[]; tasks: Task[]; no
                 <Step value={target} onChange={(v) => put(a.id, { targetPct: v })} />
               </View>
               {/* currents-settings .share: 1.6% of bar per point (full near 60%), the fill in the area's colour, the 2x16 tick at the target. */}
-              <View style={[s.share, { backgroundColor: th.chip }]}>
+              <View style={[s.share, { backgroundColor: th.line }]}>
                 <View style={[s.fill, { width: `${Math.min(60, sh * 100) * 1.6}%`, backgroundColor: dot }, th.dark && { shadowColor: dot, shadowOpacity: 1, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } }]} />
                 <View style={[s.tick, { left: `${Math.min(98, target * 1.6)}%`, backgroundColor: th.ink }]} />
               </View>
@@ -264,7 +264,7 @@ export default function Settings() {
   const [mode, setMode] = useState<Mode>("system");
   const [first, setFirst] = useState<"load" | "err" | null>(null); // logo.html: the first school sync, or its failure
   const [id, setId] = useState("");
-  const [on, setOn] = useState(false);
+  const [on, setOn] = useState<boolean>(); // undefined until the creds load: the connect form must not flash first
   const [has, setHas] = useState({ portal: false, lms: false }); // which accounts are connected
   const [bad, setBad] = useState<Login | null>(null);
   const [times, setTimes] = useState<Partial<Record<Part, number | null>>>({});
@@ -411,12 +411,12 @@ export default function Settings() {
         <Grp>
           <Row icon="school" label={t("campusCard")} right={<><Val tone={bad ? "err" : on ? "ok" : undefined}>{bad ? t("campusNeedPw") : on ? t("connected") : t("campusOff")}</Val><Icon name="right" size={18} color={th.muted} /></>} onPress={() => setPage("school")} />
         </Grp>
-        {!on && <Text style={[s.exp, s.footN, { color: th.muted }]}>{t("campusOptional")}</Text>}
+        {on === false && <Text style={[s.exp, s.footN, { color: th.muted }]}>{t("campusOptional")}</Text>}
         </>}
         {page === "school" && <Text style={[s.exp, { color: th.muted }]}>{t("campusLede")}</Text>}
 
         {/* Online (timetable, exams, marks) and LMS (assignments) are separate sections: each connects, syncs and disconnects on its own. */}
-        {page === "school" && !on && (
+        {page === "school" && on === false && (
           <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide} style={{ marginTop: 16 }}>
             {true && <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide}><ConnectForm initialId={id} onResult={done} onFirst={setFirst} /></Animated.View>}
           </Animated.View>

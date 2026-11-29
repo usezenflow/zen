@@ -33,10 +33,11 @@ export function widgetData(tasks: Task[], now: number, art: WidgetData["art"] = 
     const s = nextToday.start!, e = nextToday.end!, going = s <= now, to = going ? e : s;
     const mins = Math.max(1, Math.round((to - now) / MIN)), left = t("nMin", { n: mins });
     next = {
-      id: nextToday.id, title: nextToday.title, type: widgetArt(nextToday), label: t("nextUp"),
+      id: nextToday.id, title: nextToday.title, type: widgetArt(nextToday), label: t(going ? "doingNow" : "nextUp"),
       big: left, small: t("until", { time: hhmm(to) }), mins: `${mins}′`, at: hhmm(s),
-      // Running: the share done. Upcoming: the last half hour drains to the start (10 min left ≈ the mockup's 35%).
-      fill: going ? Math.min(1, (now - s) / (e - s)) : Math.min(1, (s - now) / (30 * MIN)),
+      // The meter is time left, never a share done: running, the block drains to empty at its end; upcoming, it charges over the last
+      // hour to the start (empty more than an hour out). It once drained the last half hour only, so anything further read as full.
+      fill: going ? Math.max(0, (e - now) / (e - s)) : Math.max(0, 1 - (s - now) / (60 * MIN)),
       rect: `${hhmm(s)}, còn ${left}`, left: `còn ${left}`, url: url(nextToday.id),
     };
   }

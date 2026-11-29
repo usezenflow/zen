@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { TimeDial, type Anchor } from "./dial";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { Extrapolation, interpolate, interpolateColor, useAnimatedStyle, useSharedValue, withSequence, withTiming, type SharedValue } from "react-native-reanimated";
@@ -77,7 +77,7 @@ function Over({ n }: { n: number }) {
   return n ? <Text style={[s.sup, { color: th.pick }]}>{n > 0 ? `+${n}` : `${n}`}</Text> : null;
 }
 
-export function Row({ task, now, done, allDay, sub: subOver, lead, trail, ghost, tm, hl, lifted, onHold, onDelete, onSeries, onToggle, onTitle, onTime, onEnd, onOpen, drag, on }: {
+export function Row({ task, now, done, allDay, sub: subOver, lead, trail, ghost, tm, hl, lifted, onHold, onDelete, onSeries, onToggle, onTitle, onTime, onEnd, onOpen, drag, on, end }: {
   task: Task; now: number; first?: boolean; done?: boolean; allDay?: boolean; sub?: string; trail?: string; ghost?: boolean; tm?: string; hl?: Query; // hl: a search query, its matches tinted
   /** A step number in its own column, between the box and the title (an ordered outline). */
   lead?: string;
@@ -85,6 +85,8 @@ export function Row({ task, now, done, allDay, sub: subOver, lead, trail, ghost,
   lifted?: boolean; onHold?: (bottom: number, top: number) => void;
   onDelete?: () => void; onSeries?: (bottom: number, top: number) => void; // swipe right: plain task deletes, series asks where the menu goes
   onToggle: () => void; onTitle: (title: string) => void; onTime: (at: Date) => void; onEnd?: (at: Date) => void; onOpen: () => void; drag?: Drag; on?: number /* the list's day, for the start's -1 */;
+  /** Buttons at the row's right edge, centred on it (the "Quá giờ" rows' Bắt đầu and Xong). */
+  end?: ReactNode;
 }) {
   const th = useTheme();
   const [editing, setEditing] = useState(false);
@@ -195,7 +197,14 @@ export function Row({ task, now, done, allDay, sub: subOver, lead, trail, ghost,
     </View>
   );
   const body = (
-    <Tap variant="row" onPress={picking ? undefined : onOpen} onLongPress={longPress} delayLongPress={350} style={[s.r, (ghost || unset) && { opacity: unset ? 0.55 : 0.45 }]}>
+    <Tap variant="row" onPress={picking ? undefined : onOpen} onLongPress={longPress} delayLongPress={350}
+      // VoiceOver / TalkBack reach the hold menu and the swipe as actions: neither gesture exists for them
+      accessibilityActions={[...(onHold ? [{ name: "longpress", label: t("rowMore") }] : []), ...(onDelete && !allDay ? [{ name: "delete", label: t("delete") }] : [])]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === "longpress") hold();
+        else if (e.nativeEvent.actionName === "delete") { if (series) holdBox.current?.measureInWindow((_x, y, _w, h) => onSeries?.(y + h, y)); else onDelete?.(); }
+      }}
+      style={[s.r, (ghost || unset) && { opacity: unset ? 0.55 : 0.45 }]}>
       {/* currents.css .it: the dot first, centred at 11 on the day's trail, then the time at 26, the title at 84 */}
       <View style={s.slot}>
       {ghost ? (
@@ -240,6 +249,7 @@ export function Row({ task, now, done, allDay, sub: subOver, lead, trail, ghost,
           </Pressable>
         )}
       </Animated.View>
+      {end}
       {task.start !== undefined && <TimeDial open={dial === "start"} anchor={anchor} value={new Date(task.start)} past onChange={onTime} onClose={() => setDial(undefined)} />}
       {task.start !== undefined && task.end !== undefined && onEnd && <TimeDial open={dial === "end"} anchor={anchor} value={new Date(task.end)} past onChange={onEnd} /* an end before the start rolls to the next day: +1 */ onClose={() => setDial(undefined)} />}
     </Tap>

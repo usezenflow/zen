@@ -13,11 +13,12 @@ async function migrateVecs(d: SQLite.SQLiteDatabase) {
   const v = await d.getFirstAsync<{ value: string }>("SELECT value FROM kv WHERE key='vec.version'");
   if (v?.value === VEC_VERSION) return;
   await d.withTransactionAsync(async () => {
-    const rows = await d.getAllAsync<{ id: string; title: string }>("SELECT id, title FROM tasks");
-    for (const r of rows) {
-      const vec = embed(r.title);
-      await d.runAsync("UPDATE tasks SET vec=? WHERE id=?", [new Uint8Array(vec.buffer), r.id]);
-    }
+    const rows = await d.getAllAsync<{ title: string }>("SELECT DISTINCT title FROM tasks");
+    // One embed and one write per distinct title: a synced term repeats a few lecture titles thousands of times, and this runs at the first open after an update.
+    const st = await d.prepareAsync("UPDATE tasks SET vec=? WHERE title IS ?");
+    try {
+      for (const r of rows) await st.executeAsync([new Uint8Array(embed(r.title ?? "").buffer), r.title]);
+    } finally { await st.finalizeAsync(); }
     const m = await d.getFirstAsync<{ json: string }>("SELECT json FROM model WHERE key='planner'");
     if (m) {
       const j = JSON.parse(m.json);

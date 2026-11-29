@@ -86,7 +86,7 @@ describe("repeats", () => {
 describe("inferred and whereOf", () => {
   const act = (over: Partial<Action>): Action => ({ op: "create", title: "Gym", ...over });
   it("says only what was worked out beyond the words", () => {
-    expect(inferred([act({ effortMinutes: 60, effortGuessed: true })])).toBe(t("understood", { what: "1h" }));
+    expect(inferred([act({ effortMinutes: 60, effortGuessed: true })])).toBe("Mình tự đoán: dài khoảng 1h"); // the length it is, never "thêm"
     expect(inferred([act({ effortMinutes: 90 })], "3 buổi · Hạn T6")).toBe(t("understood", { what: "3 buổi · Hạn T6" }));
     expect(inferred([act({ effortMinutes: 90 })])).toBeUndefined(); // the length was said: nothing inferred
   });

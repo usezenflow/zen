@@ -28,7 +28,7 @@ const all = (e: El, ok: (x: El) => boolean): El[] => [...(ok(e) ? [e] : []), ...
 const find = (n: string, ok: (x: El) => boolean, i = 0) => all(cell(n, i) as unknown as El, ok);
 /** Type dots under a cell: flat 5×5 views (.dots). */
 const dots = (n: string, i = 0) => find(n, (x) => flat(x)?.width === 5 && flat(x)?.height === 5, i);
-const stripes = (n: string) => find(n, (x) => String(x.type).includes("Pattern"));
+const stripes = (n: string) => find(n, (x) => String(x.type).includes("Path") /* the diagonal stripes, one path (week.tsx Stripes) */);
 
 it("shows weekday headers and tapping a day selects its local midnight", async () => {
   const p = await show();

@@ -93,8 +93,9 @@ const row = (tm, title, type, st = "", check = type === "plan" || type === "assi
 };
 const meter = (p, big, small) => `<div class="meter"><span class="cap2" style="--p:${p}"><i></i></span><div><div class="big">${big}</div><div class="small">${small}</div></div></div>`;
 
-// Small: the next thing on its line-field art, time left in the battery meter.
-const next = (type = "plan", title = "Ôn Giải tích", big = "10p", small = "đến 14:30", p = "35%", lab = "Tiếp theo", seed = 4) =>
+// Small: the next thing on its line-field art, time left in the battery meter. Running, it drains to empty at the end;
+// upcoming, it charges over the last hour to the start (10p out = 83%), empty further out. Never full by default.
+const next = (type = "plan", title = "Ôn Giải tích", big = "10p", small = "đến 14:30", p = "83%", lab = "Tiếp theo", seed = 4) =>
   `<div class="wg w-s art">${art(type, { w: 170, h: 170, seed, cls: "bgart" })}<div class="lab">${lab}</div><div class="t">${title}</div>${meter(p, big, small)}</div>`;
 // Small: exam countdown on dusk line-field art (artOf(exam) === "assignment").
 const exam = next("exam", "Giải tích 2", "11 ngày", when("2026-11-27", "8:00"), "60%", "Sắp thi", 2);
@@ -110,7 +111,7 @@ const clear = `<div class="wg w-s"><div class="lab">${LOGO(22.5, "color")}<span>
 // Medium: next on the left line-field card, the rest of today on the right.
 const sandCard = (type, seed, lab, title, p, big, small) =>
   `<div class="art" style="width:122px;flex:none;border-radius:18px;padding:12.5px 14.5px;display:flex;flex-direction:column;text-shadow:0 1px 6px rgba(0,0,0,.28)">${art(type, { w: 122, h: 145, seed, cls: "bgart" })}<div class="lab" style="font-size:11px">${lab}</div><div class="t" style="font-size:16.5px;font-weight:700;margin-top:4.5px">${title}</div>${meter(p, big, small)}</div>`;
-const nextCard = sandCard("plan", 4, "14:30", "Ôn Giải tích", "35%", "10′", "còn lại");
+const nextCard = sandCard("plan", 4, "14:30", "Ôn Giải tích", "83%", "10′", "còn lại");
 const examCard = sandCard("exam", 2, "Sắp thi", "Phân tích và thiết kế phần mềm", "60%", "3", "ngày nữa");
 const soon = (hLeft, hRight, rows) => `<div style="flex:1;min-width:0;display:flex;flex-direction:column;padding-top:3.5px"><div class="lab" style="padding-bottom:2px"><span>${hLeft}</span><span>${hRight}</span></div>${rows}</div>`;
 const med = (left, right) => `<div class="wg w-m" style="flex-direction:row;gap:15px;padding:12.5px 16px">${left}${right}</div>`;
@@ -136,7 +137,7 @@ const home = (widgets, apps = 8) => `<div class="wall"></div><div class="sb"><sp
 
 // Lock: inline line above the clock, circular + rectangular below.
 const C = 2 * Math.PI * 25;
-const circ = `<span class="c"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="25" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="3"/><circle cx="29" cy="29" r="25" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * 0.65}" transform="rotate(-90 29 29)"/></svg><span>10′<small>14:30</small></span></span>`;
+const circ = `<span class="c"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="25" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="3"/><circle cx="29" cy="29" r="25" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * 0.17}" transform="rotate(-90 29 29)"/></svg><span>10′<small>14:30</small></span></span>`;
 const rect = `<span class="rc"><b>Ôn Giải tích</b><span>14:30, còn 10p</span></span>`;
 const lock = (dark) => `<div class="wall-art">${art(dark ? "night" : "plan", { w: 402, h: 874, seed: 6 })}</div><div class="sb" style="color:#fff"><span></span><span>●●● ▮</span></div>
   <div class="lock"><div class="inl">T2 16 · Thi GT2 còn 11 ngày</div><div class="clk">14:20</div><div class="lw">${circ}${rect}</div></div>

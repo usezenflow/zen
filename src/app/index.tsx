@@ -6,7 +6,7 @@ import { extractTextFromPage, getPageCount } from "expo-pdf-text-extract";
 import { extractTextFromImage } from "expo-text-extractor";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { AppState, Image, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, AppState, Image, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useIncomingShare } from "expo-sharing";
 import { BottomFade } from "@/components/fade";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
@@ -36,7 +36,7 @@ import { fadeIn, fadeOut, glide, popIn, settle, Tap, EASE } from "@/components/t
 import { Sweep } from "@/components/sweep";
 import { Toast } from "@/components/toast";
 import { Swipe, Week } from "@/components/week";
-import { SERIES_NO, acceptSeries, addWorked, apply, markRolled, reshapeSeries, declineSeries, retime, forgetWhen, makeRoom, moveMine, moveToDay, pickNow, addRule, addSitting, dropSitting, loadClassMult, loadNlu, needMore, pin, putBack, removeRule, removeScope, scopeIds, swipeDone, swipeLater, stopLater, take, type Result, applyProposal, canRebalance, dismissProposal, maybeRebalance, proposalFor, proposeRebalance } from "@/lib/apply";
+import { SERIES_NO, acceptSeries, addWorked, apply, markRolled, reshapeSeries, declineSeries, retime, forgetWhen, makeRoom, moveMine, moveToDay, pickNow, addRule, addSitting, dropSitting, loadClassMult, loadNlu, needMore, pin, putBack, removeRule, removeScope, scopeIds, swipeDone, swipeLater, stopLater, take, resume, type Result, applyProposal, canRebalance, dismissProposal, maybeRebalance, proposalFor, proposeRebalance } from "@/lib/apply";
 import { briefMoves, loadMoves, loadWarn, seeMoves } from "@/lib/moves";
 import { reasonText, stepText, topReason } from "@/lib/reasons";
 import { narration, thinkHold } from "@/lib/apply";
@@ -58,8 +58,6 @@ import { compose, inferred, whereOf, type Ctx } from "@/lib/say";
 import { keepBoth, pendingOverlaps, type Overlap } from "@/lib/overlap";
 import * as store from "@/lib/store";
 import { getMarks, onForeground, onSynced, onTick } from "@/lib/sync";
-import { overdue } from "@/lib/nudges";
-import { GRACE } from "@/planner/policy";
 import { listenWidgets, pushWidgets } from "@/lib/widgets";
 import { useTheme, font, space, ff, fd } from "@/lib/theme";
 import type { Action, Move, Notice, Rule, Step, Task, Warn } from "@/lib/types";
@@ -193,7 +191,9 @@ export default function Home() {
     const open = (id: string) => all.some((x) => x.id === id && !x.doneAt && !x.deletedAt);
     setMoves(unseen); setRebal(rp); if (!rp) setRebalOpen(false); setWarns(wn.filter((w) => open(w.id) && (w.deadline <= now || w.free < w.need))); setMaps({ trail, froms, reason, alts });
     const k = ins?.keep;
-    setWk(w ? { title: w, sub: (k ? t("sundayKeep", { pct: k.pct, delta: `${k.delta > 0 ? "+" : ""}${k.delta}%` }) : t("sundaySub", { done: all.filter((x) => x.doneAt && x.doneAt >= wkAgo).length, moved: mv.filter((m) => m.at >= wkAgo).length })) + (ins?.sunday ? `\n${ins.sunday}` : "") } : undefined);
+    // The card's label already says "Tuần này mình hiểu thêm": the title is what was learned, else the week's numbers.
+    const stat = k ? t("sundayKeep", { pct: k.pct, delta: `${k.delta > 0 ? "+" : ""}${k.delta}%` }) : t("sundaySub", { done: all.filter((x) => x.doneAt && x.doneAt >= wkAgo).length, moved: mv.filter((m) => m.at >= wkAgo).length });
+    setWk(w ? (ins?.sunday ? { title: ins.sunday, sub: stat } : { title: stat, sub: "" }) : undefined);
     setAsk(seriesOffer(all, now, JSON.parse((await store.kvGet(SERIES_NO)) ?? "[]")));
     const cur = pickNow(all, now);
     if (cur && cur.start === undefined) { setRest(undefined); const s = Math.ceil(now / 60_000) * 60_000; return setCard({ task: cur, start: s, end: s + cur.effort * 60_000 }); } // unscheduled: shown from now for its length
@@ -211,11 +211,18 @@ export default function Home() {
     setCard(next ? { task: next, start: next.start, end: next.end } : undefined);
   }, []);
 
+  // A screen reader keeps the toast (and its Undo) until it is dismissed: a timed Undo is gone before it is read out.
+  const [reader, setReader] = useState(false);
   useEffect(() => {
-    if (!toast) return;
+    void AccessibilityInfo.isScreenReaderEnabled().then(setReader, () => {});
+    const sub = AccessibilityInfo.addEventListener("screenReaderChanged", setReader);
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (!toast || reader) return;
     const id = setTimeout(() => setToasts((q) => q.slice(1)), toast.action ? 8000 : 6000);
     return () => clearTimeout(id);
-  }, [toast]);
+  }, [toast, reader]);
 
   // Every toast's words come from say.ts: this only shows what compose() decided. "Xem" opens the story of what moved, on today.
   const say = useCallback((text: string, r?: Result, ctx: Ctx = {}) => {
@@ -232,10 +239,10 @@ export default function Home() {
     }, ...q.slice(1)]);
   }, [refresh]);
 
-  // Red toast; the sub carries the real reason so failures are not all "model not ready".
+  // Red toast in plain words; the raw error goes to the log only (an exception's English never reaches the user).
   const fail = useCallback((text: string, e?: unknown, sub?: string) => {
     if (e) console.warn(text, e);
-    setToasts((q) => [{ text, error: true, sub: sub ?? (e instanceof Error ? e.message : e ? String(e) : undefined) }, ...q.slice(1)]);
+    setToasts((q) => [{ text, error: true, sub }, ...q.slice(1)]);
   }, []);
 
   const go = useCallback((route: string) => {
@@ -317,11 +324,9 @@ export default function Home() {
       ] });
     }, () => {});
   }, [tasks, ask, chips, say, refresh]);
-  // calm.html "Hết giờ": a block that ran out unticked (overdue: its end plus the grace) is the now card until it is extended, moved or ticked.
+  // A block that ran out unticked never holds the card: it waits under "Quá giờ" in the list (day.tsx), nothing owed, and the card moves on.
   // The card's swipe and buttons act on the same task (cardRef), so they never reach the next block by mistake.
-  const late = overdue(tasks, now + GRACE).find((x) => !x.fixed); // a fixed block just ends: nothing to extend, move or tick
-  const lateNext = late ? pickNow(tasks.filter((x) => x.id !== late.id), now) : undefined;
-  const shown = late && late.start !== undefined ? { task: late, start: late.start, end: late.end } : card;
+  const shown = card;
   const cardRef = useRef(shown);
   useEffect(() => { cardRef.current = shown; });
   // `now` otherwise moves only on a refresh: left open, rows would never turn late and "today" would not roll over at midnight.
@@ -357,7 +362,12 @@ export default function Home() {
 
   useEffect(() => { micReset(); }, []);
   useEffect(() => { // once: the on-device models (whisper, Qwen, e5) are gone; their ~1.6 GB must not linger
-    import("expo-file-system").then(({ Directory, Paths }) => { const d = new Directory(Paths.document, "models"); if (d.exists) d.delete(); }).catch(() => {});
+    // Off the JS thread (the legacy async delete runs natively in the background) and after launch settles: a sync delete of 1.6 GB froze the first open.
+    const id = setTimeout(() => void import("expo-file-system/legacy").then(async ({ documentDirectory, getInfoAsync, deleteAsync }) => {
+      const dir = `${documentDirectory}models`;
+      if ((await getInfoAsync(dir)).exists) await deleteAsync(dir, { idempotent: true });
+    }).catch(() => {}), 5000);
+    return () => clearTimeout(id);
   }, []);
   // Drop the take: close the mic, clear the veil. Leaving the app mid-hold, or a tap on the veil when a press got stuck.
   const cancel = () => {
@@ -445,20 +455,20 @@ export default function Home() {
     if (cmd.kind === "bulk") {
       // calm.html "Command, many at once": the question with Thôi and the verb as pills, nothing happens until the tap
       setChips({ ask: cmd.label ?? `${VERB_VI[cmd.verb]} ${cmd.count} việc?`, row: true, options: [
-        { label: "Thôi", run: () => setChips(undefined) },
+        { label: t("never"), run: () => setChips(undefined) },
         { label: `${VERB_VI[cmd.verb]} ${cmd.count} việc`, on: true, run: () => then(cmd.series ? delSeries(cmd.series) : applyCommand(cmd.actions)) },
       ] });
       return;
     }
     if (cmd.kind === "rule") {
       // a series' weekdays change from a day on: confirmed, then one undo for the end and the new days
-      const go = async () => { try { const r = await reshapeSeries(cmd.id, cmd.from, cmd.rrule, Date.now()); lastIds.current = [cmd.id]; say(r.toast, r, { art: artById(cmd.id) }); refresh(); } catch (e) { fail("Mình chưa đổi được lịch lặp", e); } };
-      setToasts((q) => [...q, { text: cmd.label, action: { label: "Đổi", run: () => then(go()) }, alt: { label: "Huỷ", run: () => then(setChips(undefined)), plain: true } }]);
+      const go = async () => { try { const r = await reshapeSeries(cmd.id, cmd.from, cmd.rrule, Date.now()); lastIds.current = [cmd.id]; say(r.toast, r, { art: artById(cmd.id) }); refresh(); } catch (e) { fail(t("seriesFail"), e); } };
+      setToasts((q) => [...q, { text: cmd.label, action: { label: t("change"), run: () => then(go()) }, alt: { label: t("cancel"), run: () => then(setChips(undefined)), plain: true } }]);
       return;
     }
     if (cmd.kind === "choose") {
       if (cmd.ask) setToasts((q) => [...q, { text: cmd.ask! }]);
-      setChips({ options: [...cmd.options.map((o, i) => ({ label: o.label, detail: o.detail, on: i === 0, run: () => { void teach(cmd.key, o.actions[0]?.target ?? o.series?.id, "pick"); then(o.series ? delSeries(o.series) : applyCommand(o.actions)); } })), { label: "Tạo việc mới", run: () => then(run(text, via, undefined, true)) }] });
+      setChips({ options: [...cmd.options.map((o, i) => ({ label: o.label, detail: o.detail, on: i === 0, run: () => { void teach(cmd.key, o.actions[0]?.target ?? o.series?.id, "pick"); then(o.series ? delSeries(o.series) : applyCommand(o.actions)); } })), { label: t("newTask"), run: () => then(run(text, via, undefined, true)) }] });
     }
   };
   // A session added to a series: one-off, with the "mỗi tuần" alt chip to make it weekly. A weekly line makes it weekly at once.
@@ -483,7 +493,7 @@ export default function Home() {
       say(t("addedN", { n: acts.filter((a) => a.ref?.startsWith("l")).length }), r);
       refresh();
     } catch (e) {
-      fail("Mình chưa lưu được danh sách", e);
+      fail(t("listFail"), e);
     }
   };
 
@@ -493,7 +503,7 @@ export default function Home() {
     if (/^https?:\/\/\S+$/.test(text.trim())) {
       setState("thinking");
       let body: string;
-      try { body = await pageText(text.trim()); } catch (e) { setState("idle"); fail("Mình chưa mở được liên kết", e); return; }
+      try { body = await pageText(text.trim()); } catch (e) { setState("idle"); fail(t("linkFail"), e); return; }
       return run(body, via, alternatives);
     }
     while (shuf.current) await new Promise((r) => setTimeout(r, 150)); // the plan is still playing out: wait for it, never drop what was said
@@ -541,7 +551,7 @@ export default function Home() {
       const ol = via === "voice" ? undefined : outline(text, nowD, learned);
       if (ol) {
         setPdf(undefined);
-        setLined({ groups: ol.groups, from: via === "photo" || via === "scan" ? "ảnh" : via === "pdf" ? "PDF" : "văn bản" });
+        setLined({ groups: ol.groups, from: via === "photo" || via === "scan" ? t("fromPhoto") : via === "pdf" ? "PDF" : t("fromText") });
         setState("idle");
         return;
       }
@@ -822,13 +832,13 @@ export default function Home() {
     setTasks((p) => p.map((a) => (gone.has(a.id) ? { ...a, deletedAt: stamp } : a))); // leaves the list at once; the save confirms
     const r = await removeScope(x.id, scope);
     const at = x.start ?? x.deadline;
-    const sub = scope === "all" ? t("allSessions") : scope === "following" ? t("fromOn", { day: at !== undefined ? dayName(at, now) : "" }) : at !== undefined ? when(at, now) : undefined;
+    const sub = scope === "all" ? t("goneAll") : scope === "following" ? t("goneFrom", { d: at !== undefined ? dayName(at, now) : "" }) : at !== undefined ? when(at, now) : undefined;
     say(t(scope === "all" ? "removedAll" : "removed", { title: x.title }), r, { sub });
     refresh();
   };
   // Series (campus section, repeat, or split sittings): long-press or swipe opens three scopes. Plain tasks: swipe deletes. Undo is the net.
   const seriesItems = (x: Task): Item[] => x.section || x.rrule || x.parentId
-    ? [{ label: t("delThis"), icon: "minus", onPress: () => del(x, "this") }, { label: t("delFollowing"), icon: "toEnd", onPress: () => del(x, "following") }, { label: t("delAll"), icon: "trash", destructive: true, onPress: () => del(x, "all") }]
+    ? [{ label: t("deleteThis"), icon: "minus", onPress: () => del(x, "this") }, { label: t("deleteFollowing"), icon: "toEnd", onPress: () => del(x, "following") }, { label: t("deleteAll"), icon: "trash", destructive: true, onPress: () => del(x, "all") }]
     : [];
   // Long-press adds the lessons: put it back, take the other good time, pin.
   const itemsFor = (x: Task): Item[] => {
@@ -839,7 +849,6 @@ export default function Home() {
     if (from !== undefined && !x.fixed) out.push({ label: t("itemPutBack", { when: when(from, now) }), icon: "undo", onPress: async () => done(await putBack(x.id, from)) });
     if (alt !== undefined && !x.fixed) out.push({ label: t("itemAlt", { when: when(alt, now) }), icon: "clock", onPress: async () => done(await apply([{ op: "edit", target: x.id, when: new Date(alt).toISOString() }])) });
     if (!x.fixed && !x.doneAt && (from !== undefined || alt !== undefined || maps.reason[x.id] || x.pinned)) out.push({ label: t(x.pinned ? "itemUnpin" : "itemPin"), icon: x.pinned ? "pinOff" : "pin", onPress: async () => done(await pin(x.id, !x.pinned)) });
-    if (!x.fixed && !x.doneAt) out.push({ label: t("laterBtn"), icon: "clock", onPress: async () => done(await swipeLater(x.id)) });
     // A sitting or split task: one more sitting, or one less; "more" also teaches the class multiplier the parent's length was short.
     const sits = sittingItems(x, tasks, {
       more: async (p) => { const r = await addSitting(p.id); say(r.toast, r); refresh(); await needMore(p); },
@@ -887,15 +896,10 @@ export default function Home() {
     if (!c || c.start === undefined || c.end === undefined) return;
     await startBlock(c.task, c.start, c.end);
   };
-  // "Dời 15p": not ready yet, the block starts 15 minutes after the later of its start and now (same length), on the 5-minute grid.
-  const delayNow = () => {
-    const c = cardRef.current;
-    if (!c || c.start === undefined || c.end === undefined) return;
-    const at = Math.ceil((Math.max(c.start, Date.now()) + 15 * 60_000) / 300_000) * 300_000;
-    void retime(c.task.id, at, Math.round((c.end - c.start) / 60_000)).then(async (r) => { if (r) { say(r.toast, r); await shuffle(r); } else refresh(); }, failed);
-  };
-  // "Làm luôn" on an elapsed row: its block starts now, from any day's list, as often as needed.
-  const startTask = (x: Task) => { if (x.start !== undefined && x.end !== undefined) void startBlock(x, x.start, x.end); };
+  // "Quá giờ" rows: Bắt đầu books the block again in the first free gap (after what runs now), Xong ticks it; neither is owed.
+  const startTask = (x: Task) => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); void resume(x.id).then(async (r) => { say(r.toast, r); await shuffle(r); }, failed); };
+  // Xong on a card not begun (the gap offer too): ticked early; the swipe on a gap card only says "not today".
+  const doneEarly = (x: Task) => void swipeDone(x.id).then(async (r) => { if (r) say(r.toast, r); await shuffle(r); }, failed);
   // "Có" makes the weekly repeat through the series path; "Không" is remembered and the card goes back to the day.
   const answerSeries = async (yes: boolean) => {
     const o = ask;
@@ -1004,7 +1008,7 @@ export default function Home() {
   const fresh = moves.filter((m) => !m.briefed), unseen = moves.filter((m) => !m.seen).map((m) => m.id);
   const pillOn = fresh.length > 0 && !mine && (view === "day" || view === "week" || view === "month");
   const sunOn = quiet && !!wk;
-  const activeId = view === "day" && isToday && !mine && !ask && !sunOn && !late && shown
+  const activeId = view === "day" && isToday && !mine && !ask && !sunOn && shown
     && ((!shown.gap && shown.start !== undefined && shown.end !== undefined && shown.start <= now && now < shown.end) || microId === shown.task.id)
     ? shown.task.id : undefined;
   useEffect(() => {
@@ -1057,12 +1061,11 @@ export default function Home() {
       </Reanimated.View>
     </GestureDetector>
   );
-  // Hết giờ: Thêm 15 phút lengthens the block by 15 (the replan moves what clashes); Chuyển việc is Để sau for it; the kind chip opens the kind menu beside it.
+  // The kind chip opens the kind menu beside it.
   const cardView = shown && (
     <GestureDetector gesture={swipe}>
       <Reanimated.View style={flick}>
-        <NowCard still={typing || !!menu || !!finding} card={shown} over={late ? { next: lateNext } : undefined} onDone={shown.gap ? startNow : () => void finish("done")} onStart={startNow} onDelay={delayNow} onOpen={() => router.push(`/task/${shown.task.id}`)} onLater={() => void finish("later")} onMicro={setMicroId} onMicroRest={(min) => void addWorked(shown.task.id, min).then(refresh, () => {})}
-          onExtend={() => late && void retime(late.id, late.start!, late.effort + 15).then((r) => { if (r) say(r.toast, r); refresh(); }, failed)}
+        <NowCard still={typing || !!menu || !!finding} card={shown} onDone={shown.gap ? () => doneEarly(shown.task) : () => void finish("done")} onStart={startNow} onOpen={() => router.push(`/task/${shown.task.id}`)} onMicro={setMicroId} onMicroRest={(min) => void addWorked(shown.task.id, min).then(refresh, () => {})}
           onKind={(x, top, bottom) => setMenu({ task: x, right: true, ...menuAt(bottom, top, kindItems((k) => void apply([{ op: "edit", target: x.id, kind: k }]).then((r) => { say(r.toast, r); refresh(); }, failed))) })}
           // "⋯" under way: Thêm 15 phút stretches the block; Dừng keeps the minutes done and books the rest in the next free slot
           onMore={(top, bottom, edge) => { const x = shown.task; setMenu({ task: x, rightAt: win.width - edge, ...menuAt(bottom, top, [
@@ -1114,7 +1117,7 @@ export default function Home() {
             ))}
           </View>
           {/* Not a calendar view: a hairline pill with the leaf, so it reads as Zen talking about you. */}
-          <Tap onPress={() => switchView("rhythm")} hitSlop={7} accessibilityRole="tab" accessibilityState={{ selected: view === "rhythm" }} accessibilityLabel={t("rhythm")}
+          <Tap onPress={() => switchView("rhythm")} hitSlop={7} accessibilityRole="tab" accessibilityState={{ selected: view === "rhythm" }} accessibilityLabel={t("rhythm")} accessibilityHint={t("rhythmHint")}
             style={[s.mind, view === "rhythm" ? { backgroundColor: th.ink, borderColor: "transparent" } : { borderColor: th.line }]}>
             <Mark kind="serpent" size={18} color={view === "rhythm" ? th.onAccent : th.ink} />
             <Text style={{ fontSize: 15, fontFamily: ff("400"), color: view === "rhythm" ? th.onAccent : th.ink }}>{t("rhythmTab")}</Text>
@@ -1153,7 +1156,8 @@ export default function Home() {
           {(view === "day" || view === "month") && pillOn && (story
             ? <Story moves={fresh} now={now} onClose={closeStory} />
             : <MovesPill moves={fresh} now={now} onOpen={() => setStory(true)} onDismiss={dismissBrief} />)}
-          {(view === "day" || view === "week" || view === "month") && !!rebal && !mine && (rebalOpen
+          {/* One notice above the list at a time: what zen already moved first, the offer to move more after it */}
+          {(view === "day" || view === "week" || view === "month") && !!rebal && !mine && (!pillOn || rebalOpen) && (rebalOpen
             ? <Story moves={rebal} now={now} onClose={() => setRebalOpen(false)} onKeep={keepRebal} onApply={applyRebal} />
             : <MovesPill moves={rebal} now={now} onOpen={() => setRebalOpen(true)} onDismiss={keepRebal} head={t("rebalPill", { n: rebal.length })} sub={t("rebalSub")} />)}
           {view === "rhythm" && mind?.i && <Rhythm i={mind.i}rules={mind.rules} m={mind.m} hour={openHour !== undefined ? Number(openHour) : undefined} onForget={async (x) => { const r = await removeRule(x.id); say(r.toast, r); refresh(); }} onForgetWhen={async (w) => { const r = await forgetWhen(w); say(r.toast, r); refresh(); }} />}
@@ -1188,7 +1192,7 @@ export default function Home() {
       {finding && <Search origin={finding} tasks={tasks} now={now} acts={rowActs} initial={findQ} onClose={() => { setFinding(undefined); setFindQ(undefined); }} />}
       {dd.ghost}
       {menu && <RowMenu items={menu.items} top={menu.top} right={menu.right} rightAt={menu.rightAt} up={menu.up} onClose={() => setMenu(undefined)} />}
-      {toast && <Toast key={toastKey(toast)} onDismiss={() => setToasts((q) => q.slice(1))} error={toast.error} text={toast.text} sub={toast.sub} onAction={toast.action?.run} actionLabel={toast.action?.label} onAlt={toast.alt?.run} altLabel={toast.alt?.label} altPlain={toast.alt?.plain} art={toast.art} ms={toast.action ? 8000 : 6000} />}
+      {toast && <Toast key={toastKey(toast)} onDismiss={() => setToasts((q) => q.slice(1))} error={toast.error} text={toast.text} sub={toast.sub} onAction={toast.action?.run} actionLabel={toast.action?.label} onAlt={toast.alt?.run} altLabel={toast.alt?.label} altPlain={toast.alt?.plain} art={toast.art} ms={reader ? undefined : toast.action ? 8000 : 6000} />}
     </SafeAreaView>
     </Sweep>
   );

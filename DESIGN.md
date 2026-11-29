@@ -37,23 +37,23 @@ colors:
   art-busy: "#8d8f8c"
 typography:
   display:
-    fontFamily: "BricolageGrotesque-ExtraBold"
-    fontSize: "32px"
-    fontWeight: 800
-    lineHeight: "41px"
-    letterSpacing: "-1.1px"
-  headline:
-    fontFamily: "BricolageGrotesque-Bold"
-    fontSize: "30px"
-    fontWeight: 700
-    lineHeight: "40px"
-    letterSpacing: "-1.05px"
-  stat:
-    fontFamily: "BricolageGrotesque-Bold"
-    fontSize: "30px"
-    fontWeight: 700
+    fontFamily: "Lexend-Light"
+    fontSize: "28px"
+    fontWeight: 300
     lineHeight: "34px"
-    letterSpacing: "-0.9px"
+    letterSpacing: "-0.56px"
+  headline:
+    fontFamily: "Lexend-ExtraLight"
+    fontSize: "29px"
+    fontWeight: 200
+    lineHeight: "33px"
+    letterSpacing: "-0.58px"
+  stat:
+    fontFamily: "Lexend-ExtraLight"
+    fontSize: "34px"
+    fontWeight: 200
+    lineHeight: "38px"
+    letterSpacing: "-0.68px"
     fontFeature: "tnum"
   spoken:
     fontFamily: "BeVietnamPro-Medium"
@@ -211,17 +211,17 @@ Each state also has a translucent tint (12–18% alpha) for backgrounds. Those l
 
 ## Typography
 
-**Display Font:** Bricolage Grotesque (Medium 500, Bold 700, ExtraBold 800)
+**Display Font:** Lexend (ExtraLight 200, Light 300)
 **Body Font:** Be Vietnam Pro (Light 300 through ExtraBold 800)
 
-**Character:** Bricolage Grotesque is a tight, slightly quirky display face for big titles and numbers. It is set with negative tracking so it reads as a single mark. Be Vietnam Pro carries every word of UI copy and renders Vietnamese diacritics cleanly at every weight.
+**Character:** Lexend, set thin (200 and 300) with negative tracking (−0.02em), is the display face for big titles and numbers: light marks on still water. Be Vietnam Pro carries every word of UI copy and renders Vietnamese diacritics cleanly at every weight.
 
 Each weight maps to an exact font face (`ff()` and `fd()` in `src/lib/theme.ts`), because weight matching on custom families is unreliable on iOS and ignored on Android.
 
 ### Hierarchy
-- **Display** (Bricolage 800, 32/41, −1.1): the task title on the now card.
-- **Headline** (Bricolage 700, 30/40, −1.05): screen titles.
-- **Stat** (Bricolage 700, 30/34, −0.9, tabular): countdowns and remaining time on art.
+- **Display** (Lexend 300, 28/34): the task title on the now card.
+- **Headline** (Lexend 200, 29/33): screen titles.
+- **Stat** (Lexend 200, 34/38, tabular): countdowns and remaining time on art.
 - **Spoken** (Be Vietnam Pro 500, 24, −0.48): live transcript words while you hold to speak.
 - **Title** (Be Vietnam Pro 500, 17/23): row and suggestion titles.
 - **Body** (Be Vietnam Pro 400, 17): reading text.
@@ -230,9 +230,9 @@ Each weight maps to an exact font face (`ff()` and `fd()` in `src/lib/theme.ts`)
 - **Eyebrow** (Be Vietnam Pro 400, 13/18, +1.1, uppercase, 90% opacity): the kind label above the title on art.
 
 ### Named Rules
-**The Display Is For Marks Rule.** Bricolage appears only for big titles and numbers. Sentences, buttons and labels are always Be Vietnam Pro.
+**The Display Is For Marks Rule.** Lexend appears only for big titles and numbers. Sentences, buttons and labels are always Be Vietnam Pro.
 
-**The 16pt Floor Rule.** The readable scale (`font` in `src/lib/theme.ts`) puts labels at 16pt and body at 17pt. The only smaller steps are meta (15pt) and eyebrow (13pt).
+**The 16pt Floor Rule.** The readable scale (`font` in `src/lib/theme.ts`) puts labels at 16pt and body at 17pt. The only smaller steps are meta (15pt) and eyebrow (13pt), plus 12–14pt inside dense data (week and month grids, chart axes, the Mặt hồ week grid, the toast sub line), where a larger size would not fit the cell.
 
 ## Layout
 
@@ -303,12 +303,12 @@ The logo and state glyph. "color" draws the whole koi in koi orange. "line" is t
 - **Do** keep one solid primary action per card (ink fill, or the near-solid white pill on art) and make the rest quieter.
 - **Do** animate with `EASE` (`cubic-bezier(0.25, 1, 0.5, 1)`) from `src/components/tap.tsx`, in 90–240ms, and honour Reduce Motion.
 - **Do** reach 48pt touch targets through `MIN_HIT` / `hitSlop`.
-- **Do** use the Bricolage display face only for titles and numbers, with negative tracking.
+- **Do** use the Lexend display face only for titles and numbers, with negative tracking.
 
 ### Don't:
 - **Don't** put saturated colour on UI chrome; colour belongs to task art and the koi.
 - **Don't** use a state colour (ok, info, warn, err) for anything but its one meaning.
 - **Don't** give resting cards or rows a shadow.
 - **Don't** add an overshoot or bounce curve, or a second easing curve.
-- **Don't** go below meta (15pt) outside the eyebrow, or match weights by `fontWeight` alone; use `ff()` / `fd()`.
+- **Don't** go below meta (15pt) outside the eyebrow and dense data grids, or match weights by `fontWeight` alone; use `ff()` / `fd()`.
 - **Don't** put a blur behind something that re-renders on every keystroke; use a wash.
