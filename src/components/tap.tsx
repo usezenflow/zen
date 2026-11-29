@@ -39,7 +39,7 @@ export function Tap({ variant = "pop", scale = 0.96, style, onPressIn, onPressOu
   const hit = useMinHit(hitSlop, onLayout);
   const p = useSharedValue(0);
   const fx = useAnimatedStyle(() => variant === "row"
-    ? { backgroundColor: interpolateColor(p.get(), [0, 1], ["rgba(127,127,127,0)", "rgba(127,127,127,0.14)"]) }
+    ? { backgroundColor: interpolateColor(p.get(), [0, 1], ["rgba(127,127,127,0)", "rgba(127,127,127,0.14)"]), borderRadius: 14 }
     : variant === "fade" ? { opacity: 1 - p.get() * 0.5 }
     : { opacity: 1 - p.get() * 0.3, transform: [{ scale: 1 - p.get() * (1 - scale) }] });
   return (

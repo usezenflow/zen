@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { newModel, plan } from "../planner";
 import type { Task, TaskEvent } from "./types";
-import { markRolled, swipeLater } from "./apply";
+import { markRolled, stopLater, swipeLater } from "./apply";
 
 const db = vi.hoisted(() => ({ tasks: new Map<string, any>(), events: new Map<string, any>(), kv: new Map<string, string>(), model: null as any }));
 vi.mock("./store", () => ({
@@ -76,6 +76,26 @@ describe("a said block that is set aside does not fire later actions", () => {
     await swipeLater("L", NOW);
     expect([...db.events.values()].filter((e) => e.type === "later")).toHaveLength(0);
     expect(db.tasks.get("L").start).toBe(at(13));
+  });
+});
+
+describe("Dừng on a block under way", () => {
+  it("keeps the minutes worked, shrinks to what is left and books it later; Hoàn tác puts it all back", async () => {
+    db.tasks.set("w", task("w", { start: at(9), end: at(10), effort: 60 }));
+    const r = await stopLater("w", at(9, 20));
+    const x = db.tasks.get("w");
+    expect(x.workedMin).toBe(20);
+    expect(x.effort).toBe(40);
+    expect(x.start).toBeGreaterThanOrEqual(at(9, 20));
+    expect(r.toast).toMatch(/^Dời phần còn lại sang /);
+    await r.undo();
+    expect(db.tasks.get("w")).toMatchObject({ start: at(9), effort: 60 });
+    expect(db.tasks.get("w").workedMin ?? 0).toBe(0);
+  });
+  it("a fixed block is not stopped", async () => {
+    db.tasks.set("L", task("L", { fixed: "lecture", source: "dlu", start: at(9), end: at(10) }));
+    await stopLater("L", at(9, 20));
+    expect(db.tasks.get("L")).toMatchObject({ start: at(9), effort: 60 });
   });
 });
 

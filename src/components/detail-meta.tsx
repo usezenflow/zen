@@ -22,10 +22,12 @@ const G = {
 } as const;
 export type Glyph = Exclude<keyof typeof G, "right">;
 
-export function Gly({ name, size, color, w = 2 }: { name: keyof typeof G; size: number; color: string; w?: number }) {
+export function Gly({ name, size: asked, color, w = 2 }: { name: keyof typeof G; size: number; color: string; w?: number }) {
+  const size = asked <= 20 ? asked + 2 : asked; // as icons.tsx readable(): small glyphs 2 pt up
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">
-      {G[name].map((e, i) => (e[0] === "path" ? <Path key={i} {...e[1]} /> : <Circle key={i} {...e[1]} />))}
+      {/* stroke on each shape too: an inherited stroke can miss a repaint (see icons.tsx) */}
+      {G[name].map((e, i) => (e[0] === "path" ? <Path key={i} stroke={color} {...e[1]} /> : <Circle key={i} stroke={color} {...e[1]} />))}
     </Svg>
   );
 }

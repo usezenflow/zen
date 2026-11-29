@@ -79,7 +79,9 @@ export function dealOf(tasks: Task[], now: number): { at: number; title: string;
   if (!day.length) return undefined;
   const k = day.filter((x) => { const d = dueOf(x); return d !== undefined && d > now && d - now <= 48 * 3600_000; }).length;
   const effort = day.reduce((n, x) => n + x.effort, 0);
-  return { at: at.getTime(), title: t("dealTitle", { n: day.length, len: lenW(effort) }), body: k ? t("dealBody", { k }) : undefined };
+  const sorted = [...day].sort((a, b) => a.start! - b.start!), first = sorted[0], last = sorted.reduce((m, x) => Math.max(m, x.end ?? x.start!), 0), hm = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
+  const body = [t("dealFirst", { at: hm(first.start!), title: first.title, end: hm(last) }), k ? t("dealBody", { k }) : ""].filter(Boolean).join(" ");
+  return { at: at.getTime(), title: t("dealTitle", { n: day.length, len: lenW(effort) }), body };
 }
 
 /** Replaces the night-before note from the store: one notification under its own id, cancelled when tomorrow is empty. */

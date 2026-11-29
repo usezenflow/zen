@@ -17,7 +17,7 @@ describe("SittingList", () => {
     expect(screen.getByText(t("sittings"))).toBeTruthy();
     for (const k of sits) expect(screen.getByLabelText(day(k.start!, 0))).toBeTruthy();
     expect(screen.queryByText(/buổi sau/i)).toBeNull();
-    expect(screen.getByText(t("soon"))).toBeTruthy(); // the first open one is the next
+    expect(screen.queryByText(t("soon"))).toBeNull(); // no "Sắp tới": the row is its day and times only
     expect(screen.getByLabelText(t("addSit"))).toBeTruthy();
 
     // the grouped list: one wrapper per row (rows divided by hairlines, no gap between them)

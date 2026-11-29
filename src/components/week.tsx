@@ -136,21 +136,23 @@ export function Week({ tasks, hols, monday, selected, now, onSelect, onStep, rul
           const xs: (Task | Rule)[] = hol ? [] : [...onDay(tasks, day), ...keptOn(rules, day)]
             .sort((a, b) => ("text" in a ? day + a.from * 60_000 : a.start!) - ("text" in b ? day + b.from * 60_000 : b.start!));
           if (!nil && !hol) {
+            const hrs = xs.map((x) => ("text" in x ? [x.from / 60, x.to / 60] : [hourOf(x.start!), hourOf(x.end ?? x.start! + 3_600_000)]));
             xs.forEach((x, j) => {
-              const isRule = "text" in x, { top, height } = isRule ? span(x.from / 60, x.to / 60) : span(hourOf(x.start!), hourOf(x.end ?? x.start! + 3_600_000));
-              const pos = { left: GUT + i * (cw + GRID) + 2, top, width: cw - 4, height }, c = isRule ? th.line : th.hue[artOf(x)]; // blocks inset 2
+              const isRule = "text" in x, { top, height } = span(hrs[j][0], hrs[j][1]);
+              // a clash: a block that starts inside an earlier one rides over it, 6pt right a level, cut from it by a ring of the page
+              const o = hrs.slice(0, j).filter((e) => e[1] > hrs[j][0]).length;
+              const pos = { left: GUT + i * (cw + GRID) + 2 + o * 6, top, width: cw - 4 - o * 6, height }, c = isRule ? th.line : th.hue[artOf(x)]; // blocks inset 2
               over.push(isRule ? (
                 <Animated.View key={`r${x.id}${i}`} style={[s.b, pos, { borderWidth: 1, borderColor: th.line }]} accessibilityLabel={x.text}>
                   <Stripes color={th.line} />
                 </Animated.View>
               ) : (
-                <Animated.View key={`${x.id}${i}`} style={[s.b, pos, th.dark && { borderWidth: 1, borderColor: alpha(c, 0.45), boxShadow: `0 0 14px ${alpha(c, 0.3)}` }]}>
+                <Animated.View key={`${x.id}${i}`} style={[s.b, pos, th.dark && { borderWidth: 1, borderColor: alpha(c, 0.45), boxShadow: `0 0 14px ${alpha(c, 0.3)}` }, o > 0 && { outlineWidth: 1.5, outlineColor: th.bg, outlineStyle: "solid" }]}>
                   {x.fixed ? <Hatch a={mix(c, th.bg, 0.22)} b={mix(c, th.bg, 0.12)} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: mix(c, th.bg, th.dark ? 0.3 : 0.22) }]} />}
                   {/* the row trail's dot, until the move is seen (.wk .b.mv::after): a seal dot with a 2px ring */}
-                  {moves.includes(x.id) && <View style={[s.mvRing, { backgroundColor: th.bg }]}><View style={[s.mvDot, { backgroundColor: th.seal }]} /></View>}
+                  {moves.includes(x.id) && <View style={[s.mvRing, { backgroundColor: th.bg }]}><View style={[s.mvDot, { backgroundColor: th.pick }]} /></View>}
                 </Animated.View>
               ));
-              void j;
             });
           }
           return (
@@ -179,7 +181,7 @@ export function Week({ tasks, hols, monday, selected, now, onSelect, onStep, rul
               </View>
             ))}
             {over}
-            {hourOf(now) >= H0 && hourOf(now) <= H1 && <View style={[s.nowL, { top: (hourOf(now) - H0) * HR, backgroundColor: th.seal }]}><View style={[s.nowD, { backgroundColor: th.seal }]} /></View>}
+            {hourOf(now) >= H0 && hourOf(now) <= H1 && <View style={[s.nowL, { top: (hourOf(now) - H0) * HR, backgroundColor: th.brand }]}><View style={[s.nowD, { backgroundColor: th.brand }]} /></View>}
           </View>
         )}
       </View>
@@ -192,8 +194,8 @@ const s = StyleSheet.create({
   wk: { flexDirection: "row", marginTop: 20 }, // .wk: the gutter, then the seven days
   cols: { flex: 1, flexDirection: "row", gap: GRID },
   c: { flex: 1 },
-  tint: { position: "absolute", top: 54, bottom: 0, left: 0, right: 0, borderRadius: 12 }, // .wk .col.today
-  d: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: "center", justifyContent: "center", marginTop: 4, marginBottom: 4 }, // .wk .days b
+  tint: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, borderRadius: 12 }, // .wk .col.today: the whole column, its day and date too
+  d: { alignSelf: "center", width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: "center", justifyContent: "center", marginTop: 4, marginBottom: 4 }, // .wk .days b
   dl: { fontSize: 13, lineHeight: 16, height: 16, textAlign: "center", fontFamily: ff("400") },
   dn: { fontSize: 16, fontFamily: ff("500"), fontVariant: ["tabular-nums"] },
   bs: { height: AREA },

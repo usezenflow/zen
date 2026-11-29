@@ -49,13 +49,15 @@ export function menuTop(bottom: number, top: number, n: number, winH: number, in
   return bottom + 4 + h <= winH - insetBottom - dock || top - 4 - h < insetTop ? bottom + 4 : top - 4 - h;
 }
 
-/** Dropdown under a row, centred on the screen; `right`: under a trigger at the right edge (the kind chip), its right edge on the gutter. Outside tap closes. */
-export function RowMenu({ items, top, onClose, right }: { items: Item[]; top: number; onClose: () => void; right?: boolean }) {
+/** Dropdown under a row, centred on the screen; `right`: under a trigger at the right edge (the kind chip), its right edge on the gutter,
+ *  or `rightAt` from the window's right edge (a trigger inside a card). `up`: it opens above its trigger, so it grows from its bottom. Outside tap closes. */
+export function RowMenu({ items, top, onClose, right, rightAt, up }: { items: Item[]; top: number; onClose: () => void; right?: boolean; rightAt?: number; up?: boolean }) {
+  const r = right || rightAt !== undefined;
   return (
     <>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="close" />
-      <View pointerEvents="box-none" style={[s.center, { top }, right && { paddingRight: space.gutter }]}>
-        <MenuPanel items={items} onPick={(i) => { onClose(); i.onPress(); }} origin={right ? "top right" : "top center"} style={{ alignSelf: right ? "flex-end" : "center" }} />
+      <View pointerEvents="box-none" style={[s.center, { top }, r && { paddingRight: rightAt ?? space.gutter }]}>
+        <MenuPanel items={items} onPick={(i) => { onClose(); i.onPress(); }} origin={`${up ? "bottom" : "top"} ${r ? "right" : "center"}`} style={{ alignSelf: r ? "flex-end" : "center" }} />
       </View>
     </>
   );

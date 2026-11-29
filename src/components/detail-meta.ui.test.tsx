@@ -8,7 +8,7 @@ const GLYPHS: (Glyph | "right")[] = ["trash", "pin", "person", "book", "link", "
 it.each(GLYPHS)("Gly %s draws its paths", async (name) => {
   await render(<Gly name={name} size={20} color="#123456" />);
   const svg = screen.toJSON() as { props: Record<string, unknown> };
-  expect(svg.props).toMatchObject({ stroke: "#123456", width: 20 });
+  expect(svg.props).toMatchObject({ stroke: "#123456", width: 22 }); // 20 asked, drawn 2 pt up (icons.tsx readable)
 });
 
 describe("Meta", () => {

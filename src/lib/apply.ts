@@ -860,6 +860,20 @@ export const swipeLater = (id: string, now = Date.now()) => {
     { cause: "user-task", plan: { later: id, only: [id] }, text: (_, w) => (was !== undefined && w.tasks.get(id)?.start === was ? t("laterStay") : w.toast) });
 };
 
+/** "Dừng" on a block under way: the minutes worked so far are kept (workedMin), the block shrinks to what is left (15 at least)
+ *  and the planner books that in the next free slot, as Để sau does. One transaction, so Hoàn tác takes all of it back. */
+export const stopLater = (id: string, now = Date.now()) => {
+  let rest = 0;
+  return transact(now, (w) => {
+    const tk = w.tasks.get(id);
+    if (!tk || tk.fixed || tk.start === undefined || now <= tk.start) return;
+    const worked = Math.round((now - tk.start) / 60000);
+    rest = Math.max(15, Math.ceil((tk.effort - worked) / 5) * 5);
+    w.tasks.set(id, { ...tk, workedMin: (tk.workedMin ?? 0) + worked, effort: rest, end: undefined });
+    w.log("later", tk);
+  }, { cause: "user-task", plan: { later: id, only: [id] }, text: (_, w) => { const s = w.tasks.get(id)?.start; return rest && s !== undefined ? t("stopRest", { time: at12(s, now) }) : t("later"); } });
+};
+
 /** Starts the suggested gap task now. */
 export const take = (id: string, start: number, end: number, now = Date.now()) =>
   transact(now, (w) => { const tk = w.tasks.get(id); if (tk) w.tasks.set(id, { ...tk, start, end, notBefore: start, notAfter: undefined, userDay: undefined, userEdited: [...(tk.userEdited ?? []), "start"] }); w.toast = t("moved", { title: tk?.title ?? "", time: at12(start, now) });

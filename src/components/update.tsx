@@ -3,7 +3,6 @@ import Svg, { Circle } from "react-native-svg";
 import { AppState, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Mark } from "@/components/animals";
-import { Icon } from "@/components/art";
 import { Tap } from "@/components/tap";
 import { Toast } from "@/components/toast";
 import { t } from "@/lib/i18n";
@@ -28,7 +27,7 @@ export function UpdateDialog({ d, onClose }: { d: Dlg; onClose: () => void }) {
       <View style={[s.scrim, { backgroundColor: th.dark ? "rgba(0,0,0,.55)" : "rgba(19,33,58,.22)" }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("close")} />
         {/* A long changelog scrolls inside the sheet; the buttons always stay on screen */}
-        <View style={[s.sheet, { backgroundColor: th.bg, paddingBottom: 38 + ins.bottom }]} accessibilityViewIsModal>
+        <View style={[s.sheet, { backgroundColor: th.bg, paddingBottom: 38 + ins.bottom, boxShadow: th.dark ? "0 -1px 0 #1a2232, 0 -20px 40px rgba(0,0,0,.6)" : "0 -10px 30px rgba(0,0,0,.18)" }]} accessibilityViewIsModal>
           <View style={[s.grab, { backgroundColor: th.line }]} />
           <View style={s.labRow}><Mark kind="serpent" size={20} /><Text style={[s.lab, { color: th.muted }]}>{t(up ? "newVersion" : "whatsNew")}</Text></View>
           <Text style={[s.h, { color: th.ink }]}>zen {up ? d.update.version : d.version}</Text>
@@ -38,10 +37,30 @@ export function UpdateDialog({ d, onClose }: { d: Dlg; onClose: () => void }) {
             ))}
           </ScrollView>
           <Tap onPress={() => go()} style={[s.btn, { backgroundColor: th.ink }]} accessibilityRole="button">
-            <Icon name={!up ? "checkCircle" : "download"} size={18} color={th.onAccent} w={2} /><Text style={[s.bt, { color: th.onAccent }]}>{label}</Text>
+            <Text style={[s.bt, { color: th.onAccent }]}>{label}</Text>
           </Tap>
           {up && Platform.OS === "ios" && <Tap onPress={() => go("altstore")} style={[s.sec, { borderColor: th.line }]} accessibilityRole="button"><Text style={[s.st, { color: th.ink }]}>{t("installAltStore")}</Text></Tap>}
           {up && <Tap onPress={onClose} hitSlop={8} accessibilityRole="button"><Text style={[s.ghost, { color: th.muted }]}>{t("notNow")}</Text></Tap>}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** currents-settings "Xoá dữ liệu": the alert card over the scrim (inset 34, 260 from the top, r26), a Lexend title, what goes, then
+ *  the red Xoá, Sao lưu trước, and a quiet Huỷ. */
+export function ResetDialog({ onReset, onBackup, onClose }: { onReset: () => void; onBackup: () => void; onClose: () => void }) {
+  const th = useTheme();
+  return (
+    <Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <View style={[s.dim, { backgroundColor: th.dark ? "rgba(0,0,0,.55)" : "rgba(19,33,58,.22)" }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("cancel")} />
+        <View accessibilityViewIsModal accessibilityRole="alert" style={[s.alert, { backgroundColor: th.raise, boxShadow: th.dark ? "inset 0 0 0 1px #1e2a40" : "0 30px 60px -30px rgba(19,33,58,.5)" }]}>
+          <Text style={[s.aq, { color: th.ink }]}>{t("resetQ")}</Text>
+          <Text style={[s.ap, { color: th.muted }]}>{t("resetAsk")}</Text>
+          <Tap onPress={() => { onClose(); onReset(); }} accessibilityRole="button" style={[s.btn, s.abtn, { marginTop: 16, backgroundColor: th.err }]}><Text style={[s.bt, { color: "#fff" }]}>{t("resetGo")}</Text></Tap>
+          <Tap onPress={() => { onClose(); onBackup(); }} accessibilityRole="button" style={[s.sec, { borderColor: th.line }]}><Text style={[s.st, { color: th.ink }]}>{t("backupFirst")}</Text></Tap>
+          <Tap onPress={onClose} accessibilityRole="button" style={[s.sec, { borderColor: "transparent" }]}><Text style={[s.st, { color: th.muted }]}>{t("cancel")}</Text></Tap>
         </View>
       </View>
     </Modal>
@@ -99,6 +118,11 @@ export function UpdatePrompt() {
 
 const s = StyleSheet.create({
   scrim: { flex: 1, justifyContent: "flex-end" },
+  dim: { flex: 1 },
+  alert: { position: "absolute", left: 34, right: 34, top: 260, borderRadius: 26, paddingTop: 22, paddingHorizontal: 20, paddingBottom: 16 }, // .alert
+  aq: { textAlign: "center", fontSize: 22, lineHeight: 28, fontFamily: fd("300") }, // .alert .q
+  ap: { marginTop: 8, textAlign: "center", fontSize: 15, lineHeight: 22, fontFamily: ff("400") }, // .alert p
+  abtn: { marginTop: 10 },
   sheet: { borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingTop: 10, paddingHorizontal: 24 }, // .sheet: 10 / 24 / 38
   grab: { alignSelf: "center", width: 38, height: 5, borderRadius: 3, marginBottom: 14 },
   list: { flexGrow: 0, flexShrink: 1, marginTop: 12 },

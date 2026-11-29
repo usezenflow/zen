@@ -25,7 +25,7 @@ export function Veil({ onPress, z }: { onPress?: () => void; z?: number }) {
   const style = [StyleSheet.absoluteFill, { zIndex: z, backgroundImage: `radial-gradient(130% 75% at 50% 100%, ${bg} 30%, ${bg}c7 60%, ${bg}6b 100%)` }];
   return (
     <Animated.View entering={fadeIn} exiting={fadeOut} style={style} pointerEvents={onPress ? "auto" : "none"}>
-      <BlurView intensity={10} tint={dark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
+      <BlurView intensity={2} tint={dark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
       {onPress && <Pressable style={StyleSheet.absoluteFill} onPress={onPress} accessibilityRole="button" accessibilityLabel={t("close")} />}
     </Animated.View>
   );
@@ -67,9 +67,10 @@ export function TypeBar({ onSend, onClose }: { onSend: (text: string) => void; o
         <TextInput
           autoFocus multiline value={text} onChangeText={setText}
           placeholder={t("typeHint")} placeholderTextColor={th.muted}
-          cursorColor={th.brand} selectionColor={th.brand}
+          cursorColor={th.pick} selectionColor={th.pick}
           submitBehavior="submit" returnKeyType="send" onSubmitEditing={send} onBlur={onClose}
-          style={[s.field, { backgroundColor: th.raise, borderColor: th.line, color: th.ink }]}
+          // .ph: the empty field reads at 400 like a placeholder; a long paste drops to 15 and stops at 168 (.f long)
+          style={[s.field, { backgroundColor: th.raise, borderColor: th.line, color: th.ink, fontFamily: ff(text ? "500" : "400") }, text.length > 140 && s.fieldLong]}
         />
         <Pressable onPress={send} disabled={!ok} accessibilityRole="button" accessibilityLabel={t("send")}
           style={[s.go, ok ? { backgroundColor: th.ink } : { backgroundColor: th.chip, borderWidth: 1, borderColor: th.line }]}>
@@ -147,6 +148,7 @@ const s = StyleSheet.create({
   kav: { zIndex: 11 },
   ask: { position: "absolute", left: 12, right: 12, flexDirection: "row", alignItems: "flex-end", gap: 8 },
   field: { flex: 1, minHeight: 52, maxHeight: 160, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14, borderRadius: 26, borderWidth: 1, fontSize: 17, lineHeight: 23, fontFamily: ff("500") },
+  fieldLong: { fontSize: 15, lineHeight: 21, maxHeight: 168 },
   go: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center" },
   pad: { flex: 1, paddingHorizontal: space.gutter, paddingTop: 6 },
   mid: { flex: 1, alignItems: "center", justifyContent: "center", paddingBottom: 90 }, // centred in the space above the mic

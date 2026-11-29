@@ -27,6 +27,7 @@ import { leftSaved, openedOnDay, setFlash } from "@/lib/flash";
 import { allTasks, loadModel } from "@/lib/store";
 import { KIND_LIST, KIND_VI, reasonText, sayable } from "@/lib/reasons";
 import { useTheme, font, space, ff, fd, track } from "@/lib/theme";
+import { BottomFade } from "@/components/fade";
 import { grounded, typeOf } from "@/planner";
 import type { Placed } from "@/planner/model";
 import { clause, findingsFor, mine as mineFindings, type Finding } from "@/planner/mine";
@@ -299,7 +300,7 @@ export default function Detail() {
   else if (editable && (task.location || ed === "place")) lines.push(
     <EdLine key="l" icon="pin">
       <Field value={loc} rev={rev} onText={typeLoc} autoFocus={ed === "place"} onEndEditing={savePlace} returnKeyType="done" submitBehavior="blurAndSubmit" placeholder={t("placeHint")} placeholderTextColor={th.muted}
-        selectionColor={th.seal} cursorColor={th.seal} accessibilityLabel={t("placeHint")} style={[s.loc, { color: th.ink }]} />
+        selectionColor={th.pick} cursorColor={th.pick} accessibilityLabel={t("placeHint")} style={[s.loc, { color: th.ink }]} />
     </EdLine>,
   );
   else if (task.location && !editable) lines.push(<Meta key="l" icon="pin" text={task.location} />);
@@ -379,7 +380,9 @@ export default function Detail() {
     : { n: String(sits.length || 1), unit: `buổi · ${mins(sitMin)}` };
   const kindHue = th.hue[artOf(task)];
   const dot = <View style={[s.kind, { backgroundColor: kindHue }, th.dark && { shadowColor: kindHue, shadowOpacity: 1, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } }]} />;
-  const whoText = task.source === "dlu" && !task.forId ? (task.fixed ? t("fromCampus") : t("fromLms")) : mine && task.fixed === "busy" ? t("youKind", { k: t("fixedTime") }) : task.source !== "dlu" && task.forId ? t("youKind", { k: kindLabel(task.kind) }) : t("fromYou");
+  // currents-views .art.head .mt: the kind, then its due ("Hạn T6 4/12, 23:59") or, for a set time, when it is
+  const headAt = task.fixed && task.start !== undefined ? when(task.start, now) : task.deadline !== undefined ? t("due", { time: when(task.deadline, now) }) : task.start !== undefined ? when(task.start, now) : undefined;
+  const headLine = [kindLabel(task.kind), headAt].filter(Boolean).join(" · ");
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: th.bg }}>
       {/* iOS insets follow the keyboard curve and drag-to-dismiss; KeyboardAvoidingView jumped instead. */}
@@ -396,17 +399,23 @@ export default function Detail() {
           <View style={[s.head, { backgroundColor: th.well, borderColor: th.dark ? th.artLine : th.line }]}>
             <Current mode="stat" kind={artOf(task)} seed={seedOf(task.id)} />
             <View style={s.in}>
-              <Field value={title} rev={rev} editable={editable} onText={typeTitle} selectionColor={th.seal} cursorColor={th.seal} onEndEditing={submitTitle} returnKeyType="done" submitBehavior="blurAndSubmit" multiline style={[s.h, { color: th.ink }]} />
+              <Field value={title} rev={rev} editable={editable} onText={typeTitle} selectionColor={th.pick} cursorColor={th.pick} onEndEditing={submitTitle} returnKeyType="done" submitBehavior="blurAndSubmit" multiline style={[s.h, { color: th.ink }]} />
               <View style={s.mtRow}>
                 {mine && !task.fixed ? (
-                  <DropMenu chevron label={t("youKind", { k: kindLabel(task.kind) })} color={th.muted} size={15} icon={<View style={s.mtRow}>{dot}<Text style={[s.mtT, { color: th.muted }]}>{t("youKind", { k: kindLabel(task.kind) })}</Text><Icon name="down" size={16} color={th.muted} /></View>}
+                  <DropMenu chevron label={t("youKind", { k: kindLabel(task.kind) })} color={th.muted} size={15} icon={<View style={s.mtRow}>{dot}<Text style={[s.mtT, { color: th.muted }]}>{headLine}</Text><Icon name="down" size={16} color={th.muted} /></View>}
                     items={KINDS.map((k) => ({ label: kindLabel(k), icon: k, onPress: () => { setTask((x) => x && { ...x, kind: k }); void apply([{ op: "edit", target: task.id, kind: k }]).then(load).catch(() => void load()); } }))} />
                 ) : (
-                  <>{dot}<Text style={[s.mtT, { color: th.muted }]}>{whoText}</Text></>
+                  <>{dot}<Text style={[s.mtT, { color: th.muted }]}>{headLine}</Text></>
                 )}
               </View>
               <View style={{ flex: 1 }} />
-              {foot && <View style={s.foot}><Text style={[s.big, { color: th.ink }]}>{foot.n}<Text style={[s.small, { color: th.muted }]}>{` ${foot.unit}`}</Text></Text></View>}
+              {foot && <View style={s.foot}>
+                <Text style={[s.big, { color: th.ink }]}>{foot.n}<Text style={[s.small, { color: th.muted }]}>{` ${foot.unit}`}</Text></Text>
+                {/* Thêm buổi sits on the count it changes: the quiet .pill.sm (outline, plus), the head's only action */}
+                {canSplit && <Tap onPress={addOne} accessibilityRole="button" accessibilityLabel={t("addSit")} style={[s.addSit, { backgroundColor: th.pillBg, borderColor: th.pillLine }]}>
+                  <Icon name="plus" size={16} color={th.ink} w={2} /><Text style={[s.addSitT, { color: th.ink }]}>{t("addSit")}</Text>
+                </Tap>}
+              </View>}
             </View>
           </View>
           {noTitle && <Text accessibilityLiveRegion="polite" style={[s.hint, { color: th.seal }]}>{t("noTitleHint")}</Text>}
@@ -429,8 +438,8 @@ export default function Detail() {
               </View>
           )}
           {/* prep.html "Các buổi": every open, non-fixed, non-repeating task can take sittings; each open one has its own day, part and length. */}
-          {(canSplit || sits.length > 1) && (
-            <SittingList sits={sits} me={me} canDrop={open.length >= 2} canAdd={canSplit}
+          {sits.length > 1 && (
+            <SittingList sits={sits} me={me} canDrop={open.length >= 2} canAdd={false /* in the head, beside the count */}
               onTime={setTime} onDrop={dropOne} onAdd={addOne} onSettle={settle} />
           )}
           {((still && sits.length < 2) || prepId) && (
@@ -453,11 +462,12 @@ export default function Detail() {
           )}
           {!!task.content?.trim() && <Lms html={task.content} />}
           {(!!why?.length || notes.length > 0) && <WhyBlock items={why ?? []} notes={notes} alt={alt} start={task.start} now={now} onMove={moveTo} />}
-          <Field value={note} rev={rev} editable={editable} onText={typing} selectionColor={th.seal} cursorColor={th.seal} onBlur={() => void saveNote()} multiline placeholder={t("addNote")} placeholderTextColor={th.muted}
+          <Field value={note} rev={rev} editable={editable} onText={typing} selectionColor={th.pick} cursorColor={th.pick} onBlur={() => void saveNote()} multiline placeholder={t("addNote")} placeholderTextColor={th.muted}
             style={[s.note, { color: th.ink, backgroundColor: th.raise, borderColor: th.line }]} />
         </Animated.View>
       </ScrollView>
       {/* views.html .quick: pinned to the bottom; the solid check finishes the whole task */}
+      {editable && <BottomFade h={170} />}
       {editable && <QuickBar onSay={quickSay} onMsg={setQuickMsg} onFinish={finishAll} />}
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -533,6 +543,8 @@ const s = StyleSheet.create({
   mtT: { fontFamily: ff(), fontSize: 15, lineHeight: 20 },
   kind: { width: 7, height: 7, borderRadius: 4 }, // .kind::before
   foot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }, // .foot
+  addSit: { height: 40, paddingHorizontal: 16, borderRadius: 99, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 6 }, // .pill.sm
+  addSitT: { fontSize: 15, fontFamily: ff("500") },
   big: { height: 52, lineHeight: 52, fontFamily: fd("200"), fontSize: 34, letterSpacing: track(34), fontVariant: ["tabular-nums"] }, // .big
   small: { fontFamily: ff(), fontSize: 17, letterSpacing: 0 }, // .big small
   loc: { flex: 1, fontFamily: ff(), fontSize: font.md, lineHeight: 22, minHeight: 48, padding: 0, textAlignVertical: "center" },
@@ -566,7 +578,7 @@ const s = StyleSheet.create({
   pill: { height: 48, paddingHorizontal: 16, borderRadius: 99, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   clr: { marginLeft: "auto", minHeight: 44, justifyContent: "center" },
   dash: { fontSize: font.sub, fontFamily: ff("500") },
-  note: { marginTop: 14, fontFamily: ff(), fontSize: font.md, lineHeight: 24, minHeight: 60, maxHeight: 360, textAlignVertical: "top", paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1 }, // .fld: raised field, hairline
+  note: { marginTop: 14, fontFamily: ff(), fontSize: font.md, lineHeight: 24, minHeight: 140, maxHeight: 360, textAlignVertical: "top", paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1 }, // .fld: raised field, hairline
 });
 
 /** The one-line "Sửa nhanh" field under the title: typed, or said (tap the mic to listen, tap again to finish). */
@@ -595,13 +607,13 @@ function QuickBar({ onSay, onMsg, onFinish }: { onSay(text: string): unknown; on
   return (
     <View style={s.quick}>
       <View style={[s.quickIn, { backgroundColor: th.raise, borderColor: th.line }]}>
-        <Icon name="edit" size={18} color={th.muted} />
+        <Icon name="edit" size={22} color={th.muted} />
         <TextInput value={v} onChangeText={setV} onSubmitEditing={submit} returnKeyType="done" placeholder={t("quickPh")} placeholderTextColor={th.muted}
           accessibilityLabel={t("quickPh")} style={[s.quickT, { color: th.ink, fontFamily: ff(v ? "500" : "400") }]} />
-        <Tap onPress={mic} accessibilityRole="button" accessibilityLabel={on ? t("quickMicStop") : t("quickMic")} hitSlop={8}><Icon name="mic" size={18} color={on ? th.seal : th.muted} /></Tap>
+        <Tap onPress={mic} accessibilityRole="button" accessibilityLabel={on ? t("quickMicStop") : t("quickMic")} hitSlop={8}><Icon name="mic" size={22} color={on ? th.pick : th.muted} /></Tap>
       </View>
       <Tap onPress={onFinish} accessibilityRole="button" accessibilityLabel={t("finishAll")} style={[s.quickMic, { backgroundColor: th.ink }]}>
-        <Icon name="check" size={20} color={th.bg} />
+        <Icon name="check" size={24} color={th.bg} w={2} />
       </Tap>
     </View>
   );

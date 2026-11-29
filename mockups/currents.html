@@ -109,7 +109,7 @@ const home = `${SB}
         <div class="t">Ôn chương 3<br>Cấu trúc dữ liệu</div>
         <div class="mt"><span class="kind" style="--k:var(--k-lecture)">Ôn thi</span><span>·</span><span>14:00 đến 15:00</span></div>
         <div class="foot"><div class="big">42<small>phút</small></div>
-          <div class="acts"><span class="pill icon-only" data-i="clock" aria-label="Để sau"></span><span class="pill solid"><span data-i="play" data-s="18"></span>Bắt đầu</span></div></div>
+          <div class="acts"><span class="pill"><span data-i="clock" data-s="18"></span>Để sau</span><span class="pill solid icon-only" data-i="play" data-s="22" aria-label="Bắt đầu"></span></div></div>
       </div>
     </div>
     <div class="sec">Sau đó</div>
@@ -117,6 +117,31 @@ const home = `${SB}
       <div class="it" style="--k:var(--k-assignment)"><span class="dot"></span><span class="tm">15:30</span><div><div class="tt">Viết báo cáo nhóm</div><div class="ts">Bài tập · 1 giờ 30</div></div></div>
       <div class="it" style="--k:var(--k-clay)"><span class="dot"></span><span class="tm">17:30</span><div><div class="tt">Chạy bộ quanh hồ</div><div class="ts">Bản thân · 40 phút</div></div></div>
       <div class="it" style="--k:var(--k-plan)"><span class="dot"></span><span class="tm">19:30</span><div><div class="tt">Học tiếng Anh</div><div class="ts">Kế hoạch · 45 phút</div></div></div>
+    </div>
+  </div>
+  <div class="fade"></div>
+  <div class="hold"><span class="mic" data-i="mic" data-s="28"></span><span class="hl">Giữ để nói</span></div>`;
+
+const going = `${SB}
+  <div class="pad">
+    <div class="top">
+      <div><div class="hi">Chào bạn</div><div class="h">Thứ Bảy, 28/11</div></div>
+      <div class="btns"><span class="o" data-i="search" aria-label="Tìm"></span><span class="o" data-i="gear" aria-label="Cài đặt"></span></div>
+    </div>
+    <div class="tabs"><div class="tl"><span class="on">Ngày</span><span>Tuần</span><span>Tháng</span></div><span class="mind"><span data-mark="${PICK}" data-s="18"></span>Nhịp</span></div>
+    <div class="art now">
+      <canvas data-art="now" data-kind="lecture" data-seed="3"></canvas>
+      <div class="in">
+        <div class="t">Ôn chương 3<br>Cấu trúc dữ liệu</div>
+        <div class="mt"><span class="kind" style="--k:var(--k-lecture)">Đang làm</span><span>·</span><span>còn lại đến 15:00</span></div>
+        <div class="prog"><i style="width:30%"></i></div>
+        <div class="foot"><div class="big">42<small>phút</small></div>
+          <div class="acts"><span class="pill icon-only" data-i="more" aria-label="Thêm giờ, dừng"></span><span class="pill solid"><span data-i="check" data-s="18"></span>Xong</span></div></div>
+      </div>
+    </div>
+    <div class="sec">Sau đó</div>
+    <div class="path"><svg class="trail"></svg>
+      <div class="it" style="--k:var(--k-assignment)"><span class="dot"></span><span class="tm">15:30</span><div><div class="tt">Viết báo cáo nhóm</div><div class="ts">Bài tập · 1 giờ 30</div></div></div>
     </div>
   </div>
   <div class="fade"></div>
@@ -154,6 +179,7 @@ function build() {
   for (const world of ["ink", "night"]) {
     const row = document.getElementById(world);
     row.append(phone(world, home, "<b>Home.</b> The next task, then the day as a path. The current drifts under the card."));
+    row.append(phone(world, going, "<b>In progress.</b> Bắt đầu was pressed: the card turns to what is left, a thin line shows the block, Xong is the one solid button."));
     row.append(phone(world, listen, "<b>Holding to speak.</b> The current swells with your voice; photo, PDF and typing fan out."));
     row.append(phone(world, spring(world), "<b>Widgets and the app icon</b> (Z serpent). Today's rows tick off in place."));
   }

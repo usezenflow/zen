@@ -26,9 +26,9 @@ export function LogoState({ state, onRetry, onLater, title, sub }: { state: "loa
 }
 
 const s = StyleSheet.create({
-  wrap: { zIndex: 40, paddingHorizontal: 24 },
-  // .state: centred column, 150 from the top, gap 14
-  col: { marginTop: 150, alignItems: "center", gap: 14 },
+  wrap: { zIndex: 40, paddingHorizontal: 24, justifyContent: "center" },
+  // .state: centred column, gap 14 (centred on screen, not 150 from the top as in the mockup)
+  col: { alignItems: "center", gap: 14 },
   h: { fontSize: 17, lineHeight: 24, fontFamily: ff("400"), textAlign: "center" }, // .tt: 17, weight 400, ink
   sub: { maxWidth: 220, fontSize: 15, lineHeight: 22, fontFamily: ff("400"), textAlign: "center" }, // .ts: 15, muted, max 26ch
   btn: { alignSelf: "stretch", height: 56, borderRadius: 99, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },

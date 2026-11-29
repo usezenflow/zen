@@ -222,7 +222,8 @@ function Trail({ ys, dark }: { ys: number[]; dark: boolean }) {
   for (let k = 1; k < ys.length; k++) d += ` C ${k % 2 ? 4 : 18} ${ys[k] - 30}, ${k % 2 ? 18 : 4} ${ys[k] - 22}, 11 ${ys[k]}`;
   return (
     <Svg pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }} width={22} height={ys[ys.length - 1] + 20}>
-      {/* the mockup's ink and night hairlines (no theme token for these alphas) */}
+      {/* the mockup's ink and night hairlines (no theme token for these alphas); night: a wide faint stroke stands in for drop-shadow(0 0 4px #4f8dff) */}
+      {dark && <Path d={d} stroke="rgba(79,141,255,.22)" strokeWidth={6} strokeLinecap="round" fill="none" />}
       <Path d={d} stroke={dark ? "rgba(79,141,255,.55)" : "rgba(19,33,58,.28)"} strokeWidth={1.4} fill="none" />
     </Svg>
   );

@@ -11,7 +11,7 @@ import { Icon, artOf, seedOf, type IconName } from "@/components/art";
 import { hhmm } from "@/components/cal";
 import { fadeIn, settle, Tap, EASE } from "@/components/tap";
 import type { HoldState } from "@/components/hold";
-import { t } from "@/lib/i18n";
+import { lenW, t } from "@/lib/i18n";
 import { kvGet, kvSet } from "@/lib/store";
 import { KIND_LIST, KIND_VI, reasonText, topReason } from "@/lib/reasons";
 import { useTheme, ff, fd, track } from "@/lib/theme";
@@ -32,7 +32,8 @@ const parseMicro = (v: string | null): Micro | null => { try { return v ? JSON.p
 // calm.html "Hết giờ": a block whose end passed unticked; Thêm 15 phút and Chuyển việc replace the usual buttons.
 // onKind: the kind chip's tap, with the chip's window top and bottom so the caller can open the kind menu beside it.
 export type KindPick = (task: Task, top: number, bottom: number) => void;
-export function NowCard({ card, onDone, onStart, onDelay, onOpen, onLater, onMicroRest, onMicro, onKind, onExtend, over, still }: { still?: boolean; card: Card; onDone: () => void; onStart?: () => void; onDelay?: () => void; onOpen?: () => void; onLater?: () => void; onMicroRest?: (minutes: number) => void; onMicro?: (id?: string) => void; onKind?: KindPick; onExtend?: () => void; over?: { next?: Task } }) {
+// onMore: the "⋯" beside Xong while a block is under way, with the button's window top and bottom; the caller opens Thêm giờ / Dừng there.
+export function NowCard({ card, onDone, onStart, onDelay, onOpen, onLater, onMicroRest, onMicro, onKind, onExtend, onMore, over, still }: { still?: boolean; card: Card; onDone: () => void; onStart?: () => void; onDelay?: () => void; onOpen?: () => void; onLater?: () => void; onMicroRest?: (minutes: number) => void; onMicro?: (id?: string) => void; onKind?: KindPick; onExtend?: () => void; onMore?: (top: number, bottom: number, right: number) => void; over?: { next?: Task } }) {
   const th = useTheme();
   const [now, setNow] = useState(() => Date.now());
   const [micro, setMicro] = useState<Micro | null>(null);
@@ -53,13 +54,15 @@ export function NowCard({ card, onDone, onStart, onDelay, onOpen, onLater, onMic
   const mins = Math.max(1, Math.round((going ? end - now : end - start) / 60000));
   const left = Math.max(1, Math.ceil(((mic?.endsAt ?? 0) - now) / 60000));
   const moving = !going && !task.fixed && !card.gap && !!onLater;
-  const microOk = !going && !task.fixed && !card.gap && end - start >= 60 * 60000; // under an hour is short enough to just start
-  // Three pills do not fit a phone with labels: the Dời one goes icon-only, as a 52 px round pill.
-  const trio = moving && microOk && !mic && !!onDelay;
   // The foot's figure: the minutes left in a block under way, else its start time; the line beside it says the rest.
-  const big = mic ? (micDone ? t("microFull", { n: MICRO_MIN }) : t("nMin", { n: left })) : going ? t("nMin", { n: mins }) : hhmm(start);
-  const small = mic ? (micDone ? t("microSub") : t("until", { time: hhmm(mic.endsAt) })) : going ? t("until", { time: hhmm(end) }) : card.gap ? t("gapFree", { free: card.gap }) : t("nMin", { n: mins });
-  const label = over ? t("overLab", { time: hhmm(end) }) : t(going || mic ? "doingNow" : "nextUp");
+  // currents.html "In progress": "42" with "phút" beside it; what is left moves up to the meta line ("Đang làm · còn lại đến 15:00")
+  const big = mic ? (micDone ? t("microFull", { n: MICRO_MIN }) : t("nMin", { n: left })) : going ? String(mins) : card.gap ? lenW(mins) : hhmm(start);
+  const small = mic ? (micDone ? t("microSub") : t("until", { time: hhmm(mic.endsAt) })) : going ? t("minWord") : card.gap ? "" : t("nMin", { n: mins }); // the gap card keeps its foot to the length and the two buttons: "11h45p trống" crowded them out
+  // an unscheduled offer says what it is due, not "next": "Hạn hôm nay 23:59"
+  const due = card.gap && task.deadline !== undefined ? t("dueAt", { t: when(task.deadline, now).replace(/^(Hôm|Ngày)/, (c) => c.toLowerCase()) }) : undefined;
+  const doing = going && !mic && !over;
+  const label = over ? t("overLab", { time: hhmm(end) }) : doing ? t("leftUntil", { time: hhmm(end) }) : due ?? t(going || mic ? "doingNow" : "nextUp");
+  const moreAt = useRef<ComponentRef<typeof View>>(null);
   const pal = artOf(task);
   return (<>
     <View style={[s.art, { backgroundColor: th.well, borderColor: th.dark ? th.artLine : th.line }]}>
@@ -67,37 +70,43 @@ export function NowCard({ card, onDone, onStart, onDelay, onOpen, onLater, onMic
       {onOpen && <Tap onPress={onOpen} testID="nowOpen" accessibilityRole="button" accessibilityLabel={task.title} style={StyleSheet.absoluteFill} />}
       <Text numberOfLines={2} style={[s.t, { color: th.ink }]}>{task.title}</Text>
       <View style={s.mt}>
-        {onKind && !card.gap ? <KindChip task={task} onKind={onKind} /> : <Text numberOfLines={1} style={[s.kind, { color: th.muted }]}>{kindName(task.kind)}</Text>}
+        {doing ? <View style={s.kc}><View style={[s.kDot, { backgroundColor: th.hue[pal] }, th.dark && { shadowColor: th.hue[pal], shadowOpacity: 1, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } }]} /><Text numberOfLines={1} style={[s.kind, { color: th.muted }]}>{t("doingNow")}</Text></View>
+          : onKind && !card.gap ? <KindChip task={task} onKind={onKind} /> : <Text numberOfLines={1} style={[s.kind, { color: th.muted }]}>{kindName(task.kind)}</Text>}
         <Text style={[s.kind, { color: th.muted }]}>·</Text>
         <Text numberOfLines={1} style={[s.kind, { color: th.muted, flexShrink: 1 }]}>{label}</Text>
       </View>
+      {/* currents.css .prog: under way, a 3 px line under the meta shows the block (ink on an 18% ink track) */}
+      {(going || !!mic) && (
+        <View testID="fill" pointerEvents="none" accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 1, now: p }} style={[s.prog, { backgroundColor: th.dark ? "rgba(233,238,247,.18)" : "rgba(19,33,58,.18)" }]}>
+          <View style={[s.progFill, { backgroundColor: th.ink, width: `${Math.round(p * 100)}%` }]} />
+        </View>
+      )}
       <View style={s.foot}>
         <View style={s.bigRow}>
           <Rise text={big} style={[s.big, { color: th.ink }]} />
-          <Text numberOfLines={1} style={[s.small, { color: th.muted }]}>{small}</Text>
+          {!!small && <Text numberOfLines={1} style={[s.small, { color: th.muted }]}>{small}</Text>}
         </View>
         <View style={s.acts}>
           {over ? <>
             <Pill solid icon="plus" label={t("overExtend")} a11y={t("overExtend")} onPress={onExtend} />
             <Pill icon="sync" label={t("overMove")} a11y={t("overMove")} onPress={onLater} />
           </> : <>
+            {/* mockups .acts: Để sau as the clock pill, Bắt đầu as the one round solid play button */}
+            {card.gap && onStart && <Pill icon="clock" label={t("laterBtn")} a11y={t("laterBtn")} onPress={onLater} />}
+            {/* under way: Để sau is gone; "⋯" holds Thêm giờ and Dừng, Xong stays the one solid button */}
+            {doing && !task.fixed && onMore && <View ref={moreAt} collapsable={false}><Pill iconOnly icon="more" a11y={t("moreActs")} testID="nowMore" onPress={() => moreAt.current?.measureInWindow((x, y, w, h) => onMore(y, y + h, x + w))} /></View>}
             {!moving && !micDone && (!task.fixed || !!card.gap) && (card.gap && onStart
-              ? <Pill solid icon="play" label={t("startNow")} a11y={t("startNow")} testID="nowStartEarly" onPress={onStart} />
+              ? <Pill solid iconOnly icon="play" a11y={t("startNow")} testID="nowStartEarly" onPress={onStart} />
               : <Pill solid icon="check" label={t("markDone")} a11y={t("markDone")} testID="nowDone" onPress={onDone} />)}
             {mic && micDone ? <>
               <Pill icon="clock" label={t("microRest")} a11y={t("microRest")} onPress={() => { saveMicro(null); onMicroRest?.(MICRO_MIN); }} />
               {onStart && <Pill solid icon="play" label={t("microGo")} a11y={t("microGo")} onPress={() => { saveMicro(null); onStart(); }} />}
             </> : <>
-              {moving && <Pill icon="clock" iconOnly={trio} label={t("laterBtn")} a11y={t("laterBtn")} onPress={onLater} />}
-              {moving && onDelay && <Pill solid icon={trio ? undefined : "plus"} label={t("delay15")} a11y={t("delay15")} onPress={onDelay} />}
-              {microOk && !mic && <Pill icon="play" label={t("microBtn", { n: MICRO_MIN })} a11y={t("microBtn", { n: MICRO_MIN })} onPress={() => { const at0 = Date.now(); saveMicro({ id: task.id, startedAt: at0, endsAt: at0 + MICRO_MIN * 60000 }); }} />}
+              {moving && <Pill icon="clock" label={t("laterBtn")} a11y={t("laterBtn")} onPress={onLater} />}
+              {moving && onStart && <Pill solid iconOnly icon="play" a11y={t("startLab")} testID="nowStart" onPress={onStart} />}
             </>}
           </>}
         </View>
-      </View>
-      {/* the progress of the block: a hairline along the card's foot (the mockup has none; the meter stays for screen readers) */}
-      <View testID="fill" pointerEvents="none" accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 1, now: p }} style={[s.prog, { backgroundColor: th.line }]}>
-        <View style={[s.progFill, { backgroundColor: th.ink, width: `${Math.round(p * 100)}%` }]} />
       </View>
     </View>
     {over && <Text style={[s.note, { color: th.muted }]}>{over.next ? t("overNext", { next: over.next.title, title: task.title }) : t("overStay", { title: task.title })}</Text>}
@@ -111,7 +120,7 @@ function Pill({ label, icon, solid, iconOnly, a11y, testID, onPress }: { label?:
   return (
     <Tap onPress={onPress} scale={0.94} hitSlop={6} testID={testID} accessibilityRole="button" accessibilityLabel={a11y}
       style={[s.pill, iconOnly && s.pillIcon, solid ? { backgroundColor: th.ink, borderColor: "transparent" } : { backgroundColor: th.pillBg, borderColor: th.pillLine }]}>
-      {icon && <Icon name={icon} size={18} color={fg} />}
+      {icon && <Icon name={icon} size={iconOnly && icon === "play" ? 22 : 18} color={fg} />}
       {!iconOnly && !!label && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[s.pillT, { color: fg }]}>{label}</Text>}
     </Tap>
   );
@@ -213,7 +222,7 @@ export function MovesPill({ moves, now, onOpen, onDismiss, head, sub }: { moves:
     <Tap onPress={onOpen} scale={0.98} accessibilityRole="button" accessibilityLabel={t("briefOpen")}
       accessibilityActions={onDismiss ? [{ name: "dismiss", label: t("briefHide") }] : undefined} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === "dismiss") onDismiss?.(); }}
       style={[s.mvp, { backgroundColor: th.chip }]}>
-      <View style={[s.mvDot, { backgroundColor: th.seal }]} />
+      <View style={[s.mvDot, { backgroundColor: th.pick }]} />
       {/* two lines: how many, then the biggest move with its title in bold (never " · " run on) */}
       <View style={s.mvTx}>
         <Text numberOfLines={1} style={[s.mvT, { color: th.ink }]}>{head ?? t("briefN", { n: moves.length })}</Text>
@@ -236,9 +245,11 @@ export function Story({ moves, now, onClose, onUndo, onKeep, onApply }: { moves:
   for (const m of [...moves].sort((a, b) => rank(a.cause) - rank(b.cause) || a.at - b.at)) groups.set(m.cause ?? "", [...(groups.get(m.cause ?? "") ?? []), m]);
   return (
     <Animated.View entering={fadeIn} style={[s.art, s.story, { backgroundColor: th.well, borderColor: th.dark ? th.artLine : th.line }]}>
+      {/* currents-views "What zen moved": the headline, then each cause as the muted sub-line over its rows */}
+      {!onApply && <Text style={[s.doneT, s.storyT, { color: th.ink }]}>{t("movedN", { n: moves.length })}</Text>}
       {[...groups].map(([cause, ms]) => (
-        <View key={cause} style={{ marginTop: 6 }}>
-          {!!cause && <Text style={[s.mt, { color: th.muted }]}>{bolded(cause, { color: th.ink })}</Text>}
+        <View key={cause} style={{ marginTop: 4 }}>
+          {!!cause && <Text style={[s.mt, { marginTop: 0, color: th.muted }]}>{bolded(cause, { color: th.ink })}</Text>}
           {ms.map((m, i) => {
             const r = topReason(m.why?.filter((x) => x.key !== "guess"));
             return (
@@ -337,6 +348,7 @@ const s = StyleSheet.create({
   // mockups .art.now: 262 high, 34 radius, a 1 px inset hairline, padding 22 / 22 / 20; the current fills it behind
   art: { marginTop: 18, height: 262, borderRadius: 34, overflow: "hidden", borderWidth: 1, paddingTop: 22, paddingHorizontal: 22, paddingBottom: 20 },
   story: { height: undefined, paddingTop: 20, paddingBottom: 18 }, // .art with padding 20 22 18, no current: it grows with its rows
+  storyT: { textAlign: "left" },
   center: { alignItems: "center", justifyContent: "center", gap: 12 }, // allDone: the Swallow, title and line, centred
   centerT: { textAlign: "center" },
   doneT: { fontFamily: fd("300"), fontSize: 26, lineHeight: 31, letterSpacing: track(26), textAlign: "center" },
@@ -348,7 +360,7 @@ const s = StyleSheet.create({
   kDot: { width: 7, height: 7, borderRadius: 3.5 },
   kcT: { maxWidth: 150, fontSize: 15, fontFamily: ff("400") },
   foot: { marginTop: "auto", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }, // .foot: the minutes, then the pills
-  bigRow: { flexDirection: "row", alignItems: "center", flexShrink: 0 },
+  bigRow: { flexDirection: "row", alignItems: "baseline", flexShrink: 0 }, // "phút" sits on the big figure's baseline, as .big small
   big: { fontFamily: fd("200"), fontSize: 34, lineHeight: 44, letterSpacing: track(34), fontVariant: ["tabular-nums"] }, // .big: Lexend 200, 34
   small: { marginLeft: 4, fontSize: 17, fontFamily: ff("400") }, // .big small: 17, regular, muted
   acts: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1, minWidth: 0 },
@@ -356,8 +368,8 @@ const s = StyleSheet.create({
   pillIcon: { width: 52, paddingHorizontal: 0, flexShrink: 0 }, // .pill.icon-only
   pillT: { fontSize: 16, lineHeight: 20, fontFamily: ff("500") },
   half: { flex: 1 }, // the moves pair: two pills share the row
-  prog: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2 },
-  progFill: { height: 2 },
+  prog: { marginTop: 12, height: 3, borderRadius: 3, overflow: "hidden" },
+  progFill: { height: 3 },
   rise: { flexDirection: "row", overflow: "hidden", marginVertical: -5 }, // pulls the taller line back to the old footprint
   // allowed: the moves story and the rebalance pair
   mv: { paddingVertical: 14 }, // .mv: 14 0; a hairline between rows

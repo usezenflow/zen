@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import { BlendMode, Canvas, createPicture, PaintStyle, Picture, Skia, TileMode, vec, type SkCanvas } from "@shopify/react-native-skia";
 import { useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, type SharedValue } from "react-native-reanimated";
@@ -10,16 +10,18 @@ import { HUE, useTheme, type TypeName } from "@/lib/theme";
 // downstream, blended additively. `drop` is the koi at now; `scrim` washes the surface back over the text.
 // One frame callback per mounted current at ~30 fps; it holds while a list scrolls or something frosted covers it, and Reduce Motion paints once.
 export type CurrentMode = "now" | "tile" | "wave" | "wall" | "band" | "toast" | "head" | "stat";
-type Cfg = { mid: number; amp: number; lines: number; spread: number; lit: number; drop?: boolean; scrim?: boolean | "side"; voice?: boolean };
+// ph: the river's phase, fixed where the mockup's shape matters (the now card's crest sits between the title and the buttons);
+// otherwise the seed sets it. The seed always varies the lines themselves.
+type Cfg = { mid: number; amp: number; lines: number; spread: number; lit: number; drop?: boolean; scrim?: boolean | "side"; voice?: boolean; ph?: number };
 const CFG: Record<CurrentMode, Cfg> = {
-  now: { mid: 0.72, amp: 0.16, lines: 120, spread: 0.15, lit: 0.75, drop: true, scrim: true },
+  now: { mid: 0.72, amp: 0.16, lines: 120, spread: 0.15, lit: 0.75, drop: true, scrim: true, ph: 3 }, // currents.html: data-seed="3"
   tile: { mid: 0.72, amp: 0.2, lines: 50, spread: 0.22, lit: 0.75, scrim: true },
   wave: { mid: 0.5, amp: 0.18, lines: 170, spread: 0.16, lit: 0.5, voice: true },
   wall: { mid: 0.5, amp: 0.22, lines: 170, spread: 0.22, lit: 0.5, drop: true },
   band: { mid: 0.5, amp: 0.25, lines: 80, spread: 0.26, lit: 0.6 },
   toast: { mid: 0.55, amp: 0.22, lines: 60, spread: 0.28, lit: 0.8 },
   head: { mid: 0.78, amp: 0.14, lines: 110, spread: 0.16, lit: 0.7, scrim: true },
-  stat: { mid: 0.84, amp: 0.1, lines: 90, spread: 0.14, lit: 0.7, scrim: "side" }, // a number card: the current keeps right, the number sits on a clean left
+  stat: { mid: 0.84, amp: 0.1, lines: 90, spread: 0.14, lit: 0.7, scrim: "side" }, // a number card: the current keeps to the bottom right, the number sits on a clean left
 };
 const INK = "#13213a", KOI = "#ff8a5c";
 type Dot = { u: number; sp: number; rad: number; a: number; white: boolean };
@@ -44,7 +46,10 @@ function linesOf(night: boolean, seed: number, cfg: Cfg, h: number): Line[] {
 function paint(canvas: SkCanvas, w: number, h: number, t: number, night: boolean, hue: string, seed: number, cfg: Cfg, lines: Line[], level: number) {
   "worklet";
   const amp = cfg.amp * (cfg.voice ? (level >= 0 ? 1 + 0.35 * level : 1 + 0.35 * Math.sin(t * 2.1) * Math.sin(t * 0.7)) : 1);
-  const base = (x: number) => h * (cfg.mid + amp * Math.sin((x / w) * Math.PI * 1.15 + seed + t * 0.12) + 0.08 * Math.sin((x / w) * Math.PI * 3.1 + seed * 2 - t * 0.2));
+  const ph = cfg.ph ?? seed;
+  // the river sways about its mockup shape (bounded), where the mockup's unbounded t * 0.12 walks every strip off its place within a minute
+  const sway = 0.6 * Math.sin(t * 0.2);
+  const base = (x: number) => h * (cfg.mid + amp * Math.sin((x / w) * Math.PI * 1.15 + ph + sway) + 0.08 * Math.sin((x / w) * Math.PI * 3.1 + ph * 2 - t * 0.2));
   const yAt = (L: Line, x: number) => base(x) + L.o * (1 + 0.5 * Math.sin(x * 0.012 + L.ph + t * 0.25)) + L.wob * Math.sin(x * L.fr + L.ph + t * 0.6);
   const hueC = Skia.Color(hue), inkC = Skia.Color(INK), white = Skia.Color("#dff0ff");
   const stroke = Skia.Paint(); stroke.setStyle(PaintStyle.Stroke); stroke.setAntiAlias(true);
@@ -103,14 +108,17 @@ function CurrentImpl({ kind, seed = 3, mode = "now", still, level, style }: { ki
   const lines = useMemo(() => (box.h ? linesOf(night, seed, cfg, box.h) : []), [night, seed, cfg, box.h]);
   const t = useSharedValue(0), last = useSharedValue(0), lv = useSharedValue(-1);
   const live = !still && !reduce;
-  useFrameCallback((f) => {
+  const frames = useFrameCallback((f) => {
     "worklet";
     if (scrolling.get() || covered.get()) return;
     const ms = f.timeSinceFirstFrame;
     if (ms - last.get() < 33) return; // ~30 fps, as the mockup's loop
     last.set(ms); t.set(ms / 1000);
     lv.set(level ? level.get() : -1);
-  }, live && box.w > 0);
+  }, false);
+  // autostart is read once at mount (when the box is still 0 wide), so start and stop it here instead
+  const run = live && box.w > 0;
+  useEffect(() => { frames.setActive(run); return () => frames.setActive(false); }, [frames, run]);
   const { w, h } = box;
   const picture = useDerivedValue(() => createPicture((c) => { if (w && h) paint(c, w, h, t.get(), night, hue, seed, cfg, lines, lv.get()); }, { width: w || 1, height: h || 1 }), [w, h, night, hue, seed, cfg, lines]);
   return (

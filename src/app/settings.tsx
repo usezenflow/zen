@@ -27,7 +27,7 @@ import { useTheme, font, space, ff, fd, track } from "@/lib/theme";
 import { Sweep, useSweep } from "@/components/sweep";
 import { when } from "@/lib/when";
 import { LogoState } from "@/components/logostate";
-import { UpdateDialog, type Dlg } from "@/components/update";
+import { ResetDialog, UpdateDialog, type Dlg } from "@/components/update";
 import { buildHash, checkUpdate, installed, notes, useDownload } from "@/lib/update";
 import type { Update } from "@/lib/update-version";
 
@@ -77,7 +77,7 @@ const Spin = ({ color }: { color: string }) => {
 function ThemeSeg({ mode, onPick }: { mode: Mode; onPick: (m: Mode) => void }) {
   const th = useTheme();
   const run = useSweep();
-  const opts: [Mode, IconName, string][] = [["system", "gear", t("themeSystem")], ["light", "sun", t("themeLight")], ["dark", "moon", t("themeDark")]];
+  const opts: [Mode, IconName, string][] = [["system", "sys", t("themeSystem")], ["light", "sun", t("themeLight")], ["dark", "moon", t("themeDark")]];
   return (
     <View style={[s.seg, { backgroundColor: th.chip }]}>
       {opts.map(([m, icon, label]) => {
@@ -85,7 +85,7 @@ function ThemeSeg({ mode, onPick }: { mode: Mode; onPick: (m: Mode) => void }) {
         return (
           <Tap key={m} variant="fade" accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={label}
             onPress={() => (on ? onPick(m) : run(Dimensions.get("window").width, 0, () => onPick(m)))}
-            style={[s.segI, on && { backgroundColor: th.dark ? "#16203a" : th.raise, borderColor: th.dark ? "#2a3a5c" : th.line }]}>
+            style={[s.segI, on && { backgroundColor: th.dark ? "#16203a" : th.raise, borderColor: th.dark ? "#2a3a5c" : th.line }, on && !th.dark && s.segOn]}>
             <Icon name={icon} size={16} color={on ? th.ink : th.muted} w={1.8} />
             <Text style={{ fontSize: 15, lineHeight: 20, fontFamily: ff(on ? "500" : "400"), color: on ? th.ink : th.muted }}>{label}</Text>
           </Tap>
@@ -100,7 +100,7 @@ function Step({ value, onChange }: { value: number; onChange: (v: number) => voi
   const th = useTheme();
   const btn = (sym: string, to: number, label: string) => (
     <Tap onPress={() => onChange(to)} disabled={to === value} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} style={s.stepB}>
-      <Text style={{ fontSize: 18, lineHeight: 22, fontFamily: ff("500"), color: to === value ? th.line : th.muted }}>{sym}</Text>
+      <Icon name={sym === "+" ? "plus" : "minus"} size={16} color={to === value ? th.line : th.muted} />
     </Tap>
   );
   return (
@@ -165,7 +165,7 @@ function Areas({ areas, tasks, now, onSave }: { areas: Area[]; tasks: Task[]; no
   const [name, setName] = useState("");
   const isCore = (id: string) => DEFAULT_AREAS.some((d) => d.id === id);
   const put = (id: string, patch: Partial<Area>) => onSave(areas.map((a) => (a.id === id ? { ...a, ...patch } : a)));
-  const share = areaShare(tasks, areas, now), count = weekCount(tasks, areas, now);
+  const share = areaShare(tasks, areas, now);
   const add = () => {
     const n = name.trim();
     if (!n) return;
@@ -186,7 +186,9 @@ function Areas({ areas, tasks, now, onSave }: { areas: Area[]; tasks: Task[]; no
           // A word another area owns is the one thing to say; else over target, else the matches (or none) this week.
           const taken = a.words.find((w) => ownerOf(w, areas, a.id));
           const owner = taken ? ownerOf(taken, areas, a.id) : undefined;
-          const [status, warn]: [string, boolean] = over && !owner ? [t("areaHintOver"), true] : count[a.id] ? [t("areaHintOk", { n: count[a.id] }), false] : [t("areaHintNone"), false];
+          // currents-settings .share-l: "Tuần này 31%, vượt mức" / ", đang thiếu" (under half the target) on the left, "mục tiêu 25%" on the right
+          const pct = Math.round(sh * 100);
+          const [status, warn]: [string, boolean] = over ? [t("areaWeekOver", { p: pct }), true] : pct < target / 2 ? [t("areaWeekLow", { p: pct }), false] : [t("areaWeek", { p: pct }), false];
           return (
             <View key={a.id} style={[s.area, i > 0 && { borderTopWidth: 1, borderTopColor: th.line }]}>
               <View style={s.top}>
@@ -196,14 +198,14 @@ function Areas({ areas, tasks, now, onSave }: { areas: Area[]; tasks: Task[]; no
                   style={[s.name, { color: th.ink }]} />
                 <Step value={target} onChange={(v) => put(a.id, { targetPct: v })} />
               </View>
-              {/* The bar is full at 50% of the week, so a 25% target sits mid-bar; the 2x16 tick marks the target. */}
+              {/* currents-settings .share: 1.6% of bar per point (full near 60%), the fill in the area's colour, the 2x16 tick at the target. */}
               <View style={[s.share, { backgroundColor: th.chip }]}>
-                <View style={[s.fill, { width: `${Math.min(100, sh * 200)}%`, backgroundColor: over ? th.warn : dot }, th.dark && { shadowColor: over ? th.warn : dot, shadowOpacity: 1, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } }]} />
-                <View style={[s.tick, { left: `${Math.min(100, target * 2)}%`, backgroundColor: th.ink }]} />
+                <View style={[s.fill, { width: `${Math.min(60, sh * 100) * 1.6}%`, backgroundColor: dot }, th.dark && { shadowColor: dot, shadowOpacity: 1, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } }]} />
+                <View style={[s.tick, { left: `${Math.min(98, target * 1.6)}%`, backgroundColor: th.ink }]} />
               </View>
               <View style={s.shareL}>
                 <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, fontFamily: ff(warn ? "500" : "400"), color: warn ? th.warn : th.muted }}>{status}</Text>
-                <Text style={{ fontSize: 14, lineHeight: 20, fontFamily: ff("400"), color: th.muted, fontVariant: ["tabular-nums"] }}>{`${Math.round(sh * 100)}%`}</Text>
+                <Text style={{ fontSize: 14, lineHeight: 20, fontFamily: ff("400"), color: th.muted, fontVariant: ["tabular-nums"] }}>{t("areaTarget", { p: target })}</Text>
               </View>
               <Keywords area={a} areas={areas} onChange={(words) => put(a.id, { words })} />
               {owner && <View style={s.fldE}><Icon name="alert" size={16} color={th.warn} w={2} /><Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, fontFamily: ff("500"), color: th.warn }}>{t("areaHintOwned", { w: taken!, a: owner.name })}</Text></View>}
@@ -244,7 +246,7 @@ function ZenRules({ modes, onSet }: { modes: Record<ZenRule, ZenMode>; onSet: (r
                 const on = modes[r] === m;
                 return (
                   <Tap key={m} variant="fade" accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${label[r]}: ${text}`} onPress={() => onSet(r, m)}
-                    style={[s.segI, on && { backgroundColor: th.dark ? "#16203a" : th.raise, borderColor: th.dark ? "#2a3a5c" : th.line }]}>
+                    style={[s.segI, on && { backgroundColor: th.dark ? "#16203a" : th.raise, borderColor: th.dark ? "#2a3a5c" : th.line }, on && !th.dark && s.segOn]}>
                     <Text numberOfLines={1} style={{ fontSize: 15, lineHeight: 20, fontFamily: ff(on ? "500" : "400"), color: on ? onColor(m) : th.muted }}>{text}</Text>
                   </Tap>
                 );
@@ -284,6 +286,7 @@ export default function Settings() {
   const [autoOn, setAutoOn] = useState(true); // the check at launch; off: no background look, the Version row still checks on tap
   const d = useDownload(), dl = d?.failed ? null : d; // its APK coming down in the background; failed, the row offers it again
   const [dlg, setDlg] = useState<Dlg | null>(null);
+  const [asking, setAsking] = useState(false); // the Xoá dữ liệu card
   const refresh = useCallback(async () => {
     const c = await loadCreds();
     setOn(!!c); setId(c?.studentId ?? ""); setHas({ portal: !!c && hasPortal(c), lms: !!c && hasLms(c) });
@@ -328,14 +331,9 @@ export default function Settings() {
     } },
   ]);
 
-  // Xoá dữ liệu stays the native alert (the app uses Alert.alert for every destructive choice; iOS HIG).
-  const doReset = () => Alert.alert(t("resetData"), t("resetAsk"), [
-    { text: t("cancel"), style: "cancel" },
-    { text: t("backupFirst"), onPress: doExport },
-    { text: t("resetData"), style: "destructive", onPress: async () => {
-      try { await resetAll(); setToast({ text: t("resetDone"), sub: "" }); } catch { setToast({ text: t("backupFail"), sub: "" }); }
-    } },
-  ]);
+  // currents-settings "Xoá dữ liệu": the mockup's in-app alert card (ResetDialog), not the system one.
+  const reset = async () => { try { await resetAll(); setToast({ text: t("resetDone"), sub: "" }); } catch { setToast({ text: t("backupFail"), sub: "" }); } };
+  const doReset = () => setAsking(true);
 
   const pickMode = async (m: Mode) => { setMode(m); Appearance.setColorScheme(m === "system" ? "unspecified" : m); await kvSet("theme", m); };
 
@@ -351,7 +349,7 @@ export default function Settings() {
   const pull = (p: Part) => { Haptics.selectionAsync().catch(() => {}); void ask(p); };
   const part = (p: Part, label: string, o: { value?: string; tone?: "ink" | "seal"; go?: () => void; icon: IconName }) => {
     const q = states[p] ?? { st: "" };
-    const text = q.st === "run" ? (q.total ? t("updatingN", { n: `${q.done}/${q.total}` }) : t("updating")) : q.st === "wait" ? t("waiting")
+    const text = q.st === "run" ? (q.total ? t(p === "tt" ? "weekN" : "updatingN", { n: `${q.done}/${q.total}` }) : t("updating")) : q.st === "wait" ? t("waiting")
       : q.st === "retry" ? t("retryAt", { time: when(q.at!, now) }) : o.value ?? (times[p] ? when(times[p]!, now) : t("neverSynced"));
     const tone = !q.st && o.tone ? (o.tone === "seal" ? "err" : "strong") : undefined;
     return (
@@ -378,7 +376,7 @@ export default function Settings() {
       <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
         {/* .bar: Xong at the right closes the screen; the title is Lexend 200 */}
         <View style={s.bar}>
-          {page ? <Tap onPress={() => setPage(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("back")}><Icon name="back" size={20} color={th.ink} /></Tap> : <View />}
+          {page ? <Tap onPress={() => setPage(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("back")} style={s.txt}><Icon name="back" size={20} color={th.ink} /><Text style={{ fontSize: 17, lineHeight: 22, fontFamily: ff("400"), color: th.ink }}>{t("settings")}</Text></Tap> : <View />}
           {!page && <Tap onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("markDone")} style={s.txt}>
             <Text style={{ fontSize: 17, lineHeight: 22, fontFamily: ff("500"), color: th.ink }}>{t("markDone")}</Text>
           </Tap>}
@@ -406,14 +404,14 @@ export default function Settings() {
         {/* How zen plans: each opens its own page */}
         {head(t("planSec"))}
         <Grp>
-          <Row icon="target" label={t("areasSec")} right={<><Val>{t("areasN", { n: areas.length })}</Val><Icon name="right" size={16} color={th.muted} /></>} onPress={() => setPage("areas")} />
-          <Row icon="shield" label={t("zenSec")} right={<><Val>{t("rulesOnN", { n: Object.values(zen).filter((m) => m !== "off").length })}</Val><Icon name="right" size={16} color={th.muted} /></>} onPress={() => setPage("rules")} />
+          <Row icon="scale" label={t("areasSec")} right={<><Val>{t("areasN", { n: areas.length })}</Val><Icon name="right" size={18} color={th.muted} /></>} onPress={() => setPage("areas")} />
+          <Row icon="rule" label={t("zenSec")} right={<><Val>{t("rulesOnN", { n: Object.values(zen).filter((m) => m !== "off").length })}</Val><Icon name="right" size={18} color={th.muted} /></>} onPress={() => setPage("rules")} />
         </Grp>
         {head(t("connectSec"))}
         <Grp>
-          <Row icon="school" label={t("campusCard")} right={<><Val tone={bad ? "err" : on ? "ok" : undefined}>{bad ? t("campusNeedPw") : on ? t("connected") : t("campusOff")}</Val><Icon name="right" size={16} color={th.muted} /></>} onPress={() => setPage("school")} />
+          <Row icon="school" label={t("campusCard")} right={<><Val tone={bad ? "err" : on ? "ok" : undefined}>{bad ? t("campusNeedPw") : on ? t("connected") : t("campusOff")}</Val><Icon name="right" size={18} color={th.muted} /></>} onPress={() => setPage("school")} />
         </Grp>
-        {!on && <Text style={[s.exp, { color: th.muted, marginTop: 8 }]}>{t("campusOptional")}</Text>}
+        {!on && <Text style={[s.exp, s.footN, { color: th.muted }]}>{t("campusOptional")}</Text>}
         </>}
         {page === "school" && <Text style={[s.exp, { color: th.muted }]}>{t("campusLede")}</Text>}
 
@@ -429,7 +427,6 @@ export default function Settings() {
           const name = k === "portal" ? t("srcPortal") : t("srcLms");
           return (
             <Animated.View key={k} layout={glide} style={{ marginTop: 22 }}>
-              {head(t(k === "portal" ? "secPortal" : "secLms"))}
               {isOn && open !== k ? (
                 <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide}>
                   {/* .art.acct: Online is the lecture current, LMS the assignment one; a changed password turns only that card to the exam current. */}
@@ -444,10 +441,10 @@ export default function Settings() {
                   {!err && (k === "lms"
                     ? <View style={{ marginTop: 10 }}><Grp>{part("lms", t("partLms"), { icon: "book" })}</Grp></View>
                     : <View style={{ marginTop: 10 }}><Grp>
-                        {part("tt", t("partTt"), { icon: "calendar" })}
-                        {part("ex", t("partEx"), { icon: "examCheck" })}
+                        {part("tt", t("partTt"), { icon: "cal" })}
+                        {part("ex", t("partEx"), { icon: "cal" })}
                         {part("marks", t("marks"), { icon: "chart", value: gpa != null ? gpa.toFixed(2).replace(".", ",") : undefined, tone: "ink", go: () => router.push("/marks") })}
-                        {part("fees", t("fees"), { icon: "finance", value: fees === null ? undefined : fees > 0 ? t("feesLeft", { amount: vnd(fees) }) : t("paidAll"), tone: fees ? "seal" : undefined, go: () => router.push("/fees") })}
+                        {part("fees", t("fees"), { icon: "wallet", value: fees === null ? undefined : fees > 0 ? t("feesLeft", { amount: vnd(fees) }) : t("paidAll"), tone: fees ? "seal" : undefined, go: () => router.push("/fees") })}
                       </Grp></View>)}
                   {/* the links under the group: change the password muted, disconnect in err */}
                   <View style={s.off}>
@@ -468,7 +465,7 @@ export default function Settings() {
         })}
 
         {!page && <>
-        <View style={{ marginTop: 22 }}>{head(t("dataSec"))}</View>
+        {head(t("dataSec"))}
         <Grp>
           <Row icon="upload" label={t("exportData")} onPress={doExport} />
           <Row icon="download" label={t("importData")} onPress={doImport} />
@@ -485,7 +482,7 @@ export default function Settings() {
         {/* settings.html Version: a newer release turns it vermilion and opens the update sheet; the switch only controls the look at launch. */}
         <Tap variant="fade" disabled={!!dl || !autoOn} onPress={() => (dl || !autoOn ? undefined : up ? setDlg({ kind: "update", update: up }) : setDlg({ kind: "new", version: installed, notes }))} style={s.foot}>
           <Text style={{ fontSize: 14, lineHeight: 21, fontFamily: ff("400"), color: up && !dl ? th.err : th.muted, textAlign: "center" }}>
-            {dl ? t("downloadingPct", { n: dl.pct }) : up ? t("hasVersion", { version: up.version }) : `${installed} · ${buildHash}`}
+            {dl ? t("downloadingPct", { n: dl.pct }) : up ? t("hasVersion", { version: up.version }) : `zen ${installed} · ${buildHash}`}
           </Text>
         </Tap>
         </>}
@@ -495,6 +492,7 @@ export default function Settings() {
       {first && <LogoState state={first} onLater={() => setFirst(null)} onRetry={async () => { setFirst("load"); await Promise.all([syncNow().catch(() => {}), new Promise((r) => setTimeout(r, 1200))]); // a failure answers in milliseconds: hold the loading leaf long enough to read as "trying"
  setFirst((await syncStatus()).last ? null : "err"); refresh(); }} />}
       {dlg && <UpdateDialog d={dlg} onClose={() => setDlg(null)} />}
+      {asking && <ResetDialog onReset={() => void reset()} onBackup={doExport} onClose={() => setAsking(false)} />}
     </SafeAreaView>
     </Sweep>
   );
@@ -517,13 +515,15 @@ const s = StyleSheet.create({
   okDot: { width: 7, height: 7, borderRadius: 4 },
   ring: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: "center", justifyContent: "center" }, // .ring
   seg: { flexDirection: "row", padding: 3, borderRadius: 14 }, // .seg
+  segOn: { boxShadow: "0 1px 3px rgba(0,0,0,0.08)" }, // .seg span.on
   segI: { flex: 1, minWidth: 0, height: 38, borderRadius: 11, borderWidth: 1, borderColor: "transparent", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   acct: { marginTop: 18, height: 112, borderRadius: 26, overflow: "hidden", borderWidth: 1 }, // .art.acct
-  acctIn: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, paddingHorizontal: 20, paddingVertical: 18, justifyContent: "center" },
+  acctIn: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, paddingHorizontal: 20, paddingVertical: 18 },
   acctT: { marginTop: 2, fontSize: 24, lineHeight: 29, fontFamily: fd("300"), letterSpacing: track(24) }, // .t 24
   mt: { fontSize: 15, lineHeight: 20, fontFamily: ff("400") }, // .mt
   off: { marginTop: 16, marginHorizontal: 6, flexDirection: "row", justifyContent: "space-between" },
   foot: { marginTop: 18, paddingVertical: 4 }, // .foot-n: version, centred
+  footN: { marginTop: 8, marginHorizontal: 6, fontSize: 14, lineHeight: 21 }, // .foot-n: 14, inset 6
   exp: { marginTop: 6, marginBottom: 12, fontSize: 15, lineHeight: 22, fontFamily: ff("400") }, // .foot-n: the note above a group
   area: { padding: 16 }, // .area
   top: { flexDirection: "row", alignItems: "center", gap: 10 },

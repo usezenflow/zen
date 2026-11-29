@@ -19,6 +19,9 @@
 - Bảng "Ý bạn là việc nào?", Điểm, Học phí, Cài đặt (Trường, Cân bằng việc, Quy tắc, cập nhật) đổi theo giao diện mới
 - Widget và biểu tượng ứng dụng theo giao diện mới, có bản tối riêng
 - Bỏ nút đổi sáng/tối trên trang chủ; chọn Hệ thống, Sáng hay Tối trong Cài đặt
+- Việc đang chạy có thêm "Thêm 15 phút" và "Dừng": dừng thì phần đã làm được giữ lại, phần còn lại dời sang chỗ trống kế tiếp (Hoàn tác được)
+- Cuối ngày zen chỉ hỏi một lần về những việc chưa đánh dấu xong; ghi chú tối hôm trước nói rõ việc mở đầu và giờ xong dự kiến
+- Tuần có nhãn "Tuần N" và khoảng ngày; chữ trong Cài đặt, thông báo chậm kết nối và xác nhận xoá dữ liệu gọn hơn
 
 ## 26.1.9
 

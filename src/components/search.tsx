@@ -135,7 +135,7 @@ export function Search({ origin, tasks, now, acts, initial, onClose }: { origin:
             <Animated.View style={[s.row, late]}>
               <TextInput
                 ref={input} value={q} onChangeText={setQ} placeholder={t("search")} placeholderTextColor={th.muted}
-                cursorColor={th.seal} selectionColor={th.seal} returnKeyType="search" autoCorrect={false} accessibilityLabel={t("search")}
+                cursorColor={th.pick} selectionColor={th.pick} returnKeyType="search" autoCorrect={false} accessibilityLabel={t("search")}
                 onSubmitEditing={() => { if (found(tasks, parse(q, now), now).length) save(q); }}
                 style={[s.fldT, { color: th.ink }]}
               />

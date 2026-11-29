@@ -277,7 +277,7 @@ describe("Row", () => {
   it("a search query tints the matched words", async () => {
     await draw({ task: task({ title: "Ôn tập Toán rời rạc" }), hl: parse("toán", NOW) });
     const mark = screen.getByText("Toán");
-    expect(flat(mark).backgroundColor).toBe("rgba(217,67,43,0.18)");
+    expect(flat(mark).backgroundColor).toBe("rgba(79,141,255,0.2)"); // the blue read wash
   });
 
   it("a trail replaces the sub line", async () => {

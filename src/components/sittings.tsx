@@ -28,7 +28,7 @@ export const SittingList = memo(function SittingList({ sits, me, canDrop, canAdd
       <Text style={[s.lt, { color: th.muted }]}>{t("addSit")}</Text>
     </Tap>
   ) : null;
-  if (sits.length <= 1) return add ? <Grp noIco>{add}</Grp> : <View />;
+  if (sits.length <= 1) return add ? <View style={s.lone}><Grp noIco>{add}</Grp></View> : <View />; // no header above it: the gap the next group keeps from it
   return (
     <View>
       <Text style={[s.h, { color: th.muted }]}>{t("sittings")}</Text>
@@ -94,7 +94,6 @@ const SittingRow = memo(function SittingRow({ k, next, canDrop, onTime, onDrop, 
   const start = k.start ?? nextQuarter();
   const len = placed && k.end !== undefined ? Math.max(15, Math.round((k.end - k.start!) / 60_000)) : k.effort || 30;
   const end = start + len * 60_000;
-  const DW = 84, TW = 64; // one grid for every row: date, start, dash, end line up whatever the label
   if (done || !placed) {
     const m = { color: th.muted };
     return (
@@ -112,14 +111,16 @@ const SittingRow = memo(function SittingRow({ k, next, canDrop, onTime, onDrop, 
   return (
     <View style={s.row}>
       <Chk done={false} />
-      <View style={s.chips}>
-        <DateChip width={DW} value={start} past side="left" onChange={(d) => onTime(k.id, sameDay(start, d), len)} onClose={onSettle} />
-        <TimeChip width={TW} value={start} past onChange={(d) => onTime(k.id, clock(start, d), len)} onClose={onSettle} />
-        <Text style={[s.dash, { color: th.muted }]}>-</Text>
-        <TimeChip width={TW} value={end} past onChange={(d) => onTime(k.id, start, Math.max(15, Math.round((endAt(start, end, d) - start) / 60_000)))} onClose={onSettle}
-          presets={LENS.map((m) => ({ label: hhmm(start + m * 60_000), at: new Date(start + m * 60_000), on: m === len }))} />
+      {/* currents-views "Các buổi": the day as the row's title, the times muted under it; each part is a tap that drops its picker */}
+      <View style={s.txt}>
+        <DateChip look="title" value={start} past side="left" onChange={(d) => onTime(k.id, sameDay(start, d), len)} onClose={onSettle} />
+        <View style={s.times}>
+          <TimeChip look="sub" value={start} past onChange={(d) => onTime(k.id, clock(start, d), len)} onClose={onSettle} />
+          <Text style={[s.ls, s.dash, { color: th.muted }]}>–</Text>
+          <TimeChip look="sub" value={end} past onChange={(d) => onTime(k.id, start, Math.max(15, Math.round((endAt(start, end, d) - start) / 60_000)))} onClose={onSettle}
+            presets={LENS.map((m) => ({ label: hhmm(start + m * 60_000), at: new Date(start + m * 60_000), on: m === len }))} />
+        </View>
       </View>
-      {next && <Text style={[s.v, { color: th.ink }]}>{t("soon")}</Text>}
       {canDrop ? <Drop id={k.id} onDrop={onDrop} /> : null}
     </View>
   );
@@ -135,6 +136,7 @@ function Drop({ id, onDrop }: { id: string; onDrop: (id: string) => void }) {
 }
 
 const s = StyleSheet.create({
+  lone: { marginTop: 14 },
   h: { marginTop: 22, marginHorizontal: 4, marginBottom: 8, fontSize: 14, lineHeight: 20, fontFamily: ff() }, // .grp-h
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingVertical: 10, paddingHorizontal: 16 }, // .rw.noico
   ic: { width: 26, alignItems: "center", justifyContent: "center" },
@@ -143,8 +145,8 @@ const s = StyleSheet.create({
   lt: { fontFamily: ff(), fontSize: 17, lineHeight: 22 }, // .rw .lbl
   ls: { marginTop: 1, fontFamily: ff(), fontSize: 14, lineHeight: 18 }, // .rw .lbl small
   v: { fontFamily: ff(), fontSize: 16, lineHeight: 20 }, // .rw .v, muted; ink and strong for the next one
-  chips: { flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
-  dash: { fontFamily: ff("500"), fontSize: 14 },
+  times: { marginTop: 2, flexDirection: "row", alignItems: "center", gap: 4 }, // "14:30 – 16:30", each time its own tap
+  dash: { marginTop: 0 },
   kind: { width: 7, height: 7, borderRadius: 4 }, // .kind dot
   x: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -12 },
 });

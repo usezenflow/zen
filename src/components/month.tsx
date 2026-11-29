@@ -33,7 +33,7 @@ export function Month({ tasks, hols, selected, anchor = selected, now, onSelect,
           const isToday = day === today, on = day === hover;
           return (
             <Tap key={day} style={s.d} scale={0.9} onPress={() => onSelect(day)}>
-              <View style={[s.n, isToday && (th.glow ? { backgroundColor: th.glow, boxShadow: `0 0 18px ${alpha(th.glow, 0.55)}` } : { backgroundColor: th.ink }), day === selected && !isToday && { borderWidth: 1.5, borderColor: th.ink }, on && { backgroundColor: th.seal, transform: [{ scale: 1.12 }] }]}>
+              <View style={[s.n, isToday && (th.glow ? { backgroundColor: th.glow, boxShadow: `0 0 18px ${alpha(th.glow, 0.55)}` } : { backgroundColor: th.ink }), day === selected && !isToday && { borderWidth: 1.5, borderColor: th.ink }, on && { backgroundColor: th.pick, transform: [{ scale: 1.12 }] }]}>
                 {!!hol && !isToday && !on && <Stripes color={th.line} gap={5} />}
                 <Text style={{ fontSize: 16, fontFamily: ff(isToday ? "600" : "400"), fontVariant: ["tabular-nums"], color: isToday ? th.onAccent : on ? th.bg : out ? th.muted : th.ink, opacity: out && !on ? 0.5 : 1 }}>{new Date(day).getDate()}</Text>
               </View>

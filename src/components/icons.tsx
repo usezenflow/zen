@@ -105,13 +105,19 @@ function descs(name: IconName): Desc[] {
 // Turn the self-closing tags above into react-native-svg elements.
 function parse(name: IconName, color: string) {
   return descs(name).map(({ tag, props }, i) => {
-    const p: Record<string, string> = { key: String(i) };
+    // The stroke goes on every shape, not only the root <Svg>: react-native-svg does not always repaint children whose inherited
+    // stroke changed (a theme or tint swap after mount), which left a dark check on the dark Xong pill until a remount.
+    const p: Record<string, string> = { key: String(i), stroke: color };
     for (const k in props) p[k] = props[k] === "currentColor" ? color : props[k];
     return createElement(tag, p);
   });
 }
 
-export const Icon = memo(function Icon({ name, size = 20, color = "#000", w = 1.6 }: { name: IconName; size?: number; color?: string; w?: number }) {
+/** Small glyphs read better 2 pt up (the mockups draw 22 by default, 16-18 for the small ones): every icon at 20 or under grows by 2. */
+export const readable = (size: number) => (size <= 20 ? size + 2 : size);
+
+export const Icon = memo(function Icon({ name, size: asked = 20, color = "#000", w = 1.6 }: { name: IconName; size?: number; color?: string; w?: number }) {
+  const size = readable(asked);
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">
       {parse(name, color)}

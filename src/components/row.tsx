@@ -3,11 +3,11 @@ import { TimeDial, type Anchor } from "./dial";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
-import Animated, { Extrapolation, interpolate, interpolateColor, useAnimatedStyle, useSharedValue, withSequence, withTiming, ZoomIn, type SharedValue } from "react-native-reanimated";
+import Animated, { Extrapolation, interpolate, interpolateColor, useAnimatedStyle, useSharedValue, withSequence, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Icon, artOf } from "@/components/art";
 import { hhmm, startOfDay } from "@/components/cal";
-import { glide, Hit, Tap, settle, EASE } from "@/components/tap";
+import { glide, Tap, settle } from "@/components/tap";
 import { hits, type Query } from "@/lib/find";
 import { t } from "@/lib/i18n";
 import { reasonText } from "@/lib/reasons";
@@ -59,7 +59,7 @@ export function subOf(task: Task, type: string, now: number, all: Task[] = []) {
 
 const SWIPE = 96;
 
-// views.html "Search": the matched words wear capture's vermilion read tint.
+// views.html "Search": the matched words wear the blue read tint (th.pick's wash).
 const marked = (title: string, q: Query) => {
   const out: React.ReactNode[] = [];
   let at = 0;
@@ -74,7 +74,7 @@ export type Drag = { x: SharedValue<number>; y: SharedValue<number>; begin: (tas
 /** "+1" / "-1": a time on another day than the list's, small and vermilion (views.html "Day, past midnight"). */
 function Over({ n }: { n: number }) {
   const th = useTheme();
-  return n ? <Text style={[s.sup, { color: th.seal }]}>{n > 0 ? `+${n}` : `${n}`}</Text> : null;
+  return n ? <Text style={[s.sup, { color: th.pick }]}>{n > 0 ? `+${n}` : `${n}`}</Text> : null;
 }
 
 export function Row({ task, now, done, allDay, sub: subOver, lead, trail, ghost, tm, hl, lifted, onHold, onDelete, onSeries, onToggle, onTitle, onTime, onEnd, onOpen, drag, on }: {
@@ -130,14 +130,6 @@ export function Row({ task, now, done, allDay, sub: subOver, lead, trail, ghost,
   // Red only for a real deadline or a said clock (fixed lecture/exam, pinned): a flexible block Zen placed never turns red by the clock alone.
   const late = check && !done && !allDay && ((task.deadline !== undefined && task.deadline <= now) || (!!task.pinned && (task.end ?? Infinity) <= now) || (!!task.fixed && (task.end ?? task.start ?? Infinity) <= now));
   const sub = subOver ?? (allDay ? t("noPlan") : subOf(task, type, now));
-  // ui.css .ck.pop then .ck.on: ink, 1.12 and a 7px chip ring for a beat, then settles to chip with an ink check.
-  const popV = useSharedValue(0), was = useRef(done);
-  const pop = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.12 * popV.get() }], backgroundColor: interpolateColor(popV.get(), [0, 1], [th.chip, th.ink]), boxShadow: `0 0 0 ${(7 * popV.get()).toFixed(2)}px ${th.chip}` }));
-  const popInk = useAnimatedStyle(() => ({ opacity: popV.get() }));
-  useEffect(() => {
-    if (done && !was.current) popV.set(withSequence(withTiming(1, { duration: 110 }), withTiming(1, { duration: 500 }), settle(0, 260)));
-    was.current = done;
-  }, [done, popV]);
   const lift = useSharedValue(0), prev = useRef(task.start);
   useEffect(() => { // a mounted row whose time changed lifts and settles (.r.fly in magic.html)
     if (prev.current !== task.start && !ghost) lift.set(withSequence(withTiming(1, { duration: 140 }), settle(0, 260)));
@@ -198,44 +190,16 @@ export function Row({ task, now, done, allDay, sub: subOver, lead, trail, ghost,
   const ring = task.source === "dlu" && type === "lecture"; // campus lecture: glow ring
   const subEl = !!(trail || sub) && (
     <View style={s.sl}>
-      {!!trail && <View style={[s.dot, { backgroundColor: th.seal }]} />}
-      <Text numberOfLines={1} style={[s.small, s.slt, { color: th.muted }]}>{ghost && <Text style={{ color: th.seal }}>● </Text>}{trail ?? sub}</Text>
+      {!!trail && <View style={[s.dot, { backgroundColor: th.pick }]} />}
+      <Text numberOfLines={1} style={[s.small, s.slt, { color: th.muted }]}>{ghost && <Text style={{ color: th.pick }}>● </Text>}{trail ?? sub}</Text>
     </View>
   );
   const body = (
     <Tap variant="row" onPress={picking ? undefined : onOpen} onLongPress={longPress} delayLongPress={350} style={[s.r, (ghost || unset) && { opacity: unset ? 0.55 : 0.45 }]}>
-      {/* views.html .r .tm: the start, and under it the end at the same size; each its own tap, each its own dial.
-          "Day, past midnight": a day over is a vermilion +1 on the end, and -1 on the next day's start. */}
-      <View style={s.tmBox}>
-        <View ref={timeBox} collapsable={false}>
-          <Pressable onPress={canTime ? () => openDial("start") : undefined} hitSlop={{ top: 8, bottom: 4, left: 8, right: 8 }} accessibilityRole={canTime ? "button" : undefined} style={s.tmLine}>
-            <Text style={[s.tm, dial === "start" && [s.chip, { backgroundColor: th.chip, borderColor: th.seal }], { color: dial === "start" ? th.ink : late ? th.seal : th.muted }]}>
-              {allDay ? t("allDay") : tm ?? (task.start !== undefined ? hhmm(task.start) : "")}
-            </Text>
-            {!allDay && !tm && <Over n={off(task.start)} />}
-          </Pressable>
-        </View>
-        {!allDay && !tm && task.start !== undefined && task.end !== undefined && (
-          <View ref={endBox} collapsable={false}>
-            <Pressable onPress={canTime ? () => openDial(onEnd ? "end" : "start") : undefined} hitSlop={{ top: 4, bottom: 8, left: 8, right: 8 }} accessibilityRole={canTime ? "button" : undefined} style={s.tmLine}>
-              <Text style={[s.tm, s.tmEnd, dial === "end" && [s.chip, { backgroundColor: th.chip, borderColor: th.seal }], { color: dial === "end" ? th.ink : th.muted }]}>{hhmm(task.end)}</Text>
-              <Over n={off(task.end)} />
-            </Pressable>
-          </View>
-        )}
-      </View>
+      {/* currents.css .it: the dot first, centred at 11 on the day's trail, then the time at 26, the title at 84 */}
       <View style={s.slot}>
       {ghost ? (
         <View style={[s.ck, { borderColor: th.line, borderStyle: "dashed" }]} />
-      ) : check ? (
-        <Hit onPress={() => { if (!done) { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); onToggle(); } }} hitSlop={8} testID="ck">
-          <Animated.View style={[s.ck, { borderColor: late ? th.seal : th.art[pal].b }, done && [{ borderWidth: 0 }, pop]]}>
-            {done && <Animated.View entering={ZoomIn.duration(180).easing(EASE)}>
-              <Icon name="check" size={14} color={th.ink} w={2} />
-              <Animated.View style={[StyleSheet.absoluteFill, popInk]}><Icon name="check" size={14} color={th.bg} w={2} /></Animated.View>
-            </Animated.View>}
-          </Animated.View>
-        </Hit>
       ) : (
         // mockups .it .dot: a 9 px kind dot on a 3 px ring of the page colour; night adds its glow. No time yet: the pale void dot.
         <View style={[s.ring, { backgroundColor: th.bg, opacity: type === "busy" ? 0.55 : 1 }, ring && { borderWidth: 1.5, borderColor: th.hue[pal] }]}>
@@ -243,12 +207,23 @@ export function Row({ task, now, done, allDay, sub: subOver, lead, trail, ghost,
         </View>
       )}
       </View>
+      {/* "Day, past midnight": a day over is a vermilion +1 on the end, and -1 on the next day's start. */}
+      <View style={s.tmBox}>
+        <View ref={timeBox} collapsable={false}>
+          <Pressable onPress={canTime ? () => openDial("start") : undefined} hitSlop={{ top: 8, bottom: 4, left: 8, right: 8 }} accessibilityRole={canTime ? "button" : undefined} style={s.tmLine}>
+            <Text numberOfLines={1} style={[s.tm, dial === "start" && [s.chip, { backgroundColor: th.chip, borderColor: th.pick }], { color: dial === "start" ? th.ink : late ? th.seal : th.muted }]}>
+              {allDay ? t("allDay") : tm ?? (task.start !== undefined ? hhmm(task.start) : "")}
+            </Text>
+            {!allDay && !tm && <Over n={off(task.start)} />}
+          </Pressable>
+        </View>
+      </View>
       {lead !== undefined && <Text style={[s.lead, { color: th.muted }]}>{lead}</Text>}
       <Animated.View layout={glide} style={s.tx}>
         {editing ? (
           <>
             <TextInput
-              autoFocus defaultValue={task.title} selectionColor={th.seal} cursorColor={th.seal} returnKeyType="done"
+              autoFocus defaultValue={task.title} selectionColor={th.pick} cursorColor={th.pick} returnKeyType="done"
               style={[s.title, { color: th.ink, padding: 0 }]}
               onChangeText={(v) => { typed.current = v; }}
               onSubmitEditing={saveTitle}
@@ -288,8 +263,8 @@ const s = StyleSheet.create({
   ck: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
   lead: { width: 18, textAlign: "center", fontSize: font.sub, fontFamily: ff("400"), fontVariant: ["tabular-nums"] }, // an ordered step's number (calm.html importOrd)
   tx: { flex: 1, minWidth: 0 },
-  mark: { backgroundColor: "rgba(217,67,43,0.18)" }, // as capture.tsx s.mark
-  chip: { overflow: "hidden", borderWidth: 1.5, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 5, marginVertical: -6.5 }, // views.html .pk.on
+  mark: { backgroundColor: "rgba(79,141,255,0.2)" }, // a search match: the blue read wash, as capture.tsx s.mark
+  chip: { overflow: "hidden", borderWidth: 1.5, borderRadius: 9, paddingHorizontal: 6, paddingVertical: 5, marginVertical: -6.5, marginHorizontal: -7.5 }, // views.html .pk.on: bleeds past the text so "18:30" keeps its width and never wraps
   title: { fontSize: font.base, lineHeight: 23.8, fontFamily: ff("500") }, // .tt: 17, 500
   small: { fontSize: 15, lineHeight: 20, fontFamily: ff("400") }, // .ts: 15, regular, muted
   bleed: { marginHorizontal: -10, borderRadius: 16 },

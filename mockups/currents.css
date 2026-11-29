@@ -91,7 +91,7 @@ h2 { font-family: var(--disp); font-weight: 300; font-size: 32px; letter-spacing
 .night .it .dot { box-shadow: 0 0 0 3px var(--bg), 0 0 12px var(--k); }
 
 /* What is below the fold blurs and fades into the mic: a preview, not a cut. */
-.fade { position: absolute; left: 0; right: 0; bottom: 0; height: 220px; background: linear-gradient(to bottom, transparent, var(--bg) 62%); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 50%); mask-image: linear-gradient(to bottom, transparent, #000 50%); pointer-events: none; }
+.fade { position: absolute; left: 0; right: 0; bottom: 0; height: 220px; background: linear-gradient(to bottom, transparent, var(--bg) 62%); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 50%); mask-image: linear-gradient(to bottom, transparent, #000 50%); pointer-events: none; }
 .hold { position: absolute; left: 0; right: 0; bottom: 30px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .mic { width: 78px; height: 78px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--on); box-shadow: 0 0 0 8px var(--bg), 0 18px 30px -16px rgba(0,0,0,.4); }
 .night .mic { background: radial-gradient(circle at 50% 40%, #16264a, #050913); color: #cfe0ff; box-shadow: 0 0 0 1.5px #3a6ee0, 0 0 26px rgba(79,141,255,.45), 0 0 0 9px var(--bg); }
@@ -179,3 +179,6 @@ h2 { font-family: var(--disp); font-weight: 300; font-size: 32px; letter-spacing
 @keyframes drift { to { transform: translate(var(--dx), var(--dy)); } }
 .mk .turn { transform-origin: 50px 50px; animation: spin 40s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .mk *, .spin { animation: none !important; } }
+
+.prog { height: 3px; border-radius: 3px; margin-top: 12px; background: color-mix(in srgb, var(--ink) 18%, transparent); overflow: hidden; }
+.prog i { display: block; height: 100%; background: var(--ink); }

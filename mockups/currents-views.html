@@ -19,6 +19,9 @@
 .wk .b { position: absolute; left: 2px; right: 2px; border-radius: 9px; background: color-mix(in srgb, var(--k) 22%, var(--bg)); }
 .night .wk .b { background: color-mix(in srgb, var(--k) 30%, #04070d); box-shadow: 0 0 14px color-mix(in srgb, var(--k) 30%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent); }
 .wk .b.fixed { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--k) 22%, var(--bg)) 0 5px, color-mix(in srgb, var(--k) 12%, var(--bg)) 5px 10px); }
+/* a clash: a block that starts inside an earlier one rides over it, shifted right by 6px a level, cut from it by a ring of the page */
+.wk .b.over { left: calc(2px + var(--o) * 6px); box-shadow: 0 0 0 1.5px var(--bg); }
+.night .wk .b.over { box-shadow: 0 0 0 1.5px #04070d, 0 0 14px color-mix(in srgb, var(--k) 30%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent); }
 .wk .now { position: absolute; margin: 0; left: 30px; right: 0; height: 2px; background: var(--koi); }
 .wk .now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--koi); }
 .mo { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 14px; row-gap: 4px; text-align: center; }
@@ -70,14 +73,14 @@ const hold = `<div class="fade"></div><div class="hold"><span class="mic" data-i
 // Week: blocks only, tinted by kind; hatched = from the timetable (fixed). 07 to 23, 28px an hour.
 const H = 18, B = (d, s, e, k, fixed) => ({ d, s, e, k, fixed });
 const WEEK = [B(0, 7, 9.5, "lecture", 1), B(0, 14, 15.5, "assignment"), B(0, 19.5, 20.5, "plan"), B(1, 9.5, 11, "lecture", 1), B(1, 15, 17, "assignment"), B(2, 7, 9.5, "lecture", 1), B(2, 13, 14, "prep"), B(2, 17.5, 18.2, "clay"), B(3, 9.5, 12, "lecture", 1), B(3, 20, 21.5, "assignment"),
-  B(4, 7, 9, "exam", 1), B(4, 14, 15, "prep"), B(5, 8, 9.5, "lecture", 1), B(5, 14, 15, "lecture"), B(5, 15.5, 17, "assignment"), B(5, 17.5, 18.2, "clay"), B(5, 19.5, 20.3, "plan"), B(6, 9, 10.5, "clay"), B(6, 16, 17.5, "prep")];
+  B(4, 7, 9, "exam", 1), B(4, 14, 15, "prep"), B(5, 8, 9.5, "lecture", 1), B(5, 14, 15, "lecture"), B(5, 14.5, 16, "assignment"), B(5, 17.5, 18.2, "clay"), B(5, 19.5, 20.3, "plan"), B(6, 9, 10.5, "clay"), B(6, 16, 17.5, "prep")];
 const week = `${SB}<div class="pad">${hdr("23 – 29 tháng 11", "Tuần 48")}${tabs("Tuần")}
   <div class="wk"><div class="days"><span></span>${["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((d, i) => `<span class="${i === 5 ? "today" : ""}">${d}<b>${23 + i}</b></span>`).join("")}</div>
-    <div class="grid"><span></span>${[0, 1, 2, 3, 4, 5, 6].map((i) => `<div class="col ${i === 5 ? "today" : ""}">${WEEK.filter((b) => b.d === i).map((b) => `<span class="b ${b.fixed ? "fixed" : ""}" style="--k:var(--k-${b.k});top:${(b.s - 7) * H}px;height:${(b.e - b.s) * H - 3}px"></span>`).join("")}</div>`).join("")}
+    <div class="grid"><span></span>${[0, 1, 2, 3, 4, 5, 6].map((i) => `<div class="col ${i === 5 ? "today" : ""}">${WEEK.filter((b) => b.d === i).map((b, j, all) => { const o = all.slice(0, j).filter((x) => x.e > b.s).length; return `<span class="b ${b.fixed ? "fixed" : ""} ${o ? "over" : ""}" style="--k:var(--k-${b.k});--o:${o};top:${(b.s - 7) * H}px;height:${(b.e - b.s) * H - 3}px"></span>`; }).join("")}</div>`).join("")}
       ${[9, 12, 15, 18, 21].map((h) => `<span class="hr" style="top:${(h - 7) * H}px"></span><span class="hl" style="top:${(h - 7) * H}px">${h}</span>`).join("")}
       <span class="now" style="top:${(13.3 - 7) * H}px"></span></div></div>
   <div class="sec" style="margin-top:18px">Thứ Bảy, 28/11</div>
-  <div class="path"><svg class="trail"></svg>${it("lecture", "08:00", "Lớp Giải tích", "Lịch học · phòng A2.03")}${it("lecture", "14:00", "Ôn chương 3", "Ôn thi · 1 giờ")}${it("assignment", "15:30", "Viết báo cáo nhóm", "Bài tập · 1 giờ 30")}</div></div>${hold}`;
+  <div class="path"><svg class="trail"></svg>${it("lecture", "08:00", "Lớp Giải tích", "Lịch học · phòng A2.03")}${it("lecture", "14:00", "Ôn chương 3", "Ôn thi · 1 giờ")}${it("assignment", "14:30", "Viết báo cáo nhóm", "Bài tập · 1 giờ 30 · trùng Ôn chương 3")}</div></div>${hold}`;
 
 // Month: today filled, the selected day ringed, up to three kind dots a day; the chosen day's path below.
 const DOTS = { 2: ["lecture"], 4: ["lecture", "plan"], 9: ["lecture", "assignment"], 11: ["clay"], 13: ["exam"], 16: ["lecture", "assignment", "plan"], 18: ["prep"], 20: ["lecture", "clay"], 23: ["lecture", "assignment"], 24: ["lecture"], 25: ["lecture", "prep", "clay"], 26: ["lecture", "assignment"], 27: ["exam", "prep"], 28: ["lecture", "assignment", "clay"], 30: ["assignment", "plan"] };
@@ -185,7 +188,7 @@ const created = `${SB}<div class="toast"><canvas data-art="toast" data-kind="pre
   <div class="pad">${hdr("Chào bạn", "Thứ Bảy, 28/11")}${tabs("Ngày")}
   <div class="art now"><canvas data-art="now" data-kind="lecture" data-seed="3"></canvas>
     <div class="in"><div class="t">Ôn chương 3<br>Cấu trúc dữ liệu</div><div class="mt"><span class="kind" style="--k:var(--k-lecture)">Ôn thi</span><span>·</span><span>14:00 đến 15:00</span></div>
-      <div class="foot"><div class="big">42<small>phút</small></div><div class="acts"><span class="pill icon-only" data-i="clock"></span><span class="pill solid"><span data-i="play" data-s="18"></span>Bắt đầu</span></div></div></div></div></div>${hold}`;
+      <div class="foot"><div class="big">42<small>phút</small></div><div class="acts"><span class="pill"><span data-i="clock" data-s="18"></span>Để sau</span><span class="pill solid icon-only" data-i="play" data-s="22" aria-label="Bắt đầu"></span></div></div></div></div></div>${hold}`;
 
 // States in place: the day's last task done (Swallow) and marks loading (Coil).
 const allDone = `${SB}<div class="pad">${hdr("Chào bạn", "Thứ Bảy, 28/11")}${tabs("Ngày")}

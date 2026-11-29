@@ -15,7 +15,7 @@ const LMS_URL = process.env.EXPO_PUBLIC_DLU_LMS_URL || undefined;
 type Check = "ok" | "wrong" | "slow" | "off";
 export type Res = { portal: Check; lms: Check };
 
-function Field({ label, note, bad, slow, ...p }: { label: string; note?: string; bad?: boolean; slow?: boolean } & React.ComponentProps<typeof TextInput>) {
+function Field({ label, hint, note, bad, slow, ...p }: { label: string; hint?: string; note?: string; bad?: boolean; slow?: boolean } & React.ComponentProps<typeof TextInput>) {
   const th = useTheme();
   const x = useSharedValue(0);
   // A wrong password shakes its field, like the iOS passcode screen.
@@ -29,8 +29,8 @@ function Field({ label, note, bad, slow, ...p }: { label: string; note?: string;
     <>
       {/* .fld: a raised field on a hairline; a refused password gets the 1.5 red ring, its line below says why */}
       <Animated.View layout={glide} style={[s.field, { backgroundColor: th.raise, borderColor: bad ? th.err : th.line, borderWidth: bad ? 1.5 : 1 }, shake]}>
-        <Text style={[s.lab, { color: th.muted }]}>{label}</Text>
-        <TextInput {...p} accessibilityLabel={label} style={[s.input, { color: th.ink }]} placeholder={t("fieldPh")} placeholderTextColor={th.muted} selectionColor={th.ink} cursorColor={th.ink} autoCapitalize="none" autoCorrect={false} />
+        <Text style={[s.lab, { color: th.muted }]}>{hint ? `${label} · ${hint}` : label}</Text>
+        <TextInput {...p} accessibilityLabel={label} style={[s.input, { color: th.ink }]} placeholder={t("fieldPh")} placeholderTextColor={th.muted} selectionColor={th.pick} cursorColor={th.pick} autoCapitalize="none" autoCorrect={false} />
       </Animated.View>
       {note ? (
         <Animated.View key={note} entering={fadeIn} exiting={fadeOut} layout={glide} style={s.note} accessibilityLiveRegion="polite">
@@ -80,7 +80,7 @@ export function ConnectForm({ initialId, focus, hideId, only, onResult, onFirst 
       {!hideId && <Field label={t("studentId")} value={id} onChangeText={setId} keyboardType="number-pad" />}
       {only !== "lms" && <Field label={t("portalPwLab")} value={pw} onChangeText={setPw} secureTextEntry autoFocus={focus === "portal"}
         bad={res?.portal === "wrong"} slow={res?.portal === "slow"} note={note(res?.portal, t("wrongPortal"), t("slowPortal"))} />}
-      {only !== "portal" && <Field label={t("lmsPwLab")} value={lms} onChangeText={setLms} secureTextEntry autoFocus={focus === "lms"}
+      {only !== "portal" && <Field label={t("lmsPwLab")} hint={only === "lms" ? undefined : t("optional")} value={lms} onChangeText={setLms} secureTextEntry autoFocus={focus === "lms"}
         bad={res?.lms === "wrong"} slow={res?.lms === "slow"} note={note(res?.lms, t("wrongLms"), t("slowLms"))} />}
       <Animated.View layout={glide}>
         {/* .pill.solid.wide: one solid action, full width */}
