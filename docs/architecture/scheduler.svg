@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 800" width="1040" height="800" font-family="Lexend, 'Be Vietnam Pro', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>zen · scheduler (src/planner)</title>
+<style>
+.tag{font-size:9.5px;letter-spacing:.8px;text-anchor:middle}
+.ttl{font-size:15px;font-weight:600;text-anchor:middle}
+.dsc{font-size:11.5px;text-anchor:middle}
+.num{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle}
+.bnd{fill:#6b7180;font-size:10.5px;font-weight:600;letter-spacing:1px}
+.leg text{fill:#6b7180;font-size:11px}
+</style>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#9aa0ab"/></marker></defs>
+<rect width="1040" height="800" fill="#faf9f6"/>
+<circle cx="32" cy="27" r="7" fill="#ff8a5c"/>
+<text x="48" y="33" fill="#14223f" font-size="19" font-weight="600">zen · scheduler (src/planner)</text>
+<g transform="translate(610,26)" class="leg"><rect x="0" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/><text x="20" y="1">core</text><rect x="64" y="-9" width="14" height="12" rx="4" fill="#fff" stroke="#14223f" stroke-width="1.3"/><text x="84" y="1">part of zen</text><rect x="164" y="-9" width="14" height="12" rx="4" fill="#efede7" stroke="#b9b5aa" stroke-dasharray="3 2"/><text x="184" y="1">outside</text><circle cx="257" cy="-3" r="7" fill="#ff8a5c"/><text x="257" y="0.5" class="num" style="font-size:9px">1</text><text x="270" y="1">see the table below</text></g>
+<rect x="30" y="160" width="980" height="470" rx="22" fill="#f0eee8"/>
+<text x="50" y="184" class="bnd">SCHEDULER · SRC/PLANNER</text>
+<path d="M520,140 L520,190" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="520.0" cy="165.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="520.0" y="169.0" class="num">1</text>
+<path d="M625,240 L770,240" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="697.5" cy="240.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="697.5" y="244.0" class="num">2</text>
+<path d="M590,290 L590.0,310.0 Q590,320 600.0,320.0 L820.0,320.0 Q830,320 830.0,330.0 L830,350" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="710.0" cy="320.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="710.0" y="324.0" class="num">3</text>
+<path d="M875,440 L875,510" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="875.0" cy="475.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="875.0" y="479.0" class="num">4</text>
+<path d="M770,380 L625,380" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="697.5" cy="380.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="697.5" y="384.0" class="num">5</text>
+<path d="M415,395 L270,395" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="342.5" cy="395.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="342.5" y="399.0" class="num">6</text>
+<path d="M415,240 L270,240" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="342.5" cy="240.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="342.5" y="244.0" class="num">7</text>
+<path d="M450,290 L450.0,310.0 Q450,320 440.0,320.0 L240.0,320.0 Q230,320 230.0,330.0 L230,350" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="340.0" cy="320.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="340.0" y="324.0" class="num">8</text>
+<path d="M165,450 L165,510" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="165.0" cy="480.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="165.0" y="484.0" class="num">9</text>
+<path d="M800,440 L800.0,465.0 Q800,475 790.0,475.0 L530.0,475.0 Q520,475 520.0,485.0 L520,510" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="660.0" cy="475.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="660.0" y="479.0" class="num">10</text>
+<path d="M165,600 L165,670" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="165.0" cy="635.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="165.0" y="639.0" class="num">11</text>
+<path d="M270,715 L415,715" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="342.5" cy="715.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="342.5" y="719.0" class="num">12</text>
+<path d="M520,600 L520,675" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="520.0" cy="637.5" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="520.0" y="641.5" class="num">13</text>
+<rect x="420" y="60" width="200" height="80" rx="16" fill="#efede7" stroke="#b9b5aa" stroke-width="1.3" stroke-dasharray="5 4"/>
+<text x="520.0" y="84" class="tag" fill="#6b7180">COMPONENT</text>
+<text x="520.0" y="104" class="ttl" fill="#4a5162">Apply</text>
+<text x="520.0" y="123" class="dsc" fill="#6b7180">New, edited, done, missed</text>
+<rect x="60" y="200" width="210" height="90" rx="16" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<text x="165.0" y="224" class="tag" fill="#6b7180">HABITS.TS</text>
+<text x="165.0" y="244" class="ttl" fill="#14223f">Habits</text>
+<text x="165.0" y="263" class="dsc" fill="#6b7180">Similar titles: real effort,</text>
+<text x="165.0" y="278" class="dsc" fill="#6b7180">slip, what you skip</text>
+<rect x="415" y="190" width="210" height="100" rx="16" fill="#fff" stroke="#ff8a5c" stroke-width="2"/>
+<circle cx="609" cy="206" r="5" fill="#ff8a5c"/>
+<text x="520.0" y="214" class="tag" fill="#6b7180">POLICY.TS</text>
+<text x="520.0" y="234" class="ttl" fill="#14223f">Policy</text>
+<text x="520.0" y="253" class="dsc" fill="#6b7180">plan(): sittings, windows,</text>
+<text x="520.0" y="268" class="dsc" fill="#6b7180">ripple, audit. learn()</text>
+<rect x="770" y="200" width="210" height="90" rx="16" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<text x="875.0" y="224" class="tag" fill="#6b7180">SPLIT.TS · PREP.TS</text>
+<text x="875.0" y="244" class="ttl" fill="#14223f">Sittings and prep</text>
+<text x="875.0" y="263" class="dsc" fill="#6b7180">Long work into sittings,</text>
+<text x="875.0" y="278" class="dsc" fill="#6b7180">exam prep by format</text>
+<rect x="60" y="350" width="210" height="100" rx="16" fill="#fff" stroke="#ff8a5c" stroke-width="2"/>
+<circle cx="254" cy="366" r="5" fill="#ff8a5c"/>
+<text x="165.0" y="374" class="tag" fill="#6b7180">LINUCB.TS</text>
+<text x="165.0" y="394" class="ttl" fill="#14223f">LinUCB</text>
+<text x="165.0" y="413" class="dsc" fill="#6b7180">24 hour arms + part arms,</text>
+<text x="165.0" y="428" class="dsc" fill="#6b7180">14-day half-life</text>
+<rect x="415" y="350" width="210" height="90" rx="16" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<text x="520.0" y="374" class="tag" fill="#6b7180">FEATURES.TS</text>
+<text x="520.0" y="394" class="ttl" fill="#14223f">Features</text>
+<text x="520.0" y="413" class="dsc" fill="#6b7180">Weekend, load, due, kind,</text>
+<text x="520.0" y="428" class="dsc" fill="#6b7180">after, energy, similar, weekday</text>
+<rect x="770" y="350" width="210" height="90" rx="16" fill="#fff" stroke="#ff8a5c" stroke-width="2"/>
+<circle cx="964" cy="366" r="5" fill="#ff8a5c"/>
+<text x="875.0" y="374" class="tag" fill="#6b7180">PLACE.TS · BOUNDS.TS</text>
+<text x="875.0" y="394" class="ttl" fill="#14223f">Placement</text>
+<text x="875.0" y="413" class="dsc" fill="#6b7180">15-min grid inside your</text>
+<text x="875.0" y="428" class="dsc" fill="#6b7180">learned day bounds</text>
+<path d="M60,520 V590 A105.0,10 0 0 0 270,590 V520" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<ellipse cx="165.0" cy="520" rx="105.0" ry="10" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<text x="165.0" y="542" class="tag" fill="#6b7180">MODEL.TS</text>
+<text x="165.0" y="562" class="ttl" fill="#14223f">Model</text>
+<text x="165.0" y="581" class="dsc" fill="#6b7180">Arms, priors, habits.</text>
+<text x="165.0" y="596" class="dsc" fill="#6b7180">Plain JSON in the store</text>
+<rect x="415" y="510" width="210" height="90" rx="16" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<text x="520.0" y="534" class="tag" fill="#6b7180">EXPLAIN.TS · GROUNDED.TS</text>
+<text x="520.0" y="554" class="ttl" fill="#14223f">Reasons</text>
+<text x="520.0" y="573" class="dsc" fill="#6b7180">Why this day, part, length.</text>
+<text x="520.0" y="588" class="dsc" fill="#6b7180">Said only while true</text>
+<rect x="770" y="510" width="210" height="90" rx="16" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<text x="875.0" y="534" class="tag" fill="#6b7180">VALUE.TS · ZEN.TS</text>
+<text x="875.0" y="554" class="ttl" fill="#14223f">Value and zen rules</text>
+<text x="875.0" y="573" class="dsc" fill="#6b7180">Deadline aim, move cost;</text>
+<text x="875.0" y="588" class="dsc" fill="#6b7180">rest, early, night, balance</text>
+<rect x="60" y="670" width="210" height="90" rx="16" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<text x="165.0" y="694" class="tag" fill="#6b7180">INSIGHTS · MINE · ATLAS</text>
+<text x="165.0" y="714" class="ttl" fill="#14223f">Insights</text>
+<text x="165.0" y="733" class="dsc" fill="#6b7180">Weights as things a</text>
+<text x="165.0" y="748" class="dsc" fill="#6b7180">friend would notice</text>
+<rect x="415" y="675" width="210" height="80" rx="16" fill="#efede7" stroke="#b9b5aa" stroke-width="1.3" stroke-dasharray="5 4"/>
+<text x="520.0" y="699" class="tag" fill="#6b7180">COMPONENT</text>
+<text x="520.0" y="719" class="ttl" fill="#4a5162">Screens · Mặt hồ</text>
+<text x="520.0" y="738" class="dsc" fill="#6b7180">Narration, reasons, rhythm</text>
+<rect x="770" y="670" width="210" height="90" rx="16" fill="#fff" stroke="#14223f" stroke-width="1.3"/>
+<text x="875.0" y="694" class="tag" fill="#6b7180">SIM.TS · BENCH/</text>
+<text x="875.0" y="714" class="ttl" fill="#14223f">Simulator</text>
+<text x="875.0" y="733" class="dsc" fill="#6b7180">Synthetic users: compare</text>
+<text x="875.0" y="748" class="dsc" fill="#6b7180">policies before they ship</text>
+</svg>

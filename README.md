@@ -8,7 +8,7 @@ The calm planner that plans for you, learns how you work, and keeps it all on yo
 <p align="center">
   <a href="https://github.com/usezenflow/zen/releases/latest"><b>Download for Android</b></a> ·
   <a href="https://github.com/usezenflow/zen/releases/latest">iOS build</a> ·
-  <a href="docs/architecture.md">How it works</a>
+  <a href="docs/architecture/">How it works</a>
 </p>
 
 ---
@@ -56,7 +56,7 @@ zen checks for new versions itself and shows you what changed.
 
 zen is an Expo / React Native app with no backend for your data. Speech goes through the system recognizer, a rule reader with tiny static embeddings turns words into tasks, and a contextual bandit (LinUCB) learns which hours you actually keep. In a 30-day simulation the learned planner kept 58% of placements untouched, against 27% for a greedy scheduler ([ADR-0001](docs/adr/0001-local-first.md)). Those are simulated results, not field data.
 
-- [Architecture](docs/architecture.md), with C4 diagrams
+- [Architecture](docs/architecture/), with C4 diagrams
 - [Product](PRODUCT.md) · [Design](DESIGN.md) · [Mind and ears](docs/mind.md) · [Decisions](docs/adr/)
 
 ```bash
