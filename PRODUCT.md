@@ -10,9 +10,9 @@ iOS-first with one shared zen look; Android follows it (home-screen widgets on b
 
 ## Users
 
-Anyone who wants a personal planner that plans for them: capture a task in a breath, and zen finds the time. It is a general personal tool, not a campus app. The author is the first daily user.
+Anyone with more to do than hours to do it, who would rather say it once than arrange it by hand: makers, professionals, students, parents. Capture a task in a breath, and zen finds the time. It is a general personal planner, not a campus app. The author is the first daily user.
 
-The Đà Lạt University (DLU) portal and LMS sync is one optional integration the author wants for their own timetable, exams and assignments. Everything must work fully without it.
+Calendar connectors bring in fixed commitments. The first one is the Đà Lạt University (DLU) portal and Moodle LMS, which the author uses for their own timetable, exams and assignments. It is one thin, optional slice; everything must work fully without it.
 
 ## Product Purpose
 
@@ -20,17 +20,19 @@ zen turns loose intentions into a day that actually happens. You say or type wha
 
 ## Positioning
 
-- Hold to speak, and the plan is made on the phone. No language model and no cloud: the system speech recognizer (on device when Vietnamese is installed), then a rule reader, then a LinUCB bandit planner that learns your hours.
+- Say it, and it is planned. Hold to speak, and the plan is made on the phone. No language model and no cloud: the system speech recognizer (on device when Vietnamese is installed), then a rule reader with static embeddings, then a LinUCB bandit planner that learns your hours.
 - No login, no onboarding, no backend. The only server is an anonymous stats sink.
-- It learns from your edits (abbreviations, typos, durations, places, kinds) and says plainly what it learned.
+- It learns from your edits (abbreviations, typos, durations, places, kinds, weekdays) and says plainly what it learned.
+- Zen rules (rest, early, night, balance) switch on only when your own history shows they help you finish.
+- Calm by design: one now card, one button, no streaks or badges.
 
 ## Operating Context
 
 - Day, week and month views. The home screen is one "now" card: swipe right for done, left for later. Long-press for more.
 - Capture by voice (hold to speak), by typing, by share sheet (text, URL, image, PDF), or by camera and photo OCR of notices and exam schedules.
 - Widgets: Next, Talk, Scan, Exam countdown, Today (mark done from the home screen), and on iOS the lock screen.
-- Nhịp (rhythm) insights: weekly patterns such as "Bạn là cú đêm" (you're a night owl).
-- Optional DLU sync runs in the background on the phone: timetable, exams, LMS assignments, marks, fees.
+- Mặt hồ (the lake surface, formerly Nhịp): the hours you work best, what zen learned and the rules you set, in plain words such as "Bạn là cú đêm" (you're a night owl).
+- Optional calendar connectors sync in the background on the phone. Today: DLU timetable, exams, LMS assignments, marks, fees.
 
 ## Capabilities and Constraints
 
@@ -46,7 +48,8 @@ zen turns loose intentions into a day that actually happens. You say or type wha
 - Name: "zen", in lowercase in copy.
 - Voice: natural, honest Vietnamese. Never claim zen moved, learned or did something it didn't, and say why when it couldn't.
 - Feel the author made binding: zen, intelligent, personalized, very fast, smooth, sleek, minimal, like Apple's design.
-- Existing assets: app icons (light and dark) in `assets/images/`, the orange koi widget mark, the Be Vietnam Pro and Bricolage Grotesque fonts, notification sounds in `assets/sounds/`, and static mockups in `mockups/`.
+- Existing assets: the app icon (a Z-shaped snake with a koi head, light and dark) in `assets/images/`, five animal state marks, the Lexend (display, numbers) and Be Vietnam Pro (text) fonts, notification sounds in `assets/sounds/`, and static mockups in `mockups/`.
+- Look: "Dòng chảy" (currents). Ink water by day, a night current after dark. Colour belongs only to task kinds and the koi.
 
 ## Evidence on Hand
 
