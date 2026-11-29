@@ -1,5 +1,23 @@
 # zen
 
+## 26.2.1
+
+### Patch Changes
+
+- Việc quá giờ không còn chiếm thẻ chính: thẻ luôn là việc đang diễn ra. Việc quá giờ nằm riêng trong khung "Quá giờ" viền đứt, có nút Bắt đầu và Xong ở mép phải, không bắt buộc phải đánh dấu
+- Bắt đầu trên một việc quá giờ xếp lại cả khối vào khoảng trống đầu tiên sau việc đang chạy, không bao giờ chồng lên việc khác
+- Bỏ "Để sau" khỏi thẻ, menu giữ lâu và thông báo; thông báo lúc bắt đầu giờ có Bắt đầu và Xong
+- Việc chưa bắt đầu có Xong (xong sớm) và Bắt đầu
+- Thời gian trên thẻ là một hàng vạch cháy dần thay cho thanh tiến độ; trong vòng một giờ trước khi bắt đầu là các chấm đếm ngược kèm "Bắt đầu sau 18p"
+- Widget: cột pin là thời gian còn lại, cạn dần khi đang làm và đầy dần trong giờ cuối trước khi bắt đầu (trước đây gần như lúc nào cũng đầy)
+- Dời một việc hay Dừng giữa chừng: xếp vào khoảng trống đầu tiên cách ít nhất 2 giờ, trong hôm nay nếu còn chỗ, không còn quay lại chỉ 15 phút sau
+- Sửa lỗi dời việc quá giờ luôn báo "không còn chỗ" dù ngày còn trống; thông báo nói rõ việc đã dời sang lúc nào
+- Sửa lỗi việc đang chạy bị mất giờ khi đặt một việc khác chồng lên: việc đang chạy kết thúc đúng lúc việc mới bắt đầu
+- Kéo một lần của việc lặp sang ngày đã có lần khác gần giờ (dưới 2 giờ hoặc cùng buổi) thì gộp làm một, chỉ thêm phần đệm (tối đa 30 phút) chứ không nhân đôi; Hoàn tác được
+- "Mình đoán thêm 1h" dễ hiểu nhầm là cộng thêm giờ; nay là "Mình tự đoán: dài khoảng 1h"
+- Khối cố định và ngày lễ ở Tuần và Tháng có sọc chéo mượt, không còn răng cưa
+- Cài đặt: trang Trường không còn chớp màn hình kết nối trước khi tải xong; dòng chảy trên thẻ tài khoản cao hơn; thanh tỉ lệ ở Cân bằng việc hiện rõ cả khi 0%; ô "Thêm" từ khoá không còn đè lên dấu cộng
+
 ## 26.2.0
 
 ### Minor Changes
