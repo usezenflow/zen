@@ -1,5 +1,19 @@
 # zen
 
+## 26.2.3
+
+### Patch Changes
+
+- Giờ xếp việc không còn sàn cứng: bỏ mốc 7:00 và 8:00. Zen dùng một prior nhẹ theo giờ làm thật (0–7h rất thấp, 9h cao, 11h–13h thấp, 14h–16h giảm dần, 22h–23h rất thấp, cuối tuần thấp hơn) và quay xe nhanh khi bạn kéo hay dời
+- Kéo giờ một việc đè lên việc tự đặt khác thì hỏi trước: Đổi chỗ, Để zen xếp lại hoặc Huỷ, không tự xếp lại âm thầm nữa. Tiêu đề câu hỏi tối đa 2 dòng, ngày ở dòng phụ
+- Không còn hỏi môn thi đã qua khi nói "trước thi ktpm"
+- Khối bận của bạn có menu loại: chọn Bận (icon vòng tròn trừ, trên Khác) để cố định giờ, chọn một loại khác để trả lại thành việc thường; nói một hạn chót trong Sửa nhanh cũng biến khối bận thành việc linh hoạt
+- Dòng lặp là dropdown: Không lặp, Mỗi ngày, Ngày thường (T2–T6), Cuối tuần, Tuỳ chọn với bảy vòng T2 đến CN
+- Bỏ trang Cân bằng việc và Quy tắc của Zen trong Cài đặt: zen tự học, không cần cấu hình
+- Mặt hồ: chữ và lưới đọc được ở chế độ tối, dòng chảy mờ dần phía sau thay vì đè lên; bỏ dòng "Nhất là T2, T3…"
+- Sửa lỗi bấm mic khi ngày trống báo "Text strings must be rendered within a <Text> component"; thẻ "Ngày trống" không còn chữ trắng trên nền sáng
+- Mockup: bỏ các trang cũ, chỉ còn bộ Currents; thêm Widgets, menu loại, dropdown lặp và hỏi khi trùng giờ
+
 ## 26.2.2
 
 ### Patch Changes

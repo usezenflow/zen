@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Zen currents: widgets</title>
+<link rel="stylesheet" href="currents.css" />
+<style>
+/* Home screen: the phone is 366 pt wide inside its bezel, so a small widget is 158 and a medium one 334 (2 columns, 4 rows of the system grid). */
+.wall { position: absolute; inset: 0; }
+.ink .wall { background: linear-gradient(160deg, #cfd9e2, #e5ebf0 55%, #d3dce4); }
+.night .wall { background: linear-gradient(160deg, #060a12, #0a111d 60%, #0d1524); }
+.home { position: absolute; inset: 0; padding: 54px 16px 0; display: flex; flex-wrap: wrap; gap: 18px; align-content: flex-start; }
+.wg { position: relative; border-radius: 26px; overflow: hidden; background: var(--bg); color: var(--ink); padding: 14px 16px; display: flex; flex-direction: column; box-shadow: 0 12px 28px -14px rgba(13, 18, 28, .3); }
+.ink .wg { box-shadow: inset 0 0 0 1px var(--line), 0 12px 28px -14px rgba(13, 18, 28, .3); }
+.night .wg { background: var(--card); box-shadow: inset 0 0 0 1px #121a2a, 0 14px 30px -12px rgba(0, 0, 0, .7); }
+.wg > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.wg > :not(canvas) { position: relative; }
+.w-s { width: 158px; height: 158px; }
+.w-m { width: 334px; height: 158px; flex-direction: row; gap: 14px; padding: 12px 14px; }
+.wg .lab { font-size: 13px; color: var(--mute); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.wg .word { font-family: var(--disp); font-weight: 300; font-size: 15px; letter-spacing: -.01em; color: var(--mute); }
+.wg .t { font-family: var(--disp); font-weight: 300; font-size: 20px; line-height: 1.2; letter-spacing: -.02em; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wg .ink-h { font-family: var(--disp); font-weight: 300; font-size: 20px; line-height: 1.2; letter-spacing: -.02em; margin-top: auto; }
+.wg .sub { font-size: 13.5px; color: var(--mute); margin-top: 4px; }
+.kd { display: inline-flex; align-items: center; gap: 6px; }
+.kd::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--k); }
+.night .kd::before { box-shadow: 0 0 8px var(--k); }
+/* time left: a vertical charge in the kind's colour; running it drains, upcoming it fills over the last hour */
+.meter { display: flex; align-items: center; gap: 10px; margin-top: auto; }
+.cap { width: 14px; height: 42px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--ink); position: relative; flex: none; }
+.cap i { position: absolute; left: 2.5px; right: 2.5px; bottom: 2.5px; height: var(--p); border-radius: 5px; background: var(--k); }
+.night .cap { box-shadow: inset 0 0 0 1.5px #3a4b6b; }
+.night .cap i { box-shadow: 0 0 8px var(--k); }
+.meter .big { font-family: var(--disp); font-weight: 200; font-size: 26px; line-height: 1.04; letter-spacing: -.02em; }
+.meter .small { font-size: 13.5px; color: var(--mute); margin-top: 2px; }
+.lcard { width: 118px; flex: none; border-radius: 18px; padding: 12px 13px; display: flex; flex-direction: column; overflow: hidden; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); position: relative; }
+.night .lcard { box-shadow: inset 0 0 0 1px #121a2a; }
+.lcard > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lcard > :not(canvas) { position: relative; }
+.lcard .t { font-size: 16px; margin-top: 4px; }
+.lcard.ink2 { background: var(--chip); box-shadow: none; }
+.lst { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-top: 2px; }
+.lst .lab { padding-bottom: 2px; }
+.wr { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 15px; }
+.wr + .wr { box-shadow: 0 -1px 0 var(--line); }
+.wr b { flex: 1; min-width: 0; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wr .tm { font-size: 13.5px; color: var(--mute); font-variant-numeric: tabular-nums; }
+.wr .sw { width: 9px; height: 9px; border-radius: 50%; background: var(--k); flex: none; }
+.night .wr .sw { box-shadow: 0 0 8px var(--k); }
+.wr .sw.busy { background: none; box-shadow: inset 0 0 0 1.5px var(--mute); }
+.mini-hold { width: 66px; height: 66px; border-radius: 50%; background: var(--ink); color: var(--on); display: grid; place-items: center; margin: auto auto 0; box-shadow: 0 0 0 7px var(--chip); }
+.night .mini-hold { background: radial-gradient(circle at 50% 40%, #16264a, #050913); color: #cfe0ff; box-shadow: 0 0 0 1.5px #3a6ee0, 0 0 22px rgba(79,141,255,.4), 0 0 0 7px var(--chip); }
+.apps { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 20px; justify-items: center; margin-top: 2px; }
+.app { width: 60px; height: 60px; border-radius: 16px; background: rgba(255, 255, 255, .58); }
+.night .app { background: rgba(255, 255, 255, .08); }
+.app.zen { display: grid; place-items: center; background: var(--bg); box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .3); }
+.hdock { position: absolute; left: 14px; right: 14px; bottom: 16px; height: 88px; border-radius: 32px; background: rgba(255, 255, 255, .38); display: flex; justify-content: space-around; align-items: center; backdrop-filter: blur(12px); }
+.night .hdock { background: rgba(255, 255, 255, .06); }
+/* Lock screen: the system draws these monochrome, white on the wallpaper current */
+.lockwall { position: absolute; inset: 0; background: var(--bg); }
+.lockwall canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lock { position: absolute; inset: 0; color: #fff; text-align: center; padding-top: 70px; text-shadow: 0 1px 8px rgba(0, 0, 0, .35); }
+.lock .inl { font-size: 15px; opacity: .92; display: inline-flex; gap: 6px; align-items: center; }
+.lock .clk { font-family: var(--disp); font-weight: 200; font-size: 88px; letter-spacing: -.03em; line-height: 1; margin-top: 6px; }
+.lock .lw { display: flex; gap: 12px; justify-content: center; margin-top: 18px; }
+.lw .c { width: 66px; height: 66px; border-radius: 50%; background: rgba(255, 255, 255, .18); position: relative; display: grid; place-items: center; font-family: var(--disp); font-weight: 300; font-size: 18px; backdrop-filter: blur(10px); text-shadow: none; }
+.lw .c svg { position: absolute; inset: 4px; }
+.lw .c small { display: block; font-family: var(--body); font-size: 11px; opacity: .82; margin-top: -2px; }
+.lw .rc { width: 190px; height: 66px; border-radius: 17px; background: rgba(255, 255, 255, .18); text-align: left; padding: 10px 14px; font-size: 14px; line-height: 1.35; backdrop-filter: blur(10px); text-shadow: none; }
+.lw .rc b { display: block; font-family: var(--disp); font-weight: 300; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lw .rc span { opacity: .82; }
+.lbtns { position: absolute; left: 40px; right: 40px; bottom: 38px; display: flex; justify-content: space-between; }
+.lbtns span { width: 52px; height: 52px; border-radius: 50%; background: rgba(0, 0, 0, .28); display: grid; place-items: center; color: #fff; backdrop-filter: blur(10px); }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Widgets</h1>
+  <p class="lede">Widgets only read; the phone owns the layout and refreshes on its own clock, so every widget shows a time, not a live count. They use the same two worlds as the app: paper and a thin current by day, deep sea and light by night. Colour is only the kind of task (a dot, a charge), never the card. Rows have no checkbox. Tapping a widget opens the matching view.</p>
+  <div class="nav"><a href="currents.html">Marks, type, home</a><a href="currents-views.html">Views and detail</a><a class="on" href="currents-widgets.html">Widgets</a><a href="currents-capture.html">Capture</a><a href="currents-settings.html">Settings</a></div>
+  <div class="switch"><button data-w="ink">Ink water</button><button data-w="night">Night current</button></div>
+  <div class="row" id="g"></div>
+</div>
+<script src="currents.js"></script>
+<script>
+const row = (tm, title, kind) => `<div class="wr" style="--k:var(--k-${kind === "busy" ? "plan" : kind})"><span class="sw ${kind === "busy" ? "busy" : ""}"></span><b>${title}</b><span class="tm">${tm}</span></div>`;
+const meter = (kind, p, big, small) => `<div class="meter" style="--k:var(--k-${kind});--p:${p}"><span class="cap"><i></i></span><div><div class="big">${big}</div><div class="small">${small}</div></div></div>`;
+
+// Small: the next thing on its own current. Running, the charge drains to empty at the end; upcoming, it fills over the last hour to the start. Never full by default.
+const next = (kind = "plan", title = "Ôn Giải tích", big = "10p", small = "đến 14:30", p = "83%", lab = "Tiếp theo", seed = 4) =>
+  `<div class="wg w-s"><canvas data-art="tile" data-kind="${kind}" data-seed="${seed}"></canvas><div class="lab"><span class="kd" style="--k:var(--k-${kind})">${lab}</span></div><div class="t">${title}</div>${meter(kind, p, big, small)}</div>`;
+const exam = next("exam", "Giải tích 2", "11 ngày", "27/11, 8:00", "60%", "Sắp thi", 2);
+const workNext = next("night", "Ca làm thêm", "25p", "đến 18:00", "55%", "Đang làm", 6);
+const talk = `<div class="wg w-s"><div class="lab"><span data-mark="serpent" data-s="22"></span><span class="word">zen</span></div><div class="mini-hold" data-i="mic" data-s="28"></div></div>`;
+const scan = `<div class="wg w-s"><div class="lab"><span data-mark="serpent" data-s="22"></span><span>Chụp</span></div><div class="mini-hold" data-i="image" data-s="28"></div></div>`;
+const clear = `<div class="wg w-s"><div class="lab"><span data-mark="swallow" data-s="22"></span><span>T2 16</span></div><div class="ink-h">Xong hết<br>hôm nay</div><div class="sub">Mai: Cấu trúc dữ liệu 7:00</div></div>`;
+
+// Medium: next on the left card, the rest of today on the right.
+const card = (kind, seed, lab, title, p, big, small) => `<div class="lcard"><canvas data-art="tile" data-kind="${kind}" data-seed="${seed}"></canvas><div class="lab" style="font-size:12px"><span class="kd" style="--k:var(--k-${kind})">${lab}</span></div><div class="t">${title}</div>${meter(kind, p, big, small)}</div>`;
+const nextCard = card("plan", 4, "14:30", "Ôn Giải tích", "83%", "10′", "còn lại");
+const examCard = card("exam", 2, "Sắp thi", "Phân tích và thiết kế phần mềm", "60%", "3", "ngày nữa");
+const inkCard = (line, sub) => `<div class="lcard ink2"><span data-mark="serpent" data-s="22"></span><div class="ink-h" style="font-size:16px">${line}</div><div class="sub" style="margin-top:2px">${sub}</div></div>`;
+const soon = (l, r, rows) => `<div class="lst"><div class="lab"><span>${l}</span><span>${r}</span></div>${rows}</div>`;
+const med = (left, right) => `<div class="wg w-m">${left}${right}</div>`;
+const tomorrow = row("7:00", "Cấu trúc dữ liệu", "lecture") + row("15:00", "Ôn Giải tích", "plan") + row("22:00", "Nộp Lab 3", "assignment");
+const tryRow = (line) => `<div class="wr"><span style="width:9px;display:flex;color:var(--mute)" data-i="mic" data-s="14"></span><b>“${line}”</b></div>`;
+const today = med(nextCard, soon("Hôm nay", "5 việc", row("16:00", "Báo cáo nhóm", "assignment") + row("17:30", "Cơ sở dữ liệu", "lecture") + row("19:00", "Ăn tối với Minh", "busy")));
+const todayLast = med(nextCard, soon("Mai", "2 việc", tomorrow));
+const todayFew = med(nextCard, soon("Hôm nay", "2 việc", row("16:00", "Báo cáo nhóm", "assignment") + row("Mai 7:00", "Cấu trúc dữ liệu", "lecture") + row("T4 22:00", "Nộp Lab 3", "assignment")));
+const todayRunOut = med(nextCard, soon("Mai", "1 việc", row("15:00", "Ôn Giải tích", "plan") + tryRow("T6 nộp báo cáo nhóm") + tryRow("Tối nào cũng đọc sách")));
+const todayDone = med(inkCard("Xong hết<br>hôm nay", "5 việc xong"), soon("Mai", "2 việc", tomorrow));
+const todayBare = med(inkCard("Hôm nay<br>trống", "T7 14"), soon("Mai", "2 việc", tomorrow));
+const todayFree = med(examCard, soon("T4", "2 việc", row("9:00", "Họp nhóm đồ án", "busy") + row("13:30", "Mạng máy tính", "lecture") + row("22:00", "Nộp bài tập 4", "assignment")));
+const todayNone = med(inkCard("Hôm nay<br>trống", "T7 14"), soon("Thử nói", "", tryRow("Mai 9 giờ ôn Giải tích") + tryRow("T6 nộp báo cáo nhóm") + tryRow("Tối nào cũng đọc sách")));
+
+const icons = (n) => `<div class="apps">${Array.from({ length: n }, () => '<span class="app"></span>').join("")}</div>`;
+const home = (widgets, apps = 8) => `<div class="wall"></div>${SB}<div class="home">${widgets}${icons(apps)}</div><div class="hdock"><span class="app zen"><span data-mark="serpent" data-s="40"></span></span><span class="app"></span><span class="app"></span><span class="app"></span></div>`;
+
+// Lock: inline line above the clock, circular and rectangular below, all white on the wallpaper current.
+const C = 2 * Math.PI * 25;
+const lockCirc = `<span class="c"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="25" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="3"/><circle cx="29" cy="29" r="25" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * 0.17}" transform="rotate(-90 29 29)"/></svg><span>10′<small>14:30</small></span></span>`;
+const lock = `<div class="lockwall"><canvas data-art="wall" data-kind="plan" data-seed="6"></canvas></div><div class="sb" style="color:#fff"><span></span><i></i></div>
+  <div class="lock"><div class="inl">T2 16 · Thi GT2 còn 11 ngày</div><div class="clk">14:20</div><div class="lw">${lockCirc}<span class="rc"><b>Ôn Giải tích</b><span>14:30, còn 10p</span></span></div></div>
+  <div class="lbtns"><span data-i="clock" data-s="22"></span><span data-mark="serpent" data-s="26"></span></div>`;
+
+gallery(document.getElementById("g"), [
+  { html: home(next() + talk), label: "<b>Home, smalls.</b> The next thing on its own current, the charge shows time left; talk opens the app with the mic on." },
+  { html: home(workNext + scan), label: "<b>Kinds and capture.</b> The current takes the kind's colour (work is night, exam is seal); capture opens the app with the camera up." },
+  { html: home(today + exam + clear, 4), label: "<b>Home, medium.</b> Next on the left, the rest of today on the right. A busy block is a hollow dot, the rest a filled one in the kind's colour. Tap a row to open it." },
+  { html: home(todayLast, 8), label: "<b>Today, last one.</b> The next thing is the last today: it stays on the left, tomorrow fills the right. The right half is never empty." },
+  { html: home(todayFew, 8), label: "<b>Today, a few left.</b> One more today: the free slots take what comes next, its day beside the time." },
+  { html: home(todayRunOut, 8), label: "<b>Little ahead.</b> Tomorrow has one thing and nothing after: leftover slots take try-saying lines, each opening the mic." },
+  { html: home(todayDone, 8), label: "<b>Today, all done.</b> Everything ticked. The left card keeps the mark and count in ink; the right half shows tomorrow." },
+  { html: home(todayBare, 8), label: "<b>Today, free, no exam.</b> Nothing today and no exam coming: the ink card says so, tomorrow fills the right." },
+  { html: home(todayFree, 8), label: "<b>Today, nothing today.</b> A free day: the nearest exam takes the left card, the next day with anything fills the right." },
+  { html: home(todayNone, 8), label: "<b>Nothing ahead.</b> Nothing today and nothing coming at all: the right half fills with three try-saying lines." },
+  { html: home(today + next() + talk, 4), label: "<b>Both worlds.</b> The widget follows the system: switch above to see ink water and the night current." },
+  { html: lock, label: "<b>Lock screen.</b> Monochrome, drawn by the system. Inline: nearest exam. Circle: minutes to next. Rectangle: next block." },
+]);
+</script>
+</body>
+</html>

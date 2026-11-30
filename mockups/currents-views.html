@@ -52,13 +52,26 @@
 .gpa { height: 170px; margin-top: 18px; }
 .sc { font-family: var(--disp); font-weight: 200; font-size: 22px; font-variant-numeric: tabular-nums; width: 44px; text-align: right; }
 .lt { width: 36px; height: 30px; border-radius: 10px; display: grid; place-items: center; font-size: 14px; font-weight: 600; background: var(--chip); }
+.dd { position: absolute; z-index: 22; min-width: 220px; border-radius: 20px; background: var(--raise); padding: 6px; box-shadow: inset 0 0 0 1px var(--line), 0 18px 34px -14px rgba(0,0,0,.35); }
+.night .dd { background: #0a101b; box-shadow: inset 0 0 0 1px #1a2232, 0 18px 40px -10px rgba(0,0,0,.7); }
+.dd .mi { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 14px; font-size: 16px; }
+.dd .mi.on { font-weight: 600; background: var(--tint); }
+.dd .mi.sep { border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; padding-top: 2px; }
+.dd .mi .ic { color: var(--mute); display: grid; place-items: center; width: 20px; }
+.days7 { display: flex; align-items: center; gap: 6px; padding: 8px 0 4px 34px; }
+.days7 .c { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; color: var(--mute); box-shadow: inset 0 0 0 1px var(--line); }
+.days7 .c.on { background: var(--ink); color: var(--on); box-shadow: none; font-weight: 500; }
+.night .days7 .c.on { background: var(--accent); color: #04070d; box-shadow: var(--glow); }
+.days7 b { font-weight: 600; font-size: 15px; padding: 0 6px; }
+.opt .tt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sheet .q { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 </style>
 </head>
 <body>
 <div class="page">
   <h1>Views and detail</h1>
   <p class="lede">The rest of the app in the new worlds: week and month, a task in detail, Mặt hồ, what zen moved, the "which one" sheet, marks and fees. Same rules as home: paper or deep sea, ink as the only action colour, colour only for kinds of task.</p>
-  <div class="nav"><a href="currents.html">Marks, type, home</a><a class="on" href="currents-views.html">Views and detail</a><a href="currents-settings.html">Settings</a></div>
+  <div class="nav"><a href="currents.html">Marks, type, home</a><a class="on" href="currents-views.html">Views and detail</a><a href="currents-widgets.html">Widgets</a><a href="currents-settings.html">Settings</a></div>
   <div class="switch"><button data-w="ink">Ink water</button><button data-w="night">Night current</button></div>
   <div class="row" id="g"></div>
 </div>
@@ -215,12 +228,45 @@ const loading = `${SB}<div class="pad">${bar(`<span class="o"><span class="spin"
   <div class="h" style="margin-top:14px">Điểm</div><div class="hi" style="margin-top:2px">Đang cập nhật…</div>
   <div style="display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:150px;text-align:center"><span data-mark="coil" data-s="96"></span><div class="tt" style="font-weight:400">Đang lấy điểm từ Online</div><div class="ts" style="max-width:26ch">Lần đầu có thể mất một phút. Bạn cứ dùng zen, xong sẽ tự hiện.</div></div></div>`;
 
+// Detail of the user's own busy block: the kind row is a dropdown (the nine kinds, then Bận · cố định giờ / Bỏ cố định giờ), and the repeat line is a dropdown too.
+const busyHead = (menu = "") => `${SB}<div class="pad">${bar(`<span class="o" data-i="more" aria-label="Thêm"></span>`)}
+  <div class="art head" style="overflow:visible"><canvas data-art="stat" data-kind="plan" data-seed="5"></canvas>
+    <div class="in"><div class="t">Họp nhóm đồ án</div><div class="mt"><span class="kind" style="--k:var(--k-plan)">Bản thân</span><span data-i="down" data-s="16"></span><span>·</span><span>Bận</span></div>
+      <div class="foot"><div class="big">1<small>giờ</small></div></div></div></div>
+  <div class="grp" style="margin-top:14px">
+    <div class="rw"><span class="ic" data-i="clock" data-s="20"></span><span class="lbl">T2 30/11, 9:00 đến 10:00</span></div>
+    <div class="rw"><span class="ic" data-i="sync" data-s="20"></span><span class="lbl">${menu === "custom" ? "Mỗi tuần vào T2, T4, T6" : "Không lặp"}</span><span class="chev" data-i="down" data-s="16"></span></div>
+    ${menu === "custom" ? `<div class="days7">${["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((d, i) => `<span class="c ${[0, 2, 4].includes(i) ? "on" : ""}">${d}</span>`).join("")}<b>Xong</b></div>` : ""}
+    <div class="rw"><span class="ic" data-i="pin" data-s="20"></span><span class="lbl">Phòng B2.04</span></div>
+  </div></div>
+  <div class="quick"><span class="in2"><span data-i="edit" data-s="18"></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Sửa nhanh: “hạn T6” thành việc linh hoạt</span></span><span class="pill solid" style="width:52px;padding:0" data-i="check"></span></div>${menu}`;
+const kindMenu = busyHead(`<div class="scrim"></div><div class="dd" style="top:262px;left:24px">${[["study", "Học"], ["work", "Công việc"], ["exercise", "Thể dục"], ["chores", "Việc nhà"], ["social", "Gặp gỡ"], ["errand", "Việc vặt"], ["finance", "Tiền bạc"], ["self", "Bản thân"], ["busy", "Bận"], ["other", "Khác"]].map(([k, n]) => `<div class="mi ${k === "busy" ? "on" : ""}">${n}</div>`).join("")}</div>`);
+const repeatMenu = busyHead(`<div class="scrim"></div><div class="dd" style="top:436px;left:24px">${["Không lặp", "Mỗi ngày", "Ngày thường · T2–T6", "Cuối tuần · T7, CN", "Tuỳ chọn…"].map((n, i) => `<div class="mi ${i === 0 ? "on" : ""}">${n}</div>`).join("")}</div>`);
+const repeatCustom = busyHead("custom");
+// A time set on top of another task asks first: nothing is written or replanned until a choice (parallel agents may be editing the same day).
+const clash = `${SB}<div class="pad">${hdr("Chào bạn", "Thứ Bảy, 28/11")}${tabs("Ngày")}
+  <div class="art now"><canvas data-art="now" data-kind="plan" data-seed="3"></canvas><div class="in"><div class="t">Đọc code outline</div></div></div></div>
+  <div class="scrim"></div>
+  <div class="sheet"><div class="grab"></div>
+    <div class="q">Giờ này trùng với Đọc code outline</div>
+    <div class="mt" style="margin-top:6px">T2 30/11, 10:30–11:30</div>
+    <div style="margin-top:10px">
+      <div class="opt"><span class="num">1</span><div><div class="tt">Đổi chỗ</div><div class="ts">Đọc code outline sang T2 30/11, 9:00</div></div></div>
+      <div class="opt"><span class="num">2</span><div><div class="tt">Để zen xếp lại</div><div class="ts">Zen chọn giờ mới cho Đọc code outline</div></div></div>
+      <div class="opt"><span class="num">3</span><div><div class="tt">Huỷ</div><div class="ts">Giữ nguyên như cũ</div></div></div>
+    </div>
+  </div>`;
+
 gallery(document.getElementById("g"), [
   { html: week, label: "<b>Week.</b> Blocks tinted by kind; hatched ones come from the timetable and stay put; the koi line is now. The chosen day previews below, blurring into the mic." },
   { html: month, label: "<b>Month.</b> Today filled, the chosen day ringed, up to three kind dots a day; that day's path below." },
   { html: detail, label: "<b>Detail, assignment in sittings.</b> Each sitting ticks off on its own; Sửa nhanh takes a sentence." },
   { html: exam, label: "<b>Detail, exam.</b> The time is the school's and locked; zen plans lighter prep toward the day." },
   { html: rhythm, label: "<b>Mặt hồ.</b> Who you are by the week (one grid, weekday by part of the day), what zen learned (each can be forgotten), and what you told it." },
+  { html: kindMenu, label: "<b>Detail, own busy block, type menu.</b> The kind row is a dropdown; Bận sits above Khác; picking any kind frees the block, picking Bận on a plain task fixes its time. Quick edit with a due date turns a busy block into flexible work." },
+  { html: repeatMenu, label: "<b>Detail, repeat dropdown.</b> None, every day, weekdays (T2–T6), weekends (T7, CN), or custom." },
+  { html: repeatCustom, label: "<b>Detail, custom days.</b> Seven circles T2 to CN; tap to select, Xong applies." },
+  { html: clash, label: "<b>Time clash, ask first.</b> A time set on top of another task asks before anything moves: swap places, let zen replan, or cancel. Titles hold two lines, the date sits below." },
   { html: moves, label: "<b>What zen moved.</b> The story replaces the card: old time struck, new time, one reason each." },
   { html: ask, label: "<b>Which one.</b> A sheet at thumb height; numbered, so “cái 1” works by voice. 1 / 2 means another question follows." },
   { html: overdue, label: "<b>Quá giờ.</b> A block that ran out unticked never takes the card: the card is what runs now. The overdue one waits in a dashed box under the day, its time in seal, with Bắt đầu and Xong at its edge. Nothing is owed; there is no Để sau." },

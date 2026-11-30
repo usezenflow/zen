@@ -47,24 +47,22 @@ function Owl({ color, eye }: { color: string; eye: string }) {
 
 /** The week at a glance, inside the Mặt hồ card: weekday by part of the day, brighter where you finish and move work, full where it is yours.
  * The card's title reads the same grid (`i.when`), so "Bạn là cú đêm" and the brightest row always agree. */
-function Grid({ i, hue }: { i: Insights; hue: string }) {
+function Grid({ i, hue, dim }: { i: Insights; hue: string; dim?: boolean }) {
   const th = useTheme();
   const w = i.when;
   return (
     <View style={s.mx}>
-      <View style={s.mxRow}><View style={s.mxLab} />{ORDER.map((d) => <Text key={d} style={[s.mxDay, { color: th.muted }]}>{WD[d]}</Text>)}</View>
+      <View style={s.mxRow}><View style={s.mxLab} />{ORDER.map((d) => <Text key={d} style={[s.mxDay, { color: th.ink }]}>{WD[d]}</Text>)}</View>
       {PART.map((lab, p) => (
         <View key={lab} style={s.mxRow}>
-          <Text style={[s.mxLab, s.mxDay, { color: th.muted, textAlign: "left" }]}>{lab}</Text>
-          {ORDER.map((d) => <View key={d} style={[s.cell, { backgroundColor: hue, opacity: w && p === w.part && w.wds.includes(d) ? 1 : 0.15 + 0.75 * (i.grid[d]?.[p] ?? 0) }]} />)}
+          <Text style={[s.mxLab, s.mxDay, { color: th.ink, textAlign: "left" }]}>{lab}</Text>
+          {ORDER.map((d) => <View key={d} style={[s.cell, { backgroundColor: hue, opacity: (w && p === w.part && w.wds.includes(d) ? 1 : 0.15 + 0.75 * (i.grid[d]?.[p] ?? 0)) * (dim ? 0.35 : 1) }]} />)}
         </View>
       ))}
     </View>
   );
 }
 
-/** "Nhất là T2, T4, T6": the days of your part, from the same grid as the title. */
-const whoDays = (wds: number[]) => (wds.length >= 7 ? t("whoEvery") : t("whoDays", { days: ORDER.filter((d) => wds.includes(d)).map((d) => WD[d]).join(", ") }));
 
 /** A grouped list (mockup .grp-h + .grp): one raised card, hairlines that start at the label's left edge. */
 function Group({ label, rows }: { label: string; rows: ReactNode[] }) {
@@ -107,6 +105,8 @@ export function Rhythm({ i, rules, m, hour, onForget, onForgetWhen }: { i: Insig
       {/* mockup .art (height 236): the night current behind the owl and the week grid; before anything is seen the grid sits dim, a guess, not a claim */}
       <View style={[s.art, { backgroundColor: th.well, borderColor: th.dark ? th.artLine : th.line }]}>
         <Current mode="band" kind="night" seed={6} />
+        {/* the current stays behind the words and the grid: it fades out down the card, never in front of them */}
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: `linear-gradient(${th.well}00 0%, ${th.well}59 30%, ${th.well}b3 65%, ${th.well}d9 100%)` }]} />
         <View style={s.in}>
           <View style={s.head}>
             {!seen ? <Icon name="help" size={52} color={th.ink} w={1.44} />
@@ -114,12 +114,9 @@ export function Rhythm({ i, rules, m, hour, onForget, onForgetWhen }: { i: Insig
               : who ? <Icon name={who.icon} size={52} color={th.ink} w={1.44} /> : null}
             <View style={s.headTx}>
               <Text style={[s.artT, { color: th.ink }]}>{who ? t(who.key) : t("learnedLearning")}</Text>
-              {who && i.when && <Text style={[s.artMeta, { color: th.muted }]}>{whoDays(i.when.wds)}</Text>}
             </View>
           </View>
-          <View style={{ opacity: seen ? 1 : 0.35 }}>
-            <Grid hue={hue} i={seen ? i : { ...i, grid: Array.from({ length: 7 }, () => [0.1, 0.1, 0.1, 0.1]), when: undefined }} />
-          </View>
+          <Grid dim={!seen} hue={hue} i={seen ? i : { ...i, grid: Array.from({ length: 7 }, () => [0.1, 0.1, 0.1, 0.1]), when: undefined }} />
         </View>
       </View>
       {!rows.length && !rules.length && <Text style={[s.calm, { color: th.ink }]}>{t("learnedCold")}</Text>}
@@ -154,7 +151,6 @@ const s = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: 14 },
   headTx: { flex: 1, minWidth: 0 },
   artT: { fontSize: 26, lineHeight: 31, fontFamily: fd("300"), letterSpacing: -0.26 },
-  artMeta: { marginTop: 2, fontSize: 15, lineHeight: 20, fontFamily: ff("400") },
   grpH: { marginTop: 22, marginHorizontal: 4, marginBottom: 8, fontSize: 14, lineHeight: 19, fontFamily: ff("400") },
   grp: { borderRadius: 22, borderWidth: 1, overflow: "hidden" },
   sep: { position: "absolute", top: 0, left: 16, right: 0, height: 1 },

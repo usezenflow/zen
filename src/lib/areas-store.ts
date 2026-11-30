@@ -4,8 +4,6 @@ import { kvGet, kvSet } from "./store";
 import { ZEN_RULES, type ZenMode, type ZenRule } from "../planner/zen";
 import type { Kind } from "./types";
 
-const MODES: ZenMode[] = ["off", "auto", "strict"];
-
 const parse = async (key: string): Promise<unknown> => {
   try { return JSON.parse((await kvGet(key)) ?? "null"); } catch { return null; }
 };
@@ -36,11 +34,9 @@ export async function saveAreas(areas: Area[]): Promise<void> {
 }
 
 export async function loadZenModes(): Promise<Record<ZenRule, ZenMode>> {
-  const v = (await parse("zen.rules")) as Partial<Record<ZenRule, unknown>> | null;
   const out = {} as Record<ZenRule, ZenMode>;
   for (const r of ZEN_RULES) {
-    const m = v && typeof v === "object" ? v[r] : undefined;
-    out[r] = MODES.includes(m as ZenMode) ? (m as ZenMode) : "auto";
+    out[r] = r === "balance" ? "off" : "auto"; // no settings any more: every rule learns from the history (auto); balance stays off
   }
   return out;
 }

@@ -201,13 +201,15 @@ export function reshapeSeries(id: string, from: number, rrule: string, now = Dat
     const tasks = await store.allTasks();
     const me = tasks.find((x) => x.id === id);
     const raw = await store.kvGet("gone");
-    if (!me?.rrule || me.section) throw new Error("not a user series");
-    const gone = await loadGone();
-    gone.series[seriesKey(me)] = from;
-    await store.kvSet("gone", JSON.stringify(gone));
+    if (!me || me.section || me.source === "dlu" || me.parentId) throw new Error("not a user series");
+    if (me.rrule) { // a task that does not repeat yet is its own first day: nothing to stop
+      const gone = await loadGone();
+      gone.series[seriesKey(me)] = from;
+      await store.kvSet("gone", JSON.stringify(gone));
+    }
     const busy = me.fixed === "busy" && me.start !== undefined;
     const r = await transactNow(now, async (w) => {
-      for (const x of [...w.tasks.values()]) if (x.rrule && seriesKey(x) === seriesKey(me) && !x.deletedAt && !x.doneAt && at(x) >= from) await act(w, { op: "delete", target: x.id });
+      for (const x of [...w.tasks.values()]) if (((x.rrule && seriesKey(x) === seriesKey(me)) || x.id === me.id) && !x.deletedAt && !x.doneAt && at(x) >= from) await act(w, { op: "delete", target: x.id });
       // a busy block keeps its clock on its new days; a flexible one starts its days at `from`
       const start = busy ? dayStart(from) + (me.start! - dayStart(me.start!)) : Math.max(from, now);
       await act(w, { op: "create", title: me.title, kind: me.kind, effortMinutes: me.effort, tods: me.tods, location: me.location, note: me.note, repeat: rrule,
@@ -406,6 +408,9 @@ async function act(w: Work, a: Action, refs = new Map<string, string>()) {
       // A length said alone ("90 phút") stretches the block it already has from its start; with a new time the `when` branch below sets the end.
       if (a.effortMinutes && a.when === undefined && next.start !== undefined && next.end !== undefined && !next.fixed) next.end = next.start + a.effortMinutes * 60_000;
       if (a.kind) { next.kind = a.kind as Kind; edited.add("kind"); if (!a.title && !a.effortMinutes) { w.toast = t("kindSet", { k: kindW(a.kind as Kind) }); w.only = [...(w.only ?? []), tk.id]; } } // a type alone re-places this task, not the calendar
+      // The type menu's "Bận": a placed plan of the user's becomes a fixed block at its time; a busy block of the user's goes back to plain work there.
+      if (a.fixed === "busy" && !tk.fixed && tk.source !== "dlu" && tk.start !== undefined && tk.end !== undefined) { next.fixed = "busy"; next.pinned = undefined; next.holdUntil = undefined; edited.add("start"); w.timed.add(tk.id); w.toast = t("madeBusy", { title: tk.title }); }
+      if (a.free && tk.fixed === "busy" && tk.source !== "dlu") { next.fixed = undefined; next.pinned = true; edited.add("start"); w.timed.add(tk.id); w.toast = t("madeFree", { title: tk.title }); }
       if (a.location !== undefined) { next.location = a.location || undefined; edited.add("location"); } // "" clears it
       if (a.deadline === "") { next.deadline = undefined; edited.add("deadline"); }
       if (a.note !== undefined) { next.note = a.note; edited.add("note"); }
@@ -789,7 +794,7 @@ function causeOf(actions: Action[]): Cause | undefined {
   const edits = actions.filter((a) => a.op === "edit");
   return actions.some((a) => a.op === "create") ? "create"
     : edits.some((a) => a.deadline !== undefined) ? "deadline"
-    : edits.some((a) => a.when !== undefined || !!a.effortMinutes) ? "time-edit"
+    : edits.some((a) => a.when !== undefined || !!a.effortMinutes || a.fixed === "busy" || a.free) ? "time-edit"
     : edits.some((a) => a.kind) ? "kind-change"
     : actions.some((a) => a.op === "done") ? "early-done"
     : actions.some((a) => a.op === "delete") ? "delete" : undefined;
@@ -856,16 +861,19 @@ export function liveEdit(id: string, e: LiveEdit, now = Date.now(), rest = 500):
 }
 /** What a value would do, with nothing written: the detail screen's line while its dial is open. */
 export const preview = (id: string, e: LiveEdit, now = Date.now()) => transact(now, (w) => act(w, toAction(id, e)), { dry: true, cause: causeOf([toAction(id, e)]) });
+/** Two hand-set tasks trade places: `a` takes the new slot, `b` takes the start `a` had. Nothing else is replanned (cause "time-edit" clears only what the trade itself displaces). */
+export const swapTimes = (a: string, aStart: number, aMinutes: number, b: string, bStart: number, now = Date.now()) =>
+  transact(now, async (w) => { await act(w, toAction(a, { when: aStart, effortMinutes: aMinutes })); await act(w, toAction(b, { when: bStart })); }, { cause: "time-edit", text: (_, w) => w.toast });
 /** A start (and length) set on a wheel: liveEdit for a time. */
 export const retime = (id: string, start: number, minutes?: number, now = Date.now(), rest?: number) => liveEdit(id, { when: start, effortMinutes: minutes }, now, rest);
 
 export const swipeDone = (id: string, now = Date.now()) => transact(now, (w) => act(w, { op: "done", target: id }), { cause: "early-done", text: (_, w) => w.toast });
-const DAY_END = 22 * 3600_000, DAY_FROM = 7 * 3600_000; // flexible work runs 07:00 to 22:00 (place.ts awake)
+const DAY_END = 22 * 3600_000, DAY_FROM = 0; // flexible work runs to 22:00, with no start floor (place.ts awake)
 /** The first start at or after `from`, on the 5-minute grid, where `len` fits clear of every open timed block and ends by 22:00 that day. */
 export const firstFree = (all: Task[], id: string, from: number, len: number): number | undefined => {
   const busy = all.filter((x) => x.id !== id && !x.doneAt && !x.deletedAt && x.start !== undefined && x.end !== undefined && x.end > from).sort((a, b) => a.start! - b.start!);
   const grid = (v: number) => Math.ceil(v / 300_000) * 300_000;
-  let s = Math.max(grid(from), dayStart(from) + DAY_FROM); // flexible work starts from 07:00
+  let s = Math.max(grid(from), dayStart(from) + DAY_FROM); // flexible work starts from midnight
   for (const b of busy) {
     if (s + len <= b.start!) break;
     if (b.end! > s) s = grid(b.end!);

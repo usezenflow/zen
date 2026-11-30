@@ -10,7 +10,7 @@ const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x
 // shortcut: nearest-rank quantile on a copy, fine for the 50 and 30 samples the model keeps; upgrade to interpolation if they grow.
 const q = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.round(p * (xs.length - 1))];
 
-/** Personal bounds from what the user chose: parts from done ticks, the awake window from chosen times per day. Only ever wider than the defaults. */
+/** Personal bounds from what the user chose: parts from done ticks, the awake window from chosen times per day. Parts and the awake end only widen; there is no start floor. */
 export function boundsOf(m: Model): Bounds {
   // a learned part widens its default by up to 90 min, and never narrows it: placement inside the window is steered by the arms
   const parts = PARTS.map(([a, b], k): [number, number] => {
@@ -27,8 +27,7 @@ export function boundsOf(m: Model): Bounds {
   const all = m.active ?? [], latest = Math.max(0, ...all.map((d) => d.day));
   const days = all.filter((d) => d.day > latest - 14 * 86_400_000); // one crunch week of late nights fades instead of widening the window for a month
   if (days.length < MIN_DAYS) return { parts, from: WAKE_FROM, to: WAKE_TO };
-  // the awake window only expands: it stops forbidding hours the user really works in. shortcut: awake end capped at 24:00, since a piece never crosses midnight (place.ts).
-  const from = Math.min(WAKE_FROM, clamp(q(days.map((d) => d.first), 0.1) - PAD, 6 * 60, 24 * 60 - 1));
+  // the awake end only expands: it stops forbidding hours the user really works in. shortcut: awake end capped at 24:00, since a piece never crosses midnight (place.ts).
   const to = Math.max(WAKE_TO, clamp(q(days.map((d) => d.last), 0.9) + PAD, 5 * 60, 24 * 60));
-  return { parts, from, to };
+  return { parts, from: WAKE_FROM, to };
 }

@@ -52,19 +52,18 @@ describe("areas", () => {
 });
 
 describe("zen modes", () => {
-  it("defaults every rule to auto", async () => {
-    expect(await loadZenModes()).toEqual({ rest: "auto", early: "auto", night: "auto", balance: "auto" });
+  const auto = { rest: "auto", early: "auto", night: "auto", balance: "off" };
+  it("every rule learns from the history (auto); balance stays off", async () => {
+    expect(await loadZenModes()).toEqual(auto);
   });
 
-  it("keeps valid modes and resets unknown ones to auto", async () => {
+  it("a mode saved by an older version is ignored: nothing is configured", async () => {
     await saveZenModes({ rest: "off", early: "strict", night: "auto", balance: "auto" });
-    expect(await loadZenModes()).toEqual({ rest: "off", early: "strict", night: "auto", balance: "auto" });
-    kv.set("zen.rules", JSON.stringify({ rest: "loud", night: "off" }));
-    expect(await loadZenModes()).toEqual({ rest: "auto", early: "auto", night: "off", balance: "auto" });
+    expect(await loadZenModes()).toEqual(auto);
   });
 
   it("tolerates corrupt JSON", async () => {
     kv.set("zen.rules", "[[");
-    expect(await loadZenModes()).toEqual({ rest: "auto", early: "auto", night: "auto", balance: "auto" });
+    expect(await loadZenModes()).toEqual(auto);
   });
 });

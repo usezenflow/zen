@@ -17,7 +17,7 @@ describe("linucb", () => {
     decayArms(arms, 14 * DAY);
     expect(arms[3].A[0]).toBeCloseTo(c0 + (a0 - c0) / 2, 6);
     expect(arms[3].b[0]).toBeGreaterThan(0);
-    expect(N0).toBe(3);
+    expect(N0).toBe(2);
     expect(ALPHA).toBe(0.12);
   });
 
@@ -48,16 +48,22 @@ describe("linucb", () => {
   });
 
   it("has default hours per kind", () => {
-    expect(score(EXERCISE, 7)).toBeGreaterThan(score(EXERCISE, 13));
+    expect(score(EXERCISE, 17)).toBeGreaterThan(score(EXERCISE, 13));
     expect(score(SOCIAL, 19)).toBeGreaterThan(score(SOCIAL, 10));
     expect(ARMS).toBe(24);
+  });
+
+  it("the hour prior follows how people really work: 9 high, small hours very low, weekends lower", () => {
+    const b = (h: number) => coldArms()[h].b[0];
+    expect(b(9)).toBeGreaterThan(b(8)); expect(b(8)).toBeGreaterThan(b(12)); expect(b(12)).toBeGreaterThan(b(3)); expect(b(15)).toBeGreaterThan(b(18)); expect(b(20)).toBeGreaterThan(b(23));
+    expect(coldArms()[9].b[1]).toBeLessThan(0);
   });
 
   it("upgrades a saved model once", () => {
     const m = newModel(0);
     m.arms = coldArms(1); delete m.prior;
     upgradePrior(m);
-    expect(m.prior).toBe(2);
+    expect(m.prior).toBe(3);
     m.arms.forEach((a, i) => { a.A.forEach((v, k) => expect(v).toBeCloseTo(coldArms()[i].A[k], 9)); a.b.forEach((v, k) => expect(v).toBeCloseTo(coldArms()[i].b[k], 9)); });
     const once = JSON.stringify(m);
     upgradePrior(m);

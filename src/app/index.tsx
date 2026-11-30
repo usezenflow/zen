@@ -36,7 +36,7 @@ import { fadeIn, fadeOut, glide, popIn, settle, Tap, EASE } from "@/components/t
 import { Sweep } from "@/components/sweep";
 import { Toast } from "@/components/toast";
 import { Swipe, Week } from "@/components/week";
-import { SERIES_NO, acceptSeries, addWorked, apply, markRolled, reshapeSeries, declineSeries, retime, forgetWhen, makeRoom, moveMine, moveToDay, pickNow, addRule, addSitting, dropSitting, loadClassMult, loadNlu, needMore, pin, putBack, removeRule, removeScope, scopeIds, swipeDone, swipeLater, stopLater, take, resume, type Result, applyProposal, canRebalance, dismissProposal, maybeRebalance, proposalFor, proposeRebalance } from "@/lib/apply";
+import { SERIES_NO, acceptSeries, addWorked, apply, markRolled, reshapeSeries, declineSeries, retime, swapTimes, forgetWhen, makeRoom, moveMine, moveToDay, pickNow, addRule, addSitting, dropSitting, loadClassMult, loadNlu, needMore, pin, putBack, removeRule, removeScope, scopeIds, swipeDone, swipeLater, stopLater, take, resume, type Result, applyProposal, canRebalance, dismissProposal, maybeRebalance, proposalFor, proposeRebalance } from "@/lib/apply";
 import { briefMoves, loadMoves, loadWarn, seeMoves } from "@/lib/moves";
 import { reasonText, stepText, topReason } from "@/lib/reasons";
 import { narration, thinkHold } from "@/lib/apply";
@@ -858,12 +858,27 @@ export default function Home() {
   };
   // A time that lands on a class keeps your time: the toast names the class, as the detail screen does.
   const clashSub = (r: Result): Ctx | undefined => (r.clashes?.length ? { clash: t("previewClash", { title: r.clashes[0].fixed.title }) } : undefined); // compose() keeps a learned line over this
+  // A time set on top of another flexible task: ask before anything is written or replanned (parallel agents may be editing too). The row has not moved yet; true when asked.
+  const askClash = (x: Task, start: number, end: number): boolean => {
+    const other = tasks.find((y) => y.id !== x.id && !y.fixed && !y.doneAt && !y.deletedAt && y.start !== undefined && y.end !== undefined && y.start < end && start < y.end);
+    if (!other) return false;
+    const mins = Math.round((end - start) / 60_000), go = (run: () => Promise<Result | undefined>) => () => { setChips(undefined); gen.current++; void run().then((r) => { if (r) { say(r.toast, r); } refresh(); }, failed); };
+    const opts = [
+      ...(x.start !== undefined ? [{ label: t("clashSwap"), detail: t("clashSwapSub", { title: other.title, when: `${dayLabel(x.start)}, ${hm(x.start)}` }), run: go(() => swapTimes(x.id, start, mins, other.id, x.start!)) }] : []),
+      { label: t("clashReplan"), detail: t("clashReplanSub", { title: other.title }), run: go(() => retime(x.id, start, mins, Date.now(), 0)) },
+      { label: t("clashCancel"), detail: t("clashCancelSub"), run: () => { setChips(undefined); refresh(); } },
+    ];
+    setChips({ ask: t("clashAsk", { title: other.title }), sub: `${dayLabel(start)}, ${hm(start)}–${hm(end)}`, options: opts });
+    refresh(); // the row snaps back to its stored time
+    return true;
+  };
   const rowActs = {
     // Edits show at once and persist behind: the list takes the new value now, and the refresh after the save confirms it.
     onToggle: toggle, onTitle: (x: Task, title: string) => { gen.current++; setTasks((p) => p.map((y) => (y.id === x.id ? { ...y, title } : y))); edit(x, { title }); }, itemsFor,
     onTime: (x: Task, at: Date) => {
       const d = new Date(x.start ?? Date.now()); d.setHours(at.getHours(), at.getMinutes(), 0, 0);
       const start = d.getTime(), len = x.start !== undefined && x.end !== undefined ? x.end - x.start : Math.max(30, x.effort || 30) * 60_000;
+      if (askClash(x, start, start + len)) return;
       gen.current++;
       setTasks((p) => p.map((y) => (y.id === x.id ? { ...y, start, end: start + len, pinned: true } : y)));
       retime(x.id, start, Math.round(len / 60_000)).then((r) => { if (r) { say(r.toast, r, clashSub(r)); refresh(); } }, failed); // saved at once; the toast and reload when it rests
@@ -872,6 +887,7 @@ export default function Home() {
     onEnd: (x: Task, at: Date) => {
       if (x.start === undefined || x.end === undefined) return;
       const end = Math.max(x.start + 15 * 60_000, endAt(x.start, x.end, at));
+      if (askClash(x, x.start, end)) return;
       gen.current++;
       setTasks((p) => p.map((y) => (y.id === x.id ? { ...y, end, pinned: true } : y)));
       retime(x.id, x.start, Math.round((end - x.start) / 60_000)).then((r) => { if (r) { say(r.toast, r, clashSub(r)); refresh(); } }, failed);

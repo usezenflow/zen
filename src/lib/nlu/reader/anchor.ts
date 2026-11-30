@@ -67,7 +67,7 @@ export function anchorOf(clause: string, tasks: Task[], now: number): Anchor | u
   const ord = /\bthu (\d)\b/.exec(nm);
   const ws = nm.replace(/\bthu \d\b/, " ").split(" ").filter(Boolean);
   // open tasks, unscheduled ones placed at their deadline (or today) so the finder can see them
-  const open = tasks.filter((x) => !x.doneAt).map((x) => (x.start === undefined ? { ...x, start: x.deadline ?? now } : x));
+  const open = tasks.filter((x) => !x.doneAt && (x.fixed !== "exam" || (x.start ?? 0) > now)).map((x) => (x.start === undefined ? { ...x, start: x.deadline ?? now } : x));
   const search = (q: string) => found(open, parse(q, now), now).flatMap((g) => g.xs);
   const pre = kind === "exam" ? "thi " : kind === "class" ? "tiet " : "";
   const said0 = T.slice(m.start, m.end).join(" ") + (lead > 0 ? " " + name.slice(0, lead).join(" ") : "");

@@ -201,11 +201,10 @@ const soonSub = (x: Task, now: number, all: Task[]) => {
 // icon: a leaf set inline before the title (calm.html "Day, enough"), in place of the corner logo.
 export function RestCard({ lab, title, sub, leaf = "line", h = 220, art, icon }: { lab?: string; title: string; sub: string; leaf?: "line" | "color"; h?: number; art?: TypeName; icon?: "leaf" }) {
   const th = useTheme();
-  const tone = art ? th.onart : th.ink, muted = art ? th.onart : th.muted;
-  // Light text on a bright art field: a soft shadow keeps it readable (the field is a gradient, not a flat colour).
-  const shadow = art ? { textShadowColor: "rgba(0,0,0,0.3)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 } : undefined;
+  const tone = th.ink, muted = th.muted; // currents: ink on the card, the current runs behind it (white on paper was unreadable)
+  const shadow = undefined;
   return (
-    <View style={[s.rest, art ? s.restArt : { backgroundColor: th.chip }, { minHeight: h }]}>
+    <View style={[s.rest, art ? s.restArt : null, { backgroundColor: art ? th.well : th.chip, minHeight: h }]}>
       {art && <Current mode="now" kind={art} seed={seedOf(title)} />}
       {!!lab && <Text style={[s.lab, { color: muted }, shadow]}>{lab}</Text>}
       {icon ? null : <View style={s.restLf}><Logo size={52} mode={leaf} color={tone} /></View>}
@@ -494,7 +493,7 @@ export function Day({ tasks, hols, day, now, activeId, overlaps, label, empty = 
       )}
       {isEmpty && (
         <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide}>
-          {empty === "rest" && !noCard && done.length && !tomorrow && <AllDone title={t("allDoneT")} sub={t("allDoneSub", { n: doneCount(done) })} />}
+          {empty === "rest" && !noCard && done.length > 0 && !tomorrow && <AllDone title={t("allDoneT")} sub={t("allDoneSub", { n: doneCount(done) })} />}
           {empty === "rest" && !noCard && !(done.length && !tomorrow) && <RestCard art="lecture" lab={label} title={t(done.length ? (tomorrow ? "nightDoneT" : "allDoneT") : "freeDay")} sub={done.length ? (tomorrow ? t("nextMai", { time: hhmm(tomorrow.start!), title: tomorrow.title }) : t("allDoneSub", { n: doneCount(done) })) : t("freeSub")} leaf="line" />}
           {empty === "week" && <Inl title={t("weekFree")} sub={t("weekFreeSub")} />}
           {empty === "inl" && <Inl title={t("noTasks")} sub={near ? t("nearest", { when: when(near.start!, now), title: near.title }) : undefined} />}

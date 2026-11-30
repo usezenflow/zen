@@ -1,5 +1,5 @@
 /* Currents: zen's two worlds. Ink water (light, paper and indigo) and Night current (dark, deep sea and light).
-   Display is Lexend 200/300 (chosen); body stays Be Vietnam Pro. Shared by currents*.html; the older ui.css pages stay as the behaviour spec. */
+   Display is Lexend 200/300 (chosen); body stays Be Vietnam Pro. Shared by currents*.html. */
 @import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@200;300;400;500;600&family=Mulish:wght@200;300&family=Lexend:wght@200;300;400&display=swap");
 :root { --wall: #dcdcd6; --disp: 'Lexend', 'Be Vietnam Pro', system-ui, sans-serif; --body: 'Be Vietnam Pro', system-ui, sans-serif; --koi: #ff8a5c; }
 .ink {

@@ -101,7 +101,7 @@ export function cells(p: Piece, now: number, rest?: Rest, win?: Win): number[] {
   return out;
 }
 
-/** Flexible work starts from 7:00 and ends by 22:00; a clock the user said ("6 giờ sáng chạy bộ") stands, but nothing crosses midnight.
+/** Flexible work ends by 22:00 (no start floor: the hour prior decides); a clock the user said ("6 giờ sáng chạy bộ") stands, but nothing crosses midnight.
  *  Cells stay contiguous (index = offset / STEP), so the solver skips the rest. `day` is dayStart(c) when the caller has it. */
 export function awake(p: Piece, c: number, day = dayStart(c), b: Bounds = DEFAULT_BOUNDS): boolean {
   const nb = p.task.notBefore, m = (c - day) / MIN;

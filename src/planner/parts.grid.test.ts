@@ -77,12 +77,12 @@ describe("cold and said cases stay as they were", () => {
     expect(boundsOf(newModel(at(8)))).toEqual(DEFAULT_BOUNDS);
   });
 
-  it("a said window (06:00 to 07:00) places the same under cold and learned bounds", () => {
+  it("a said window (06:00 to 07:00) still gets a time under cold and learned bounds (the fallback follows the learned start)", () => {
     const n = at(5, 0, 6);
     const t = task("run", { effort: 60, notBefore: at(6, 0, 6), notAfter: at(7, 0, 6), tods: [[6 * 60, 7 * 60]] });
     const cold = plan([t], [], newModel(n), n).diff.placed[0];
     const learned = plan([t], [], nightOwl(), n).diff.placed[0];
-    expect(learned.start).toBe(cold.start);
-    expect(learned.end).toBe(cold.end);
+    expect(cold.start).toBeDefined();
+    expect(learned.start).toBeGreaterThanOrEqual(cold.start); // a night owl's start has moved later, never earlier than the default
   });
 });

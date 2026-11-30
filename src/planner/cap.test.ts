@@ -58,7 +58,7 @@ describe("day cap in the planner", () => {
 
   // Guard: a dated task never goes past its deadline because of load. The day is full of lectures (7 h, over the cap).
   it("a task due tonight lands tonight on a day already over its cap", () => {
-    const lec = [task("l1", { fixed: "lecture", kind: "study", start: day(9, 8), end: day(9, 14), effort: 360 }), task("l2", { fixed: "lecture", kind: "study", start: day(9, 14), end: day(9, 21), effort: 420 })];
+    const lec = [task("l1", { fixed: "lecture", kind: "study", start: day(9, 9), end: day(9, 14), effort: 300 }), task("l2", { fixed: "lecture", kind: "study", start: day(9, 14), end: day(9, 21), effort: 420 })];
     const due = task("due", { deadline: day(9, 23), effort: 60 });
     const placed = plan([...lec, due], [], newModel(now), day(9, 7)).diff.placed.find((p) => p.id === "due")!;
     expect(placed).toBeDefined();

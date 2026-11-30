@@ -34,7 +34,7 @@ vi.mock("../planner", async (orig) => {
   } };
 });
 
-import { previewCreates, addRule, addSitting, addWorked, apply, dropSitting, ingest, keepSweep, lastMore, liveEdit, loadClassMult, makeRoom, needMore, pin, putBack, removeRule, retime, scopeIds, stillMore, swipeDone } from "./apply";
+import { previewCreates, addRule, addSitting, addWorked, apply, dropSitting, ingest, keepSweep, lastMore, liveEdit, loadClassMult, makeRoom, needMore, pin, putBack, removeRule, retime, scopeIds, stillMore, swapTimes, swipeDone } from "./apply";
 import { newModel } from "../planner";
 import { loadMoves } from "./moves";
 import { preps } from "../planner/prep";import { partAt, plain, t } from "./i18n";
@@ -1105,4 +1105,29 @@ it("a ripple starts at the clash, widens by days, and leaves the calendar alone"
   expect(w.from).toBe(new Date(NOW + 3 * D).setHours(0, 0, 0, 0)); // its own day only
   expect(rippleScope(all(), [{ start: NOW + 40 * D, end: NOW + 40 * D + H }], [], 0, NOW)!.ids).toEqual(["w"]); // no clash: only what waits
   expect(rippleScope(all(), Array.from({ length: 8 }, (_, i) => ({ start: NOW + (i + 1) * D, end: NOW + (i + 1) * D + H })), [], 0, NOW)).toBeUndefined(); // most of the calendar: plan it whole
+});
+
+it("swapTimes: two tasks trade places and nothing else is knocked aside", async () => {
+  db.tasks.set("a", plan("a", NOW + 1 * H, 60));
+  db.tasks.set("b", plan("b", NOW + 2.5 * H, 60));
+  await swapTimes("a", NOW + 2.5 * H, 60, "b", NOW + 1 * H, NOW);
+  expect(db.tasks.get("a").start).toBe(NOW + 2.5 * H);
+  expect(db.tasks.get("b").start).toBe(NOW + 1 * H);
+});
+
+it("type menu: Bận fixes a plan's time, free gives it back; a busy block can then repeat every weekday", async () => {
+  db.tasks.set("a", plan("a", NOW + 2 * H, 60));
+  await apply([{ op: "edit", target: "a", fixed: "busy" }], NOW);
+  expect(db.tasks.get("a").fixed).toBe("busy");
+  expect(db.tasks.get("a").start).toBe(NOW + 2 * H);
+  const { reshapeSeries } = await import("./apply");
+  await reshapeSeries("a", new Date(NOW + 2 * H).setHours(0, 0, 0, 0), "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", NOW);
+  const mine = live().filter((x: Task) => x.title === "a");
+  expect(mine.length).toBeGreaterThan(1);
+  expect(mine.every((x: Task) => x.fixed === "busy" && x.rrule?.includes("BYDAY=MO,TU,WE,TH,FR"))).toBe(true);
+  expect(db.tasks.get("a")?.deletedAt).toBeDefined();
+  db.tasks.set("b", { ...plan("b", NOW + 4 * H, 30), fixed: "busy" } as Task);
+  await apply([{ op: "edit", target: "b", free: true }], NOW);
+  expect(db.tasks.get("b").fixed).toBeUndefined();
+  expect(db.tasks.get("b").start).toBe(NOW + 4 * H);
 });

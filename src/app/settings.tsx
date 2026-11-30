@@ -2,7 +2,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Children, cloneElement, isValidElement, useCallback, useEffect, useState, type ReactElement, type ReactNode } from "react";
 import * as Haptics from "expo-haptics";
-import { Alert, Appearance, Dimensions, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Appearance, Dimensions, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { Icon, type IconName } from "@/components/art";
 import { Current } from "@/components/current";
@@ -13,11 +13,7 @@ import { Toast } from "@/components/toast";
 import { loadCreds, owed } from "@/lib/dlu";
 import { t } from "@/lib/i18n";
 import * as stats from "@/lib/stats";
-import { allTasks, exportAll, importAll, kvGet, kvSet, resetAll } from "@/lib/store";
-import { loadAreas, loadZenModes, saveAreas, saveZenModes } from "@/lib/areas-store";
-import { DEFAULT_AREAS, WORDS_MAX, addWord, areaShare, ownerOf, weekCount, type Area } from "@/lib/area";
-import type { Task } from "@/lib/types";
-import { ZEN_RULES, type ZenMode, type ZenRule } from "@/planner/zen";
+import { exportAll, importAll, kvGet, kvSet, resetAll } from "@/lib/store";
 import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
@@ -95,170 +91,6 @@ function ThemeSeg({ mode, onPick }: { mode: Mode; onPick: (m: Mode) => void }) {
   );
 }
 
-/** −/+ target stepper: 0..100 in steps of 5. */
-function Step({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  const th = useTheme();
-  const btn = (sym: string, to: number, label: string) => (
-    <Tap onPress={() => onChange(to)} disabled={to === value} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} style={s.stepB}>
-      <Icon name={sym === "+" ? "plus" : "minus"} size={16} color={to === value ? th.line : th.muted} />
-    </Tap>
-  );
-  return (
-    <View style={[s.step, { borderColor: th.line }]}>
-      {btn("−", Math.max(0, value - 5), "−5%")}
-      <Text style={[s.stepV, { color: th.ink }]}>{value}%</Text>
-      {btn("+", Math.min(100, value + 5), "+5%")}
-    </View>
-  );
-}
-
-/** Keyword chips: a comma, Enter or leaving the field commits the typed word; ✕ removes a chip. */
-function Keywords({ area, areas, onChange }: { area: Area; areas: Area[]; onChange: (w: string[]) => void }) {
-  const th = useTheme();
-  const [draft, setDraft] = useState("");
-  const commit = (raw: string) => {
-    let words = area.words;
-    for (const part of raw.split(",")) words = addWord(words, part) ?? words;
-    if (words !== area.words) onChange(words);
-    setDraft("");
-  };
-  // A comma commits the words before it; the text after it stays in the field.
-  const onText = (v: string) => {
-    const i = v.lastIndexOf(",");
-    if (i < 0) return setDraft(v);
-    commit(v.slice(0, i));
-    setDraft(v.slice(i + 1));
-  };
-  return (
-    <View style={s.kw}>
-      {area.words.map((w, i) => {
-        const owner = ownerOf(w, areas, area.id);
-        // .chip.dup: a word another area owns keeps its chip and gets a warn ring
-        return (
-          <View key={`${i}-${w}`} style={[s.chip, { backgroundColor: th.chip }, owner && { borderWidth: 1.5, borderColor: th.warn }]}>
-            <Text style={{ fontSize: 14, lineHeight: 20, fontFamily: ff("400"), color: th.ink }}>{w}</Text>
-            <Tap onPress={() => onChange(area.words.filter((_, j) => j !== i))} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("areaRemoveWord", { w })}>
-              <View style={{ opacity: 0.55 }}><Icon name="x" size={13} color={th.ink} w={2} /></View>
-            </Tap>
-          </View>
-        );
-      })}
-      {area.words.length < WORDS_MAX && (
-        <View style={[s.chip, s.chipAdd, { borderColor: th.line }]}>
-          <Icon name="plus" size={13} color={th.muted} w={2} />
-          <Text style={[s.chipIn, { opacity: 0 }]} numberOfLines={1} importantForAccessibility="no-hide-descendants">{draft || t("areaAddWord")}</Text>
-          <TextInput value={draft} onChangeText={onText} onSubmitEditing={() => commit(draft)} onBlur={() => commit(draft)} blurOnSubmit={false}
-            placeholder={t("areaAddWord")} placeholderTextColor={th.muted} accessibilityLabel={t("areaAddWord")} returnKeyType="done"
-            style={[s.chipIn, StyleSheet.absoluteFill, { color: th.ink, left: 31, right: 12 }]} /* past the plus: 12 padding + 13 icon + 6 gap */ />
-        </View>
-      )}
-    </View>
-  );
-}
-
-// Area dots, by list position: the kinds of task the currents already colour by (no blue dot).
-const DOT_HUE = ["plan", "night", "lecture", "exam", "assignment", "clay"] as const;
-
-/** Cân bằng việc: each area a row in one group: a name and target stepper, this week's share on a bar with the target tick, keyword chips. Saves on every change. */
-function Areas({ areas, tasks, now, onSave }: { areas: Area[]; tasks: Task[]; now: number; onSave: (a: Area[]) => void }) {
-  const th = useTheme();
-  const [name, setName] = useState("");
-  const isCore = (id: string) => DEFAULT_AREAS.some((d) => d.id === id);
-  const put = (id: string, patch: Partial<Area>) => onSave(areas.map((a) => (a.id === id ? { ...a, ...patch } : a)));
-  const share = areaShare(tasks, areas, now);
-  const add = () => {
-    const n = name.trim();
-    if (!n) return;
-    onSave([...areas, { id: `custom-${Date.now().toString(36)}`, name: n, kinds: [], words: [] }]);
-    setName("");
-  };
-  const remove = (a: Area) => Alert.alert(t("areaDelete"), a.name, [
-    { text: t("cancel"), style: "cancel" },
-    { text: t("areaDelete"), style: "destructive", onPress: () => onSave(areas.filter((x) => x.id !== a.id)) },
-  ]);
-  return (
-    <View>
-      <Text style={[s.exp, { color: th.muted }]}>{t("areaExp")}</Text>
-      <View style={[s.grp, { backgroundColor: th.raise, borderColor: th.line }]}>
-        {areas.map((a, i) => {
-          const target = a.targetPct ?? 0, sh = share[a.id] ?? 0, dot = th.hue[DOT_HUE[i % DOT_HUE.length]];
-          const over = sh > 0 && sh * 100 > target;
-          // A word another area owns is the one thing to say; else over target, else the matches (or none) this week.
-          const taken = a.words.find((w) => ownerOf(w, areas, a.id));
-          const owner = taken ? ownerOf(taken, areas, a.id) : undefined;
-          // currents-settings .share-l: "Tuần này 31%, vượt mức" / ", đang thiếu" (under half the target) on the left, "mục tiêu 25%" on the right
-          const pct = Math.round(sh * 100);
-          const [status, warn]: [string, boolean] = over ? [t("areaWeekOver", { p: pct }), true] : pct < target / 2 ? [t("areaWeekLow", { p: pct }), false] : [t("areaWeek", { p: pct }), false];
-          return (
-            <View key={a.id} style={[s.area, i > 0 && { borderTopWidth: 1, borderTopColor: th.line }]}>
-              <View style={s.top}>
-                <View style={[s.kindDot, { backgroundColor: dot }, th.dark && { shadowColor: dot, shadowOpacity: 1, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } }]} />
-                <TextInput defaultValue={a.name} accessibilityLabel={t("areaNew")} returnKeyType="done" maxLength={40}
-                  onEndEditing={(e) => { const v = e.nativeEvent.text.trim(); if (v && v !== a.name) put(a.id, { name: v }); }}
-                  style={[s.name, { color: th.ink }]} />
-                <Step value={target} onChange={(v) => put(a.id, { targetPct: v })} />
-              </View>
-              {/* currents-settings .share: 1.6% of bar per point (full near 60%), the fill in the area's colour, the 2x16 tick at the target. */}
-              <View style={[s.share, { backgroundColor: th.line }]}>
-                <View style={[s.fill, { width: `${Math.min(60, sh * 100) * 1.6}%`, backgroundColor: dot }, th.dark && { shadowColor: dot, shadowOpacity: 1, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } }]} />
-                <View style={[s.tick, { left: `${Math.min(98, target * 1.6)}%`, backgroundColor: th.ink }]} />
-              </View>
-              <View style={s.shareL}>
-                <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, fontFamily: ff(warn ? "500" : "400"), color: warn ? th.warn : th.muted }}>{status}</Text>
-                <Text style={{ fontSize: 14, lineHeight: 20, fontFamily: ff("400"), color: th.muted, fontVariant: ["tabular-nums"] }}>{t("areaTarget", { p: target })}</Text>
-              </View>
-              <Keywords area={a} areas={areas} onChange={(words) => put(a.id, { words })} />
-              {owner && <View style={s.fldE}><Icon name="alert" size={16} color={th.warn} w={2} /><Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, fontFamily: ff("500"), color: th.warn }}>{t("areaHintOwned", { w: taken!, a: owner.name })}</Text></View>}
-              {!isCore(a.id) && <Tap onPress={() => remove(a)} hitSlop={8} accessibilityRole="button" style={s.del}><Text style={{ fontSize: font.sub, lineHeight: 22, fontFamily: ff("500"), color: th.err }}>{t("areaDelete")}</Text></Tap>}
-            </View>
-          );
-        })}
-        <View style={[s.area, areas.length > 0 && { borderTopWidth: 1, borderTopColor: th.line }]}>
-          <TextInput value={name} onChangeText={setName} placeholder={t("areaNew")} placeholderTextColor={th.muted} accessibilityLabel={t("areaNew")} returnKeyType="done" onSubmitEditing={add} maxLength={40}
-            style={[s.field, { color: th.ink, backgroundColor: th.raise, borderColor: th.line }]} />
-          <Tap onPress={add} disabled={!name.trim()} accessibilityRole="button" style={[s.addB, { borderColor: th.line, opacity: name.trim() ? 1 : 0.4 }]}>
-            <Text style={{ fontSize: 15, lineHeight: 20, fontFamily: ff("500"), color: th.ink }}>{t("areaAdd")}</Text>
-          </Tap>
-        </View>
-      </View>
-    </View>
-  );
-}
-
-/** Quy tắc của Zen: one group, each rule its name, one line on what it does, then Tắt / Tự động / Luôn. */
-function ZenRules({ modes, onSet }: { modes: Record<ZenRule, ZenMode>; onSet: (r: ZenRule, m: ZenMode) => void }) {
-  const th = useTheme();
-  const label: Record<ZenRule, string> = { rest: t("zenRest"), early: t("zenEarly"), night: t("zenNight"), balance: t("zenBalance") };
-  const desc: Record<ZenRule, string> = { rest: t("zenRestD"), early: t("zenEarlyD"), night: t("zenNightD"), balance: t("zenBalanceD") };
-  const opts: [ZenMode, string][] = [["off", t("zenOff")], ["auto", t("zenAuto")], ["strict", t("zenStrict")]];
-  // .seg .on: Tự động lights in the glow (ink in day), Luôn in warn; Tắt keeps ink.
-  const onColor = (m: ZenMode) => (m === "off" ? th.ink : m === "auto" ? th.glow ?? th.ink : th.warn);
-  return (
-    <View>
-      <Text style={[s.exp, { color: th.muted }]}>{t("zenExp")}</Text>
-      <View style={[s.grp, { backgroundColor: th.raise, borderColor: th.line }]}>
-        {ZEN_RULES.map((r, i) => (
-          <View key={r} style={[s.rule, i > 0 && { borderTopWidth: 1, borderTopColor: th.line }]}>
-            <Text style={[s.q, { color: th.ink }]}>{label[r]}</Text>
-            <Text style={[s.d, { color: th.muted }]}>{desc[r]}</Text>
-            <View style={[s.seg, { backgroundColor: th.chip }]}>
-              {opts.map(([m, text]) => {
-                const on = modes[r] === m;
-                return (
-                  <Tap key={m} variant="fade" accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${label[r]}: ${text}`} onPress={() => onSet(r, m)}
-                    style={[s.segI, on && { backgroundColor: th.dark ? "#16203a" : th.raise, borderColor: th.dark ? "#2a3a5c" : th.line }, on && !th.dark && s.segOn]}>
-                    <Text numberOfLines={1} style={{ fontSize: 15, lineHeight: 20, fontFamily: ff(on ? "500" : "400"), color: on ? onColor(m) : th.muted }}>{text}</Text>
-                  </Tap>
-                );
-              })}
-            </View>
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
 export default function Settings() {
   const th = useTheme();
   const [mode, setMode] = useState<Mode>("system");
@@ -272,13 +104,7 @@ export default function Settings() {
   const [fees, setFees] = useState<number | null>(null); // owed, or null before the first fee check
   const [gpa, setGpa] = useState<number | null>(null);
   const [share, setShare] = useState(true);
-  const [areas, setAreas] = useState<Area[]>(DEFAULT_AREAS); // kv "areas"
-  const [tasks, setTasks] = useState<Task[]>([]); // the week's shares and matches for the areas
-  const [zen, setZen] = useState<Record<ZenRule, ZenMode>>({ rest: "auto", early: "auto", night: "auto", balance: "auto" }); // kv "zen.rules"
-  const [page, setPage] = useState<"areas" | "rules" | "school" | null>(null); // a level down, as the mockup's own pages
-  useEffect(() => { void loadAreas().then(setAreas); void loadZenModes().then(setZen); }, []);
-  const saveAreasNow = (a: Area[]) => { setAreas(a); saveAreas(a).catch(() => setToast({ text: t("backupFail"), sub: "" })); };
-  const setZenRule = (r: ZenRule, m: ZenMode) => { const next = { ...zen, [r]: m }; setZen(next); saveZenModes(next).catch(() => setToast({ text: t("backupFail"), sub: "" })); };
+  const [page, setPage] = useState<"school" | null>(null); // a level down, as the mockup's own pages
   const [open, setOpen] = useState<Src | "all" | null>(null); // "all": first connect, ID + both passwords; else one account's field
   const [toast, setToast] = useState<{ text: string; sub: string }>();
   const [now, setNow] = useState(0);
@@ -292,7 +118,6 @@ export default function Settings() {
     setOn(!!c); setId(c?.studentId ?? ""); setHas({ portal: !!c && hasPortal(c), lms: !!c && hasLms(c) });
     setNow(Date.now()); setTimes(await partTimes()); setBad(await loginError());
     setStates(await partStates());
-    setTasks(await allTasks());
     const rows = await getFeeRows();
     setFees(rows ? owed(rows) : null);
     setGpa((await getMarks())?.gpa4 ?? null);
@@ -381,9 +206,7 @@ export default function Settings() {
             <Text style={{ fontSize: 17, lineHeight: 22, fontFamily: ff("500"), color: th.ink }}>{t("markDone")}</Text>
           </Tap>}
         </View>
-        <Text style={[s.h, { color: th.ink }]}>{page === "areas" ? t("areasSec") : page === "rules" ? t("zenSec") : page === "school" ? t("campusCard") : t("settings")}</Text>
-        {page === "areas" && <Animated.View entering={fadeIn}><Areas areas={areas} tasks={tasks} now={now} onSave={saveAreasNow} /></Animated.View>}
-        {page === "rules" && <Animated.View entering={fadeIn}><ZenRules modes={zen} onSet={setZenRule} /></Animated.View>}
+        <Text style={[s.h, { color: th.ink }]}>{page === "school" ? t("campusCard") : t("settings")}</Text>
 
         {!page && <>
         {/* A newer release (or the download behind it) is one tinted row at the top; it opens the update sheet */}
@@ -401,12 +224,6 @@ export default function Settings() {
         {head(t("theme"))}
         <ThemeSeg mode={mode} onPick={pickMode} />
 
-        {/* How zen plans: each opens its own page */}
-        {head(t("planSec"))}
-        <Grp>
-          <Row icon="scale" label={t("areasSec")} right={<><Val>{t("areasN", { n: areas.length })}</Val><Icon name="right" size={18} color={th.muted} /></>} onPress={() => setPage("areas")} />
-          <Row icon="rule" label={t("zenSec")} right={<><Val>{t("rulesOnN", { n: Object.values(zen).filter((m) => m !== "off").length })}</Val><Icon name="right" size={18} color={th.muted} /></>} onPress={() => setPage("rules")} />
-        </Grp>
         {head(t("connectSec"))}
         <Grp>
           <Row icon="school" label={t("campusCard")} right={<><Val tone={bad ? "err" : on ? "ok" : undefined}>{bad ? t("campusNeedPw") : on ? t("connected") : t("campusOff")}</Val><Icon name="right" size={18} color={th.muted} /></>} onPress={() => setPage("school")} />

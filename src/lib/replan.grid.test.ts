@@ -84,9 +84,9 @@ describe("freed time: later tasks move into it, earlier only", () => {
   const starts = () => Object.fromEntries([...db.tasks.values()].map((x) => [x.id, x.start]));
   for (const [how, free] of Object.entries(frees)) {
     it(`${how}: a task with no time takes the freed time, nothing else moves later`, async () => {
-      for (const x of [flex("A", NOW + 3 * H), { ...flex("U", 0), start: undefined, end: undefined } as Task]) db.tasks.set(x.id, x);
+      for (const x of [flex("A", NOW + 1 * H), { ...flex("U", 0), start: undefined, end: undefined } as Task]) db.tasks.set(x.id, x); // 09:00: the best hour of the day
       const r = await free("A") as { sub?: string };
-      expect(db.tasks.get("U").start).toBe(NOW + 3 * H);
+      expect(db.tasks.get("U").start).toBe(NOW + 1 * H);
       expect(r.sub).toContain("U");
     });
     it(`${how} early: the next auto task keeps its placed time (place once, no silent pull)`, async () => {

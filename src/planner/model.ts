@@ -39,7 +39,7 @@ export function newModel(now: number): Model {
   for (const k of KINDS) slip[k] = { later: 0, placed: 0 };
   return {
     at: now, arms: coldArms(), parts: coldParts(), slip,
-    hist: [], doneHours: [], moved: [], efforts: [], placed: {}, mix: 1, rules: [], prior: 2,
+    hist: [], doneHours: [], moved: [], efforts: [], placed: {}, mix: 1, rules: [], prior: 3,
   };
 }
 

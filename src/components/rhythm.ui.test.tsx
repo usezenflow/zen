@@ -75,6 +75,6 @@ it("the card's line names your days from the same grid as the title, never an ho
   const i = { ...base, grid: Array.from({ length: 7 }, () => [0.5, 0.5, 0.5, 0.5]), hours: Array.from({ length: 24 }, (_, h) => (h === 10 ? 1 : 0)), when: { part: 3, wds: [4, 1, 2], n: 9, sure: 0.8 } } as Insights;
   await render(<Rhythm i={i} rules={[]} onForget={jest.fn()} onForgetWhen={jest.fn()} />);
   expect(screen.getByText(t("whoNight"))).toBeOnTheScreen();
-  expect(screen.getByText(t("whoDays", { days: "T2, T3, T5" }))).toBeOnTheScreen();
+  expect(screen.queryByText(/Nhất là/)).toBeNull(); // no "most on T2, T3" line any more
   expect(screen.queryByText(/10:00/)).toBeNull();
 });

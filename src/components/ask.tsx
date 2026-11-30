@@ -33,7 +33,7 @@ export function AskSheet({ qs, onClose }: { qs: AskQ[]; onClose: () => void }) {
     <Reanimated.View entering={SlideInDown.duration(240)} exiting={SlideOutDown.duration(160)} accessibilityViewIsModal style={[s.sheet, { backgroundColor: th.bg, paddingBottom: Math.max(38, bottom) }]}>
       <View style={[s.grab, { backgroundColor: th.line }]} />
       <View style={s.qRow}>
-        {q.ask && <Text style={[s.q, { color: th.ink }]}>{q.ask}</Text>}
+        {q.ask && <Text numberOfLines={2} style={[s.q, { color: th.ink }]}>{q.ask}</Text>}
         {many && <Text style={[s.count, { color: th.muted }]}>{i + 1} / {qs.length}</Text>}
       </View>
       {q.sub && <Text style={[s.mt, { color: th.muted }]}>{q.sub}</Text>}
@@ -43,7 +43,7 @@ export function AskSheet({ qs, onClose }: { qs: AskQ[]; onClose: () => void }) {
           if (q.row) return (
             <Pressable key={o.label + k} onPress={() => pick(k)} accessibilityRole="button" style={[s.pill, { backgroundColor: on ? th.ink : th.chip }]}>
               <View style={s.tx}>
-                <Text style={[s.rowT, { color: on ? th.bg : th.ink, fontFamily: ff(on ? "600" : "500") }]}>{o.label}</Text>
+                <Text numberOfLines={2} style={[s.rowT, { color: on ? th.bg : th.ink, fontFamily: ff(on ? "600" : "500") }]}>{o.label}</Text>
                 {o.detail && <Text style={[s.d, { color: on ? th.bg : th.ink }]}>{o.detail}</Text>}
               </View>
             </Pressable>
@@ -54,7 +54,7 @@ export function AskSheet({ qs, onClose }: { qs: AskQ[]; onClose: () => void }) {
                 <Text style={[s.numT, { color: on ? th.onAccent : th.muted }]}>{k + 1}</Text>
               </View>
               <View style={s.tx}>
-                <Text style={[s.tt, { color: th.ink }]}>{o.label}</Text>
+                <Text numberOfLines={2} style={[s.tt, { color: th.ink }]}>{o.label}</Text>
                 {o.detail && <Text style={[s.ts, { color: th.muted }]}>{o.detail}</Text>}
               </View>
             </Pressable>

@@ -129,3 +129,11 @@ describe("anchorOf, said many ways", () => {
     expect(anchorOf("đọc code trước thứ 6", ours, now)).toBeUndefined();
   });
 });
+
+describe("a past exam is never an anchor", () => {
+  it("'thi ktpm' with one exam gone and one coming finds only the coming one", () => {
+    const past = task({ id: "p", title: "Thi Kiểm thử phần mềm cũ", fixed: "exam", start: at(2026, 11, 17, 9), end: at(2026, 11, 17, 11) });
+    const next = task({ id: "n", title: "Thi Kiểm thử phần mềm", fixed: "exam", start: at(2026, 12, 1, 9), end: at(2026, 12, 1, 11) });
+    expect(anchorOf("đọc code outline trước thi kiểm thử phần mềm", [past, next], now)?.xs.map((x) => x.id)).toEqual(["n"]);
+  });
+});

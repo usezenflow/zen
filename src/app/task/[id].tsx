@@ -9,6 +9,8 @@ import { artOf, Icon, seedOf } from "@/components/art";
 import { Current } from "@/components/current";
 import { repeatText } from "@/components/detail-html";
 import { EdLine, Gly, Grp, Meta } from "@/components/detail-meta";
+import { RepeatLine } from "@/components/repeat-line";
+import type { IconName } from "@/components/icons";
 import { hhmm, startOfDay } from "@/components/cal";
 import { mins } from "@/components/day";
 import { DateChip, TimeChip } from "@/components/pick";
@@ -295,7 +297,14 @@ export default function Detail() {
   const wInk = th.dark ? "#ffd666" : "#946a00";
   if (pastDue) lines.push(<View key="pd" style={[s.pd, { backgroundColor: th.dark ? "rgba(255,184,0,.16)" : "rgba(255,214,102,.32)" }]}><Gly name="warn" size={18} color={wInk} /><Text style={[s.pdT, { color: wInk, fontFamily: ff("500") }]}>{t("pastDue", { d: at(due) })}</Text></View>);
   // The repeat sits right under the time (views.html "Detail, repeating"); lectures have none, the timetable is the repeat.
-  if (task.rrule && !task.section) lines.push(<Meta key="r" icon="repeat" text={repeatText(task.rrule, task.start ?? task.deadline ?? now)} />);
+  // Own busy blocks and own plans pick their repeat here (none, every day, T2-T6, weekends, custom days); anything else only reads it.
+  const repeatable = mine && !task.section && !task.parentId && !task.doneAt && (ownBusy || typeOf(task) === "plan") && task.start !== undefined;
+  const pickRepeat = (r: string | null) => {
+    const from = task.fixed ? startDay(task.start!) : task.start!;
+    void (r === null ? clearRepeat(task.id) : reshapeSeries(task.id, from, r)).then((x) => { setAdded(x); void load(); }).catch(() => setQuickMsg(t("quickNotRepeat")));
+  };
+  if (repeatable) lines.push(<RepeatLine key="r" rrule={task.rrule} base={task.start ?? now} onPick={pickRepeat} />);
+  else if (task.rrule && !task.section) lines.push(<Meta key="r" icon="repeat" text={repeatText(task.rrule, task.start ?? task.deadline ?? now)} />);
   // a link place opens on tap; the dots menu edits it
   if (link && ed !== "place") lines.push(<Meta key="l" icon="link" tone="link" text={host(link)} onPress={() => void Linking.openURL(link).catch(() => {})} />);
   else if (editable && (task.location || ed === "place")) lines.push(
@@ -332,7 +341,7 @@ export default function Detail() {
     setQuickMsg(undefined);
     await saveFirst();
     try {
-      if (p.edit) setAdded(await apply([p.edit]));
+      if (p.edit) setAdded(await apply([ownBusy && p.edit.deadline ? { ...p.edit, free: true } : p.edit])); // a due date said on a busy block makes it flexible work
       if (p.reshape) setAdded(await reshapeSeries(task.id, p.reshape.from, p.reshape.rrule));
       if (p.splitCount) setAdded(await splitInto(task.parentId ?? task.id, p.splitCount));
       if (p.clearRepeat) setAdded(await clearRepeat(task.id));
@@ -402,9 +411,17 @@ export default function Detail() {
             <View style={s.in}>
               <Field value={title} rev={rev} editable={editable} onText={typeTitle} selectionColor={th.pick} cursorColor={th.pick} onEndEditing={submitTitle} returnKeyType="done" submitBehavior="blurAndSubmit" multiline style={[s.h, { color: th.ink }]} />
               <View style={s.mtRow}>
-                {mine && !task.fixed ? (
+                {mine && (!task.fixed || ownBusy) ? (
                   <DropMenu chevron label={t("youKind", { k: kindLabel(task.kind) })} color={th.muted} size={15} icon={<View style={s.mtRow}>{dot}<Text style={[s.mtT, { color: th.muted }]}>{headLine}</Text><Icon name="down" size={16} color={th.muted} /></View>}
-                    items={KINDS.map((k) => ({ label: kindLabel(k), icon: k, onPress: () => { setTask((x) => x && { ...x, kind: k }); void apply([{ op: "edit", target: task.id, kind: k }]).then(load).catch(() => void load()); } }))} />
+                    items={(() => {
+                      // Busy sits among the kinds, above Khác; a kind picked on a busy block frees it (its time stays). Busy needs a time to fix.
+                      const timed = task.start !== undefined && task.end !== undefined && !task.parentId && !task.doneAt;
+                      const kinds = KINDS.map((k) => ({ label: kindLabel(k), icon: k as IconName, onPress: () => { setTask((x) => x && { ...x, kind: k, ...(ownBusy ? { fixed: undefined } : {}) }); void apply([{ op: "edit", target: task.id, kind: k, ...(ownBusy ? { free: true } : {}) }]).then(load).catch(() => void load()); } }));
+                      if (!ownBusy && !timed) return kinds;
+                      const busy = { label: t("typeBusy"), icon: "busy" as IconName, onPress: () => { if (!ownBusy) void apply([{ op: "edit", target: task.id, fixed: "busy" as const }]).then((x) => { setAdded(x); void load(); }).catch(() => void load()); } };
+                      const at = kinds.findIndex((x) => x.icon === "other");
+                      return at < 0 ? [...kinds, busy] : [...kinds.slice(0, at), busy, ...kinds.slice(at)];
+                    })()} />
                 ) : (
                   <>{dot}<Text style={[s.mtT, { color: th.muted }]}>{headLine}</Text></>
                 )}

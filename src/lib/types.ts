@@ -87,6 +87,7 @@ export interface Action {
   note?: string; // the task's note: create sets it, edit replaces it
   reopen?: boolean; // edit: a done task is open again ("chưa xong gym")
   kind?: Kind;
+  free?: boolean; // edit: the user's own busy block becomes flexible work at the same time
   fixed?: Fixed; // an exact said time ("6 giờ chiều thứ 4 đi gym"): a busy block at `when`, never a flexible plan
   notAfter?: string; // ISO; end of a said part of day or day, for a flexible plan
   // What the reader knew beyond the one start: all its days, clocks and parts of the day, a place, an "after" clock,

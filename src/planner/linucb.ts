@@ -10,7 +10,7 @@ export const DOW0 = 6 + 2 * KINDS.length, LAMBDA_DOW = 200;
 const prec = (i: number) => (i >= DOW0 ? LAMBDA_DOW : LAMBDA);
 export const LAMBDA = 1;
 export const ALPHA = 0.12;
-export const N0 = 3;
+export const N0 = 2; // a light prior: a few moves or ticks turn it around
 export const HALF_LIFE = 14 * 86400000;
 
 export interface Arm { A: number[]; b: number[] } // A is D*D row-major
@@ -18,7 +18,12 @@ export interface Arm { A: number[]; b: number[] } // A is D*D row-major
 // Default daily curve: morning and afternoon bumps, flat low at night.
 const bumps = (h: number) => 0.5 * Math.max(Math.exp(-((h - 10) ** 2) / 18), Math.exp(-((h - 16) ** 2) / 18)) - 0.1;
 const dip = (h: number) => (h === 12 ? 0.15 : h === 18 ? 0.1 : 0); // lunch and dinner
-export const curve = (h: number) => bumps(h) - dip(h);
+const curve2 = (h: number) => bumps(h) - dip(h); // prior v2, kept to upgrade saved models
+// Prior v3, the hours people really work: 0-7 very low, 8 medium, 9 high, 10 medium, 11-13 low, 14-16 medium and fading, 17-19 low, 20-21 medium, 22-23 very low.
+const VLOW = -0.3, LOW = -0.05, MED = 0.15, HIGH = 0.4;
+const HOURS = [...Array(8).fill(VLOW), MED, HIGH, MED, LOW, LOW, LOW, 0.2, 0.16, 0.12, LOW, LOW, LOW, MED, MED, VLOW, VLOW];
+export const curve = (h: number) => HOURS[h];
+export const WEEKEND_PRIOR = -0.15; // weekends sit lower than weekdays across the board
 
 // Prior on each kind's one-hot weight (features 4..4+K); small, so real outcomes override it.
 const g = (h: number, c: number, s = 6) => Math.exp(-((h - c) ** 2) / s);
@@ -36,13 +41,14 @@ export const kindCurve = (k: number, h: number) => 0.3 * [
 ][k];
 
 // v 1 is the prior before per-kind hours, kept to upgrade saved models.
-export function coldArms(v = 2): Arm[] {
+export function coldArms(v = 3): Arm[] {
   return Array.from({ length: ARMS }, (_, a) => {
     const A = new Array(D * D).fill(0);
     for (let i = 0; i < D; i++) A[i * D + i] = prec(i);
     A[0] += N0;
     const b = new Array(D).fill(0);
-    b[0] = N0 * (v === 1 ? bumps(a) : curve(a));
+    b[0] = N0 * (v === 1 ? bumps(a) : v === 2 ? curve2(a) : curve(a));
+    if (v >= 3) { A[D + 1] += N0; b[1] = N0 * WEEKEND_PRIOR; }
     if (v > 1) for (let k = 0; k < KINDS.length; k++) { A[(4 + k) * D + 4 + k] += KIND_MASS; b[4 + k] = KIND_MASS * kindCurve(k, a); }
     return { A, b };
   });
@@ -103,13 +109,14 @@ export function fitArms(arms: Arm[]): Arm[] {
 // Saved models get the new prior once.
 // shortcut: the old prior had partly decayed, so the exact delta is unknowable; add the full difference, drop it if a reset is ever acceptable.
 export function upgradePrior(m: { arms: Arm[]; prior?: number }) {
-  if ((m.prior ?? 1) >= 2) return;
-  const o = coldArms(1), n = coldArms();
-  m.arms.forEach((arm, a) => {
-    for (let k = 0; k < D * D; k++) arm.A[k] += n[a].A[k] - o[a].A[k];
-    for (let i = 0; i < D; i++) arm.b[i] += n[a].b[i] - o[a].b[i];
-  });
-  m.prior = 2;
+  for (let v = m.prior ?? 1; v < 3; v++) { // each step adds the difference between the next cold prior and the one the model has
+    const o = coldArms(v), n = coldArms(v + 1);
+    m.arms.forEach((arm, a) => {
+      for (let k = 0; k < D * D; k++) arm.A[k] += n[a].A[k] - o[a].A[k];
+      for (let i = 0; i < D; i++) arm.b[i] += n[a].b[i] - o[a].b[i];
+    });
+    m.prior = v + 1;
+  }
 }
 
 export function update(arm: Arm, x: number[], r: number, w = 1) {
