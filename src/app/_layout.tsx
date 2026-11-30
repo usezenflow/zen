@@ -2,7 +2,7 @@ import { Thinking } from "@/components/thinking";
 import "@/lib/matchall"; // first: Hermes matchAll loses named groups, fixed before any reader code runs
 import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { Appearance, Linking, useColorScheme } from "react-native";
+import { Appearance, Linking, Platform, useColorScheme } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -14,6 +14,7 @@ import { setupBackground } from "@/lib/sync";
 import { feedTaps } from "@/components/outside";
 import { UpdatePrompt } from "@/components/update";
 import { Boot } from "@/components/logostate";
+import { IntentSync } from "@/components/intentsync";
 
 setupBackground();
 // Show reminders and campus notices while the app is open too.
@@ -64,6 +65,7 @@ export default function Layout() {
           <Stack.Screen name="settings" options={{ presentation: "modal" }} />
         </Stack>
       ) : null}
+      {ready && Platform.OS === "ios" && <IntentSync />}
       {ready && <UpdatePrompt />}
       {ready && <Thinking />}
       {(!ready || held) && <Boot />}

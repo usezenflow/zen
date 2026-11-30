@@ -1,0 +1,16 @@
+import { useEffect } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { ask } from "@/lib/sync";
+
+const PART = { tt: "tt", ex: "ex" } as const;
+
+/** zen://sync/tt and zen://sync/ex: the fallback to the Shortcuts actions, for Tasker, MacroDroid or an "Open URL" step. Queues the part and lands on Home. */
+export default function Sync() {
+  const { part } = useLocalSearchParams<{ part: string }>();
+  useEffect(() => {
+    const p = PART[part as keyof typeof PART];
+    if (p) void ask(p).catch(() => {});
+    router.replace("/");
+  }, [part]);
+  return null;
+}

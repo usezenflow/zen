@@ -818,7 +818,8 @@ export default function Home() {
     setTasks((p) => p.map((a) => (a.id === x.id || a.parentId === x.id ? { ...a, doneAt: at } : a))); // ticks at once; the save confirms
     const r = await swipeDone(x.id);
     const ps = parents(tasks);
-    const left = tasks.filter((a) => live(a) && a.id !== x.id && a.start !== undefined && a.start < addDays(startOfDay(Date.now()), 1) && !ps.has(a.id)).length;
+    const day = startOfDay(Date.now()); // today's own tasks only: not fixed blocks (classes, exams), not earlier days
+    const left = tasks.filter((a) => live(a) && !a.fixed && a.id !== x.id && a.start !== undefined && a.start >= day && a.start < addDays(day, 1) && !ps.has(a.id)).length;
     if (!left) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); // the day's last one: a second buzz
     say(t("doneTitle", { title: x.title }), r, { sub: left ? t("leftToday", { n: left }) : t("leftNone") });
     refresh();

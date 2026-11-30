@@ -1,5 +1,13 @@
 # zen
 
+## 26.2.5
+
+### Patch Changes
+
+- Lịch học và lịch thi có thêm hai hành động trong Phím tắt (iOS): "Sync timetable" và "Sync exams". Đặt vào một tự động hoá (ví dụ mỗi sáng) để zen tự cập nhật, kể cả khi bạn hay vuốt tắt app. App sẽ mở lên một chút rồi bạn thoát ra là được
+- Liên kết zen://sync/tt (lịch học) và zen://sync/ex (lịch thi) để dùng với Tasker, MacroDroid hay bước "Mở URL" trong Phím tắt
+- Sửa lỗi toast khi xong một việc báo "Còn 10 việc hôm nay" dù chỉ còn vài việc: giờ chỉ đếm việc của hôm nay, không đếm tiết học, lịch thi hay việc của những ngày trước
+
 ## 26.2.4
 
 ### Patch Changes

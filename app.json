@@ -241,11 +241,13 @@
           "microphonePermission": "zen dùng micro để bạn nói lịch của mình."
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-app-intents"
     ],
     "experiments": {
       "typedRoutes": true,
-      "reactCompiler": true
+      "reactCompiler": true,
+      "inlineModules": { "watchedDirectories": ["app-intents"] }
     }
   }
 }
