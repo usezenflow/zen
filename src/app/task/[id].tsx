@@ -17,7 +17,7 @@ import { PrepList, SittingList } from "@/components/sittings";
 import { useTapOutside, type Box } from "@/components/outside";
 import { DropMenu } from "@/components/menu";
 import { RichText } from "@/components/richtext";
-import { addSitting, apply, clearRepeat, dropPrep, dropSitting, lastMore, moveMine, removeScope, reshapeSeries, splitInto, stillMore, toAction, type LiveEdit, type Result } from "@/lib/apply";
+import { apply, clearRepeat, dropPrep, dropSitting, lastMore, moveMine, removeScope, reshapeSeries, splitInto, stillMore, toAction, type LiveEdit, type Result } from "@/lib/apply";
 import { askMic, listenLive, type Heard } from "@/lib/ears";
 import { patchOf } from "@/lib/nlu/patch";
 import { Story } from "@/components/nowcard";
@@ -326,10 +326,8 @@ export default function Detail() {
   // "Còn nữa": under the sittings once the last one is done or under way (lastMore); no sheet, the result stays here with its Undo.
   const still = lastMore(sits.length ? sits : task.rrule ? [] : [task], now); // an unsplit task is its own last sitting
   const addMore = async () => { if (!still) return; await saveFirst(); setAdded(await stillMore(still)); void load(); };
-  // Sittings: "Thêm buổi" on every open, non-fixed, non-repeating task; "Bỏ buổi" only with two or more open (the split keeps one).
-  const canSplit = !task.fixed && !task.rrule && !task.doneAt;
+  // Sittings: "Bỏ buổi" only with two or more open (the split keeps one); no "Thêm buổi": zen places sittings itself.
   const dropOne = async (sid: string) => { await saveFirst(); setAdded(await dropSitting(task.parentId ?? task.id, undefined, sid)); void load(); };
-  const addOne = async () => { await saveFirst(); setAdded(await addSitting(task.parentId ?? task.id)); void load(); };
   // A bare phrase on this task ("mai 3h chiều 90 phút", "mỗi T3 T5"): patched, applied, Undo in place like the other edits here.
   const quickSay = async (text: string) => {
     if (!task) return;
@@ -420,10 +418,6 @@ export default function Detail() {
               <View style={{ flex: 1 }} />
               {foot && <View style={s.foot}>
                 <Text style={[s.big, { color: th.ink }]}>{foot.n}<Text style={[s.small, { color: th.muted }]}>{` ${foot.unit}`}</Text></Text>
-                {/* Thêm buổi sits on the count it changes: the quiet .pill.sm (outline, plus), the head's only action */}
-                {canSplit && <Tap onPress={addOne} accessibilityRole="button" accessibilityLabel={t("addSit")} style={[s.addSit, { backgroundColor: th.pillBg, borderColor: th.pillLine }]}>
-                  <Icon name="plus" size={16} color={th.ink} w={2} /><Text style={[s.addSitT, { color: th.ink }]}>{t("addSit")}</Text>
-                </Tap>}
               </View>}
             </View>
           </View>
@@ -448,8 +442,8 @@ export default function Detail() {
           )}
           {/* prep.html "Các buổi": every open, non-fixed, non-repeating task can take sittings; each open one has its own day, part and length. */}
           {sits.length > 1 && (
-            <SittingList sits={sits} me={me} canDrop={open.length >= 2} canAdd={false /* in the head, beside the count */}
-              onTime={setTime} onDrop={dropOne} onAdd={addOne} onSettle={settle} />
+            <SittingList sits={sits} me={me} canDrop={open.length >= 2}
+              onTime={setTime} onDrop={dropOne} onSettle={settle} />
           )}
           {((still && sits.length < 2) || prepId) && (
             <View style={s.qbs}>
@@ -553,8 +547,6 @@ const s = StyleSheet.create({
   mtT: { fontFamily: ff(), fontSize: 15, lineHeight: 20 },
   kind: { width: 7, height: 7, borderRadius: 4 }, // .kind::before
   foot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }, // .foot
-  addSit: { height: 40, paddingHorizontal: 16, borderRadius: 99, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 6 }, // .pill.sm
-  addSitT: { fontSize: 15, fontFamily: ff("500") },
   big: { height: 52, lineHeight: 52, fontFamily: fd("200"), fontSize: 34, letterSpacing: track(34), fontVariant: ["tabular-nums"] }, // .big
   small: { fontFamily: ff(), fontSize: 17, letterSpacing: 0 }, // .big small
   loc: { flex: 1, fontFamily: ff(), fontSize: font.md, lineHeight: 22, minHeight: 48, padding: 0, textAlignVertical: "center" },

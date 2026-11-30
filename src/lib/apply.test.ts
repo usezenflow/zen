@@ -34,7 +34,7 @@ vi.mock("../planner", async (orig) => {
   } };
 });
 
-import { previewCreates, addRule, addSitting, addWorked, apply, dropSitting, ingest, keepSweep, lastMore, liveEdit, loadClassMult, makeRoom, needMore, pin, putBack, removeRule, retime, scopeIds, stillMore, swapTimes, swipeDone } from "./apply";
+import { previewCreates, addRule, addSitting, apply, dropSitting, ingest, keepSweep, lastMore, liveEdit, loadClassMult, makeRoom, needMore, pin, putBack, removeRule, retime, scopeIds, stillMore, swapTimes, swipeDone } from "./apply";
 import { newModel } from "../planner";
 import { loadMoves } from "./moves";
 import { preps } from "../planner/prep";import { partAt, plain, t } from "./i18n";
@@ -47,16 +47,6 @@ const live = () => [...db.tasks.values()].filter((x: Task) => !x.deletedAt);
 
 beforeEach(() => {
   pl.from = undefined; db.tasks.clear(); db.events.clear(); db.kv.clear(); db.model = null;
-});
-
-it("addWorked adds minutes and leaves the task open, unplanned", async () => {
-  db.tasks.set("w", { id: "w", title: "Ôn", kind: "study", source: "user", effort: 60, createdAt: 0 });
-  await Promise.all([addWorked("w", 15), addWorked("w", 15)]);
-  const x = db.tasks.get("w");
-  expect(x.workedMin).toBe(30);
-  expect(x.doneAt).toBeUndefined();
-  await addWorked("missing", 15); // no such task: nothing written, no throw
-  expect(db.tasks.has("missing")).toBe(false);
 });
 
 it("one line becomes several placed tasks, one undo removes all", async () => {

@@ -86,6 +86,7 @@ const ZenToday = (p0: WidgetData, env: WidgetEnvironment) => {
           {box(r)}
           <Link destination={r.url}>
             <HStack spacing={8}>
+              <Text modifiers={[f(13.75, "medium"), foregroundStyle(c.muted), monospacedDigit()]}>{r.time}</Text>
               <Text
                 modifiers={[
                   f(15, "medium"), foregroundStyle(isDone ? c.muted : c.ink), lineLimit(1),
@@ -94,7 +95,6 @@ const ZenToday = (p0: WidgetData, env: WidgetEnvironment) => {
                 {r.title}
               </Text>
               <Spacer minLength={0} />
-              <Text modifiers={[f(13.75, "medium"), foregroundStyle(c.muted), monospacedDigit()]}>{r.time}</Text>
             </HStack>
           </Link>
         </HStack>

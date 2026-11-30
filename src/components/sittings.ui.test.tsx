@@ -12,13 +12,13 @@ const styleOf = (n: { props: { style?: unknown } }) => (StyleSheet.flatten(n.pro
 describe("SittingList", () => {
   it("lists every future sitting at once under Các buổi, one grouped row each", async () => {
     const sits = [1, 2, 3].map((i) => task({ id: `p#${i}`, parentId: "p", start: at(9, 0, TODAY + i * DAY), end: at(10, 0, TODAY + i * DAY) }));
-    await render(<SittingList sits={sits} canDrop canAdd onTime={jest.fn()} onDrop={jest.fn()} onAdd={jest.fn()} onSettle={jest.fn()} />);
+    await render(<SittingList sits={sits} canDrop onTime={jest.fn()} onDrop={jest.fn()} onSettle={jest.fn()} />);
 
     expect(screen.getByText(t("sittings"))).toBeTruthy();
     for (const k of sits) expect(screen.getByLabelText(day(k.start!, 0))).toBeTruthy();
     expect(screen.queryByText(/buổi sau/i)).toBeNull();
     expect(screen.queryByText(t("soon"))).toBeNull(); // no "Sắp tới": the row is its day and times only
-    expect(screen.getByLabelText(t("addSit"))).toBeTruthy();
+    expect(screen.queryByText(/Thêm buổi/)).toBeNull(); // zen places sittings itself
 
     // the grouped list: one wrapper per row (rows divided by hairlines, no gap between them)
     const list = nodes(screen.toJSON()).find((n) => n.type === "View" && styleOf(n).borderRadius === 22 && (n.children ?? []).length >= 3);

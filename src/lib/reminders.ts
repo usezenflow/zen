@@ -1,7 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import { Platform } from "react-native";
-import { lenW, plain, t } from "./i18n";
+import { plain, t } from "./i18n";
 import type { Task } from "./types";
 import { allTasks, kvGet, kvSet } from "./store";
 import { when } from "./when";
@@ -77,11 +77,10 @@ export function dealOf(tasks: Task[], now: number): { at: number; title: string;
   const to = new Date(from); to.setDate(to.getDate() + 1);
   const day = tasks.filter((x) => !x.doneAt && !x.deletedAt && (x.fixed !== "busy" || x.source === "user") && x.start !== undefined && x.start >= from.getTime() && x.start < to.getTime());
   if (!day.length) return undefined;
-  const k = day.filter((x) => { const d = dueOf(x); return d !== undefined && d > now && d - now <= 48 * 3600_000; }).length;
-  const effort = day.reduce((n, x) => n + x.effort, 0);
-  const sorted = [...day].sort((a, b) => a.start! - b.start!), first = sorted[0], last = sorted.reduce((m, x) => Math.max(m, x.end ?? x.start!), 0), hm = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
-  const body = [t("dealFirst", { at: hm(first.start!), title: first.title, end: hm(last) }), k ? t("dealBody", { k }) : ""].filter(Boolean).join(" ");
-  return { at: at.getTime(), title: t("dealTitle", { n: day.length, len: lenW(effort) }), body };
+  const big = day.filter((x) => x.effort >= 60).length, small = day.length - big, first = day.reduce((m, x) => (x.start! < m.start! ? x : m));
+  const mix = [big && t("dealBig", { n: big }), small && t("dealSmall", { n: small })].filter(Boolean).join(", ");
+  const body = t("dealBody", { mix, at: new Date(first.start!).toTimeString().slice(0, 5) });
+  return { at: at.getTime(), title: t("dealTitle", { n: day.length }), body };
 }
 
 /** Replaces the night-before note from the store: one notification under its own id, cancelled when tomorrow is empty. */

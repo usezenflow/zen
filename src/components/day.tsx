@@ -171,7 +171,6 @@ export function Chevron({ open, color, size = 14, down }: { open: boolean; color
 }
 
 export type RowActions = {
-  onStartNow?: (x: Task) => void; // Bắt đầu on a "Quá giờ" row: the block starts now
   onToggle: (x: Task) => void; onTitle: (x: Task, title: string) => void; onTime: (x: Task, at: Date) => void; onEnd?: (x: Task, at: Date) => void; onOpen: (x: Task) => void; itemsFor: (x: Task) => Item[]; onHold: (x: Task, bottom: number, top: number) => void; lifted?: string; onSwipeDelete: (x: Task, bottom?: number, top?: number) => void;
   drag?: Drag; // week and month: hold a row and move it onto another day
 };
@@ -359,7 +358,7 @@ export function Day({ tasks, hols, day, now, activeId, overlaps, label, empty = 
   const hol: Task | undefined = title === undefined ? undefined : { id: `hol${day}`, title, kind: "other", source: "user", fixed: "busy", effort: 0, start: day, end: day + 86400_000, createdAt: 0 };
   const hasMain = !!hol || rows.length > 0 || fold.length > 0;
   const isEmpty = !enoughDay && !activeId && !elapsed.length && !hasMain && !unplaced.length;
-  const after = (from: number, to = Infinity) => shown(tasks).filter((x) => !hidden.has(x.id) && x.start! >= from && x.start! < to).sort((a, b) => a.start! - b.start!).slice(0, 3);
+  const after = (from: number, to = Infinity) => shown(tasks).filter((x) => !hidden.has(x.id) && x.start! >= from && x.start! < to && !(x.end! + GRACE <= now && !x.doneAt)).sort((a, b) => a.start! - b.start!).slice(0, 3);
   const near = isEmpty && empty === "inl" ? after(Math.max(end, now))[0] : undefined;
   // The day is over from 20:00 and past its last block: only then may tomorrow show (views.html "Day, all done, night").
   // Today only: a past day is done, not "Hôm nay xong rồi", and its "tomorrow" is not what comes next.
@@ -462,12 +461,7 @@ export function Day({ tasks, hols, day, now, activeId, overlaps, label, empty = 
           <View style={[s.over, { borderColor: th.line }]}>{elapsed.map((x) => (
             <Animated.View key={`e${x.id}`} exiting={fadeOut} layout={glide} style={{ opacity: 0.82 }}>
               <Row task={x} now={now} sub={t("overSub", { time: hhmm(x.end!) })} onToggle={() => act.onToggle(x)} onTitle={(v) => act.onTitle(x, v)} onTime={(a) => act.onTime(x, a)} onEnd={act.onEnd && ((a) => act.onEnd!(x, a))} onOpen={() => act.onOpen(x)} onDelete={() => act.onSwipeDelete(x)} onSeries={(b, t) => act.onSwipeDelete(x, b, t)} onHold={act.itemsFor(x).length ? (b, t) => act.onHold(x, b, t) : undefined}
-                end={!x.fixed && (
-                  <View style={s.oActs}>
-                    {act.onStartNow && <Tap onPress={() => act.onStartNow!(x)} scale={0.92} hitSlop={4} accessibilityRole="button" accessibilityLabel={`${t("startLab")} ${x.title}`} style={[s.oBtn, { borderColor: th.line }]}><Icon name="play" size={16} color={th.ink} /></Tap>}
-                    <Tap onPress={() => act.onToggle(x)} scale={0.92} hitSlop={4} accessibilityRole="button" accessibilityLabel={`${t("markDone")} ${x.title}`} style={[s.oBtn, { backgroundColor: th.ink, borderColor: th.ink }]}><Icon name="check" size={16} color={th.bg} /></Tap>
-                  </View>
-                )} />
+                end={typeOf(x) === "plan" && <Tap onPress={() => act.onToggle(x)} scale={0.92} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${t("markDone")} ${x.title}`} style={[s.oBtn, { borderColor: th.ink, borderWidth: 1.5 }]} />} />
             </Animated.View>
           ))}</View>
         </Animated.View>
@@ -538,7 +532,6 @@ const s = StyleSheet.create({
   foldT: { fontSize: font.sub, fontFamily: ff("500") },
   lab2: { flexDirection: "row", alignItems: "center", justifyContent: "flex-start", gap: 7, marginTop: 20, marginBottom: 6 },
   over: { marginTop: 8, paddingHorizontal: 10, borderRadius: 22, borderWidth: 1, borderStyle: "dashed" }, // "Quá giờ": apart from the day's trail
-  oActs: { flexDirection: "row", gap: 8, marginLeft: 8 },
   oBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   warn: { marginTop: 20, padding: 14, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1.5 },
   kept: { marginTop: 8, minHeight: 56, borderRadius: 16, borderWidth: 1, overflow: "hidden", paddingVertical: 10, paddingHorizontal: 14, justifyContent: "center", alignItems: "flex-start", gap: 2 },

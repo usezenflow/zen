@@ -1,4 +1,3 @@
-import { MICRO_MIN } from "../planner/policy";
 import { bolded } from "@/components/bold";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -7,12 +6,11 @@ import Animated, { FadeInDown, interpolate, Keyframe, useAnimatedStyle, useShare
 import { scheduleOnRN } from "react-native-worklets";
 import { Current } from "@/components/current";
 import { Mark } from "@/components/animals";
-import { Icon, artOf, seedOf, type IconName } from "@/components/art";
+import { Icon, artOf, seedOf } from "@/components/art";
 import { hhmm } from "@/components/cal";
 import { fadeIn, settle, Tap, EASE } from "@/components/tap";
 import type { HoldState } from "@/components/hold";
 import { lenW, t } from "@/lib/i18n";
-import { kvGet, kvSet } from "@/lib/store";
 import { KIND_LIST, KIND_VI, reasonText, topReason } from "@/lib/reasons";
 import { useTheme, ff, fd, track } from "@/lib/theme";
 import { when } from "@/lib/when";
@@ -22,21 +20,13 @@ import type { Item } from "@/components/menu";
 // gap: magic.html 17, a later task offered for the free time now (its label, e.g. "30p"); the circle takes it now.
 export type Card = { task: Task; start?: number; end?: number; gap?: string };
 
-// Art card (mockups/currents.css .art.now): the task's current behind the title, kind and time, and one foot row of minutes and actions.
-// Thử 15p: a short ramp on a block of an hour or more; kv "now.micro" keeps it across restarts.
-type Micro = { id: string; startedAt: number; endsAt: number };
-const MICRO_KEY = "now.micro";
-const parseMicro = (v: string | null): Micro | null => { try { return v ? JSON.parse(v) : null; } catch { return null; } };
-
-// views.html "Day, next up": a flexible block not started yet offers Bắt đầu (onStart: that sitting moves to now) and Xong.
+// Art card (mockups/currents.css .art.now): the task's current behind the title, kind and time, and one foot row: the minutes, then the one circle (done).
+// A block is running by the clock alone: no start, no early done, no short try; its circle comes once 60% of it has run. A gap offer (a later task for the free time) has no circle; the swipe moves it.
 // onKind: the kind chip's tap, with the chip's window top and bottom so the caller can open the kind menu beside it.
 export type KindPick = (task: Task, x: number, top: number, bottom: number) => void;
-// onMore: the "⋯" beside Xong while a block is under way, with the button's window top and bottom; the caller opens Thêm giờ / Dừng there.
-// A block not begun offers only Xong (done early, no tick owed later) and Bắt đầu; an overdue block is never the card (day.tsx lists it under "Quá giờ").
-export function NowCard({ card, onDone, onStart, onOpen, onMicroRest, onMicro, onKind, onMore, still }: { still?: boolean; card: Card; onDone: () => void; onStart?: () => void; onOpen?: () => void; onMicroRest?: (minutes: number) => void; onMicro?: (id?: string) => void; onKind?: KindPick; onMore?: (top: number, bottom: number, right: number) => void }) {
+export function NowCard({ card, onDone, onOpen, onKind, still }: { still?: boolean; card: Card; onDone: () => void; onOpen?: () => void; onKind?: KindPick }) {
   const th = useTheme();
   const [now, setNow] = useState(() => Date.now());
-  const [micro, setMicro] = useState<Micro | null>(null);
   useEffect(() => { // the meter fills continuously: a slow ticker is smooth enough for a 2 px line; paused while a sheet or the keyboard is up
     if (still) return;
     const tick = () => setNow(Date.now());
@@ -45,24 +35,16 @@ export function NowCard({ card, onDone, onStart, onOpen, onMicroRest, onMicro, o
     return () => { clearTimeout(t0); clearInterval(i); };
   }, [still]);
   const { task, start = 0, end = 0 } = card;
-  useEffect(() => { let live = true; kvGet(MICRO_KEY).then((v) => { if (!live) return; const m = parseMicro(v); setMicro(m); onMicro?.(m?.id === task.id ? task.id : undefined); }).catch(() => {}); return () => { live = false; }; }, [task.id, onMicro]);
-  const saveMicro = (m: Micro | null) => { setMicro(m); onMicro?.(m?.id === task.id ? task.id : undefined); kvSet(MICRO_KEY, JSON.stringify(m)).catch(() => {}); };
   const going = !card.gap && start <= now && now < end;
-  const mic = micro?.id === task.id ? micro : null; // a try on another task is not this card's
-  const micDone = !!mic && now >= mic.endsAt;
-  const p = mic ? Math.max(0, Math.min(1, (now - mic.startedAt) / (mic.endsAt - mic.startedAt))) : going ? Math.max(0, Math.min(1, (now - start) / (end - start))) : 0;
+  const p = going ? Math.max(0, Math.min(1, (now - start) / (end - start))) : 0;
   const mins = Math.max(1, Math.round((going ? end - now : end - start) / 60000));
-  const left = Math.max(1, Math.ceil(((mic?.endsAt ?? 0) - now) / 60000));
-  const moving = !going && !task.fixed && !card.gap && !!onStart;
   // The foot's figure: the minutes left in a block under way, else its start time; the line beside it says the rest.
-  // currents.html "In progress": "42" with "phút" beside it; what is left moves up to the meta line ("Đang làm · còn lại đến 15:00")
-  const big = mic ? (micDone ? t("microFull", { n: MICRO_MIN }) : t("nMin", { n: left })) : going ? String(mins) : card.gap ? lenW(mins) : hhmm(start);
-  const small = mic ? (micDone ? t("microSub") : t("until", { time: hhmm(mic.endsAt) })) : going ? t("minWord") : card.gap ? "" : t("nMin", { n: mins }); // the gap card keeps its foot to the length and the two buttons: "11h45p trống" crowded them out
+  // currents.html "In progress": "42" with "phút" beside it; what is left moves up to the meta line ("còn lại đến 15:00")
+  const big = going ? String(mins) : card.gap ? lenW(mins) : hhmm(start);
+  const small = going ? t("minWord") : card.gap ? "" : t("nMin", { n: mins });
   // an unscheduled offer says what it is due, not "next": "Hạn hôm nay 23:59"
   const due = card.gap && task.deadline !== undefined ? t("dueAt", { t: when(task.deadline, now).replace(/^(Hôm|Ngày)/, (c) => c.toLowerCase()) }) : undefined;
-  const doing = going && !mic;
-  const label = doing ? t("leftUntil", { time: hhmm(end) }) : due ?? t(going || mic ? "doingNow" : "nextUp");
-  const moreAt = useRef<ComponentRef<typeof View>>(null);
+  const label = going ? t("leftUntil", { time: hhmm(end) }) : due ?? t("nextUp");
   const pal = artOf(task);
   return (<>
     <View style={[s.art, { backgroundColor: th.well, borderColor: th.dark ? th.artLine : th.line }]}>
@@ -70,36 +52,21 @@ export function NowCard({ card, onDone, onStart, onOpen, onMicroRest, onMicro, o
       {onOpen && <Tap onPress={onOpen} testID="nowOpen" accessibilityRole="button" accessibilityLabel={task.title} style={StyleSheet.absoluteFill} />}
       <Text numberOfLines={2} style={[s.t, { color: th.ink }]}>{task.title}</Text>
       <View style={s.mt}>
-        {doing ? <View style={s.kc}><View style={[s.kDot, { backgroundColor: th.hue[pal] }, th.dark && { shadowColor: th.hue[pal], shadowOpacity: 1, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } }]} /><Text numberOfLines={1} style={[s.kind, { color: th.muted }]}>{t("doingNow")}</Text></View>
-          : onKind && !card.gap ? <KindChip task={task} onKind={onKind} /> : <Text numberOfLines={1} style={[s.kind, { color: th.muted }]}>{kindName(task.kind)}</Text>}
+        {/* the kind always shows, running or not: a chip with its chevron when it can be changed */}
+        {onKind && !card.gap ? <KindChip task={task} onKind={onKind} /> : <Text numberOfLines={1} style={[s.kind, { color: th.muted }]}>{kindName(task.kind)}</Text>}
         <Text style={[s.kind, { color: th.muted }]}>·</Text>
         <Text numberOfLines={1} style={[s.kind, { color: th.muted, flexShrink: 1 }]}>{label}</Text>
       </View>
-      {(going || !!mic) ? <Marks p={p} len={mic ? mic.endsAt - mic.startedAt : end - start} hue={th.hue[pal]} />
+      {going ? <Marks p={p} len={end - start} hue={th.hue[pal]} />
         : !card.gap && start > now && start - now <= 3600_000 && <Soon ms={start - now} />}
       <View style={s.foot}>
         <View style={s.bigRow}>
           <Rise text={big} style={[s.big, { color: th.ink }]} />
           {!!small && <Text numberOfLines={1} style={[s.small, { color: th.muted }]}>{small}</Text>}
         </View>
-        <View style={s.acts}>
-          <>
-            {/* mockups .acts: not begun, Xong as the outline pill (done early), Bắt đầu as the one round solid play button */}
-            {card.gap && onStart && <Pill icon="check" label={t("markDone")} a11y={t("markDone")} testID="nowDoneEarly" onPress={onDone} />}
-            {/* under way: "⋯" holds Thêm giờ and Dừng, Xong stays the one solid button */}
-            {doing && !task.fixed && onMore && <View ref={moreAt} collapsable={false}><Pill iconOnly icon="more" a11y={t("moreActs")} testID="nowMore" onPress={() => moreAt.current?.measureInWindow((x, y, w, h) => onMore(y, y + h, x + w))} /></View>}
-            {!moving && !micDone && (!task.fixed || !!card.gap) && (card.gap && onStart
-              ? <Pill solid iconOnly icon="play" a11y={t("startLab")} testID="nowStartEarly" onPress={onStart} />
-              : <Pill solid icon="check" label={t("markDone")} a11y={t("markDone")} testID="nowDone" onPress={onDone} />)}
-            {mic && micDone ? <>
-              <Pill icon="clock" label={t("microRest")} a11y={t("microRest")} onPress={() => { saveMicro(null); onMicroRest?.(MICRO_MIN); }} />
-              {onStart && <Pill solid icon="play" label={t("microGo")} a11y={t("microGo")} onPress={() => { saveMicro(null); onStart(); }} />}
-            </> : <>
-              {moving && <Pill icon="check" label={t("markDone")} a11y={t("markDone")} testID="nowDoneEarly" onPress={onDone} />}
-              {moving && onStart && <Pill solid iconOnly icon="play" a11y={t("startLab")} testID="nowStart" onPress={onStart} />}
-            </>}
-          </>
-        </View>
+        {going && p >= 0.6 && !task.fixed && ( // the tick appears once 60% of the block has run
+          <Tap onPress={onDone} scale={0.92} hitSlop={8} testID="nowDone" accessibilityRole="button" accessibilityLabel={t("markDone")} style={[s.circle, { borderColor: th.ink }]} />
+        )}
       </View>
     </View>
   </>);
@@ -136,18 +103,6 @@ function Soon({ ms }: { ms: number }) {
 }
 
 // Pill (mockups/currents.css .pill): 52 high, 1 px line on the page, or the ink-filled .solid one; .icon-only is 52 wide.
-function Pill({ label, icon, solid, iconOnly, a11y, testID, onPress }: { label?: string; icon?: IconName; solid?: boolean; iconOnly?: boolean; a11y: string; testID?: string; onPress?: () => void }) {
-  const th = useTheme();
-  const fg = solid ? th.onAccent : th.ink;
-  return (
-    <Tap onPress={onPress} scale={0.94} hitSlop={6} testID={testID} accessibilityRole="button" accessibilityLabel={a11y}
-      style={[s.pill, iconOnly && s.pillIcon, solid ? { backgroundColor: th.ink, borderColor: "transparent" } : { backgroundColor: th.pillBg, borderColor: th.pillLine }]}>
-      {icon && <Icon name={icon} size={iconOnly && icon === "play" ? 22 : 18} color={fg} />}
-      {!iconOnly && !!label && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[s.pillT, { color: fg }]}>{label}</Text>}
-    </Tap>
-  );
-}
-
 // calm.html .kc: the kind as a pill beside the label; the caller opens the kind menu from its window position.
 const cap1 = (x: string) => x[0].toUpperCase() + x.slice(1);
 export const kindName = (k: Kind) => (k === "other" ? t("kindOther") : cap1(KIND_VI[k]));
@@ -395,6 +350,7 @@ const s = StyleSheet.create({
   pill: { height: 52, borderRadius: 99, borderWidth: 1, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, flexShrink: 1, minWidth: 0 }, // .pill
   pillIcon: { width: 52, paddingHorizontal: 0, flexShrink: 0 }, // .pill.icon-only
   pillT: { fontSize: 16, lineHeight: 20, fontFamily: ff("500") },
+  circle: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5 }, // the one tick: an empty ring, tap = done
   half: { flex: 1 }, // the moves pair: two pills share the row
   marks: { marginTop: 12, minHeight: 22, flexDirection: "row", alignItems: "center", gap: 4 },
   mark: { flex: 1, maxWidth: 6, height: 10, borderRadius: 2 },

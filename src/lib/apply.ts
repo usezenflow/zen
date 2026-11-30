@@ -915,38 +915,6 @@ export const swipeLater = (id: string, now = Date.now()) => {
     } });
 };
 
-/** "Dừng" on a block under way: the minutes worked so far are kept (workedMin), the block shrinks to what is left (15 at least)
- *  and is booked as "later" is: the first free slot 2 h on (it once came back 15 min later), else the planner. One transaction, so Hoàn tác takes all of it back. */
-export const stopLater = (id: string, now = Date.now()) => {
-  let rest = 0;
-  const plan: Opts = { later: id, only: [id] };
-  return transact(now, (w) => {
-    const tk = w.tasks.get(id);
-    if (!tk || tk.fixed || tk.start === undefined || now <= tk.start) return;
-    const worked = Math.round((now - tk.start) / 60000);
-    rest = Math.max(15, Math.ceil((tk.effort - worked) / 5) * 5);
-    w.tasks.set(id, { ...tk, workedMin: (tk.workedMin ?? 0) + worked, effort: rest, end: undefined });
-    w.log("later", tk);
-    if (deferIn(w, id, now)) plan.only = [];
-  }, { cause: "user-task", plan, text: (_, w) => { const s = w.tasks.get(id)?.start; return rest && s !== undefined ? t("stopRest", { time: at12(s, now) }) : t("later"); } });
-};
-
-/** Starts the suggested gap task now. */
-export const take = (id: string, start: number, end: number, now = Date.now()) =>
-  transact(now, (w) => { const tk = w.tasks.get(id); if (tk) w.tasks.set(id, { ...tk, start, end, notBefore: start, notAfter: undefined, userDay: undefined, userEdited: [...(tk.userEdited ?? []), "start"] }); w.toast = t("moved", { title: tk?.title ?? "", time: at12(start, now) });
-    // A scoped solve: only what the new slot displaces (and what waits for a time, for the old slot) is re-placed, not the whole calendar.
-    w.only = [...w.tasks.values()].filter((x) => x.id !== id && !x.fixed && !x.doneAt && !x.deletedAt && x.start !== undefined && x.end !== undefined && x.start < end && start < x.end).map((x) => x.id).concat(waiting([...w.tasks.values()], now).map((x) => x.id));
-  }, { cause: "user-task" });
-
-/** Bắt đầu on a "Quá giờ" row: the whole block again in the first free gap today, after what runs now (never on top of it);
- *  no gap left today, the planner books it (as Để sau does) and the toast names where. Its time is never just dropped. */
-export const resume = async (id: string, now = Date.now()) => {
-  const all = await store.allTasks(), tk = all.find((x) => x.id === id);
-  if (!tk || tk.start === undefined || tk.end === undefined) return swipeLater(id, now);
-  const len = tk.end - tk.start, s = firstFree(all, id, now, len);
-  return s === undefined ? swipeLater(id, now) : take(id, s, s + len, now);
-};
-
 /** "Lặp lại … hằng tuần" said yes: the repeat is created through the usual series path (Action.repeat). */
 export const acceptSeries = (o: SeriesOffer, now = Date.now()) => apply([{ op: "create", title: o.title, kind: o.kind, effortMinutes: o.effort, repeat: o.rrule }], now);
 /** The rolled-five-times question is asked once: true for the call that marks it (the one to ask), false once it is marked. */
@@ -955,11 +923,6 @@ export const markRolled = (id: string) => serial(async () => {
   if (!x || x.askedRolled) return false;
   await store.putTasks([{ ...x, askedRolled: true }]);
   return true;
-});
-/** Minutes worked on a task that stays open ("Nghỉ" after a 15-minute try): added to workedMin, nothing is planned or completed. */
-export const addWorked = (id: string, minutes: number) => serial(async () => {
-  const x = (await store.allTasks()).find((y) => y.id === id);
-  if (x && minutes > 0) await store.putTasks([{ ...x, workedMin: (x.workedMin ?? 0) + minutes }]);
 });
 export const SERIES_NO = "series.no";
 /** "Không": remembered, so the same title on the same weekday is not offered again. */

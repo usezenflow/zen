@@ -13,22 +13,16 @@ import type { Task } from "@/lib/types";
 const nextQuarter = () => Math.ceil(Date.now() / 900_000) * 900_000;
 const sameDay = (ts: number, d: Date) => { const n = new Date(ts); n.setFullYear(d.getFullYear(), d.getMonth(), d.getDate()); return n.getTime(); };
 
-/** views.html "Các buổi": one .grp with a row per sitting (a 26 ring, done = filled ok with a check, its day and times, its state at the right), then "Thêm buổi" muted with a plus.
- *  A lone sitting is the task itself: no row for it, only the add. Each open chip drops its picker; closing it saves once. */
-export const SittingList = memo(function SittingList({ sits, me, canDrop, canAdd, onTime, onDrop, onAdd, onSettle }: {
-  sits: Task[]; me?: string; canDrop: boolean; canAdd: boolean;
-  onTime: (id: string, s: number, m: number) => void; onDrop: (id: string) => void; onAdd: () => void; onSettle: () => void;
+/** views.html "Các buổi": one .grp with a row per sitting (a 26 ring, done = filled ok with a check, its day and times, its state at the right).
+ *  A lone sitting is the task itself: no row for it. Each open chip drops its picker; closing it saves once. */
+export const SittingList = memo(function SittingList({ sits, me, canDrop, onTime, onDrop, onSettle }: {
+  sits: Task[]; me?: string; canDrop: boolean;
+  onTime: (id: string, s: number, m: number) => void; onDrop: (id: string) => void; onSettle: () => void;
 }) {
   const th = useTheme();
   const next = sits.find((k) => !k.doneAt); // the first open one is "Sắp tới"
   const lastOpen = sits.filter((k) => !k.doneAt).pop();
-  const add = canAdd ? (
-    <Tap onPress={onAdd} accessibilityRole="button" accessibilityLabel={t("addSit")} style={s.row}>
-      <View style={s.ic}><Icon name="plus" size={20} color={th.muted} w={2} /></View>
-      <Text style={[s.lt, { color: th.muted }]}>{t("addSit")}</Text>
-    </Tap>
-  ) : null;
-  if (sits.length <= 1) return add ? <View style={s.lone}><Grp noIco>{add}</Grp></View> : <View />; // no header above it: the gap the next group keeps from it
+  if (sits.length <= 1) return <View />; // a lone sitting is the task itself: no list
   return (
     <View>
       <Text style={[s.h, { color: th.muted }]}>{t("sittings")}</Text>
@@ -36,7 +30,6 @@ export const SittingList = memo(function SittingList({ sits, me, canDrop, canAdd
         {sits.map((k) => (
           <SittingRow key={k.id} k={k} next={k.id === next?.id} canDrop={canDrop} onTime={onTime} onDrop={onDrop} onSettle={onSettle} />
         ))}
-        {add}
         {canDrop && lastOpen && (
           <Tap onPress={() => onDrop(lastOpen.id)} accessibilityRole="button" accessibilityLabel={t("enoughT")} style={s.row}>
             <View style={s.ic}><Icon name="check" size={20} color={th.ink} w={2} /></View>
@@ -136,7 +129,6 @@ function Drop({ id, onDrop }: { id: string; onDrop: (id: string) => void }) {
 }
 
 const s = StyleSheet.create({
-  lone: { marginTop: 14 },
   h: { marginTop: 22, marginHorizontal: 4, marginBottom: 8, fontSize: 14, lineHeight: 20, fontFamily: ff() }, // .grp-h
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingVertical: 10, paddingHorizontal: 16 }, // .rw.noico
   ic: { width: 26, alignItems: "center", justifyContent: "center" },

@@ -74,12 +74,11 @@ function ZenToday(p0: WidgetData, env: WidgetEnvironment) {
       {lead(r)}
       <Spacer modifiers={[width(10.5)]} />
       <Button {...tap(r.url)} modifiers={[fillMaxWidth(), height(39.3)]}>
-        <Box contentAlignment="centerEnd" modifiers={[fillMaxSize()]}>
-          <Box contentAlignment="centerStart" modifiers={[fillMaxSize(), padding(0, 0, r.time.length > 5 ? 82 : 48, 0)]}>
-            <Text color={done(r) ? c.muted : c.ink} maxLines={1} style={{ fontSize: 15.5, textDecoration: done(r) ? "lineThrough" : "none" }}>{r.title}</Text>
-          </Box>
+        <Row verticalAlignment="center" modifiers={[fillMaxSize()]}>
           <Text color={c.muted} maxLines={1} style={{ fontSize: 14 }}>{r.time}</Text>
-        </Box>
+          <Spacer modifiers={[width(8)]} />
+          <Text color={done(r) ? c.muted : c.ink} maxLines={1} style={{ fontSize: 15.5, textDecoration: done(r) ? "lineThrough" : "none" }}>{r.title}</Text>
+        </Row>
       </Button>
     </Row>
   );

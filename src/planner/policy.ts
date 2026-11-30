@@ -27,7 +27,6 @@ export interface Opts { window?: Win; audit?: boolean; must?: string[]; /* rippl
 /** A block that ended this long ago is still busy (the user may be finishing it); missed after. */
 export const GRACE = 15 * MIN;
 /** The short try ("Thử 15p"): how long the now card ramps, and what the start notification promises. One number for both. */
-export const MICRO_MIN = 15;
 /** A time set by hand is busy only until its hold ends or its start passes (then a preference the planner may move). */
 export const holding = (t: Task, now: number) => t.holdUntil !== undefined && now < Math.min(t.holdUntil, t.start ?? -Infinity);
 

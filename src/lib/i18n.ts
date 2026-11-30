@@ -117,9 +117,6 @@ const S = {
   minWord: "phút",
   moreActs: "Thêm giờ, dừng",
   rowMore: "Tuỳ chọn",
-  extend15: "Thêm 15 phút",
-  stopNow: "Dừng",
-  stopRest: "Dời phần còn lại sang {time}",
   micFail: "Mình chưa ghi âm được",
   heardNothing: "Chưa nghe thấy gì",
   heardNothingSub: "Giữ nút rồi hãy nói",
@@ -233,7 +230,7 @@ const S = {
   restMore: "Thêm một việc nữa",
   restLearned: "Mình hiểu rồi, nghỉ sau {h}",
   gapFree: "{free} trống",
-  elapsedLab: "Quá giờ",
+  elapsedLab: "Đã qua",
   overSub: "Hết giờ lúc {time}", // a "Quá giờ" row's sub: when it ran out
   startsIn: "Bắt đầu sau {n}p", // the now card before a block, within the hour
   soon: "Sắp tới",
@@ -276,7 +273,6 @@ const S = {
   wrapTitle: "Hôm nay còn {n} việc chưa đánh dấu xong", // the one end-of-day question (nudges.ts)
   wrapBody: "{title} và các việc khác. Chạm để xem.",
   finishDone: "Xong",
-  startFirst: "Bạn chỉ cần làm {n}p đầu thôi", // the start nudge's body (magic.html 7q)
   startT: "Giữ nút và kể về tuần của bạn",
   startSub: "Bạn cứ nói tự nhiên, zen sẽ xếp giờ.",
   trySay: "Thử nói",
@@ -369,7 +365,6 @@ const S = {
   planAt: "Làm {t}",
   noSlot: "Chưa có giờ trống, chọn giờ",
   sittings: "Các buổi",
-  addSit: "Thêm buổi",
   dropSit: "Bỏ buổi này",
   sitNoTime: "chưa có giờ",
   sitSum: "{done}/{total} buổi",
@@ -584,19 +579,15 @@ const S = {
   enoughT: "Xong buổi này",
   enoughSub: "Bạn xong {n} việc rồi. Phần còn lại để mai.",
   foldWeek: "Để tuần sau, {n} việc",
-  microBtn: "Thử {n}p", // the now card, beside Để sau: a short ramp on a long or put-off block
-  microFull: "{n}p", // the short try is done (calm.html "Now, ten minutes done")
-  microSub: "Đã vào đà",
-  microRest: "Đủ đà rồi, nghỉ nhé", // stops with the ten minutes credited; not a failure
-  microGo: "Làm tiếp cho xong", // carries on with the block, through the same take as Bắt đầu
   rolledAsk: "Bạn chưa bắt đầu {title} được mấy lần.", // a flexible task rolled five times: asked once (rolled.ts)
   rolledSub: "Chia nhỏ, bỏ, hoặc giữ nguyên. Mình sẽ không hỏi lại.",
   rolledDrop: "Bỏ",
   rolledSplit: "Chia nhỏ",
   rolledKeep: "Giữ",
-  dealTitle: "Mai có {n} việc, {len}",
-  dealFirst: "Mở đầu {at} với {title}, xong khoảng {end}.", // the night-before note (reminders.ts dealOf)
-  dealBody: "Có {k} việc gần hạn. Chạm để xem hoặc xếp nhẹ lại.",
+  dealTitle: "Mai có {n} việc",
+  dealBig: "{n} việc lớn", // the night-before note (reminders.ts dealOf): a block of an hour or more is big
+  dealSmall: "{n} việc nhỏ",
+  dealBody: "{mix}, bắt đầu lúc {at}.",
   dealSee: "Xem ngày mai", // the night-before note's buttons (reminders.ts zen-deal)
   dealLight: "Xếp nhẹ lại",
   rebalPill: "Mình có thể xếp thoáng hơn {n} việc",
@@ -627,7 +618,10 @@ const S = {
 } as const;
 export type Key = keyof typeof S;
 
-export const t = (k: Key, v: Record<string, string | number> = {}) => fill(S[k], v);
+// A task's title inside a sentence (a toast, a card line) stays short: past 28 characters it stops at a word with "…", so the line never ends in a cut-off name.
+const TITLE_MAX = 28;
+const brief = (x: string) => { if (x.length <= TITLE_MAX) return x; const c = x.slice(0, TITLE_MAX), i = c.lastIndexOf(" "); return `${(i > 12 ? c.slice(0, i) : c).trimEnd()}…`; };
+export const t = (k: Key, v: Record<string, string | number> = {}) => fill(S[k], typeof v.title === "string" && v.title.length > TITLE_MAX ? { ...v, title: brief(v.title) } : v);
 
 /** A length in the app's units: "45p", "2h", "1h30". */
 export const lenW = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}` : `${m}p`);

@@ -9,7 +9,6 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { kvGet } from "@/lib/store";
 import * as Notifications from "expo-notifications";
 import { askReminders, pushReminders } from "@/lib/reminders";
-import { nudgeAction } from "@/lib/nudges";
 import { proposeRebalance } from "@/lib/apply";
 import { setupBackground } from "@/lib/sync";
 import { feedTaps } from "@/components/outside";
@@ -42,13 +41,11 @@ export default function Layout() {
   // A tapped notice opens what it names: a web page (fees: the pay page) or a screen.
   const tapped = Notifications.useLastNotificationResponse();
   useEffect(() => {
-    // The overrun and start nudges' buttons: Xong ticks the task, Để sau moves it on; neither opens the app.
-    const id = tapped?.notification.request.content.data?.id, act = tapped?.actionIdentifier;
+    const act = tapped?.actionIdentifier;
     // useLastNotificationResponse replays the last tap on every cold start: a tap acts once.
     const tapKey = tapped ? `${tapped.notification.request.identifier}:${act}:${tapped.notification.date}` : undefined;
     if (!tapKey || tapKey === lastTap) return;
     if (ready) lastTap = tapKey;
-    if (ready && typeof id === "string" && (act === "done" || act === "later")) nudgeAction(id, act).then(pushReminders).catch(() => {});
     // The night-before note: "Xếp nhẹ lại" stores a lighter-week proposal (the Rebalance pill shows it on the next look at Home); "Xem ngày mai" opens the app, which is Home.
     if (ready && act === "light") void proposeRebalance(Date.now(), true).catch(() => {});
     if (ready && act === "see") { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 1); router.navigate({ pathname: "/", params: { day: String(d.getTime()) } }); }

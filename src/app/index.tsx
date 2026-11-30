@@ -36,7 +36,7 @@ import { fadeIn, fadeOut, glide, popIn, settle, Tap, EASE } from "@/components/t
 import { Sweep } from "@/components/sweep";
 import { Toast } from "@/components/toast";
 import { Swipe, Week } from "@/components/week";
-import { SERIES_NO, acceptSeries, addWorked, apply, markRolled, reshapeSeries, declineSeries, retime, swapTimes, forgetWhen, makeRoom, moveMine, moveToDay, pickNow, addRule, addSitting, dropSitting, loadClassMult, loadNlu, needMore, pin, putBack, removeRule, removeScope, scopeIds, swipeDone, swipeLater, stopLater, take, resume, type Result, applyProposal, canRebalance, dismissProposal, maybeRebalance, proposalFor, proposeRebalance } from "@/lib/apply";
+import { SERIES_NO, acceptSeries, apply, markRolled, reshapeSeries, declineSeries, retime, swapTimes, forgetWhen, makeRoom, moveMine, moveToDay, pickNow, addRule, addSitting, dropSitting, loadClassMult, loadNlu, needMore, pin, putBack, removeRule, removeScope, scopeIds, swipeDone, swipeLater, type Result, applyProposal, canRebalance, dismissProposal, maybeRebalance, proposalFor, proposeRebalance } from "@/lib/apply";
 import { briefMoves, loadMoves, loadWarn, seeMoves } from "@/lib/moves";
 import { reasonText, stepText, topReason } from "@/lib/reasons";
 import { narration, thinkHold } from "@/lib/apply";
@@ -123,7 +123,6 @@ export default function Home() {
   const askQ = useRef<{ cmd: Command; text: string; via: "voice" | "type" | "photo" | "pdf" | "scan" }[]>([]); // a line's later asks, one at a time
   const [sel, setSel] = useState(() => startOfDay(Date.now()));
   const [over, setOver] = useState<Overlap[]>([]);
-  const [microId, setMicroId] = useState<string>();
   const level = useSharedValue(0); // real mic level 0..1 for the listening wave
   const [moves, setMoves] = useState<Move[]>([]); // unseen only
   const [warns, setWarns] = useState<Warn[]>([]);
@@ -848,7 +847,7 @@ export default function Home() {
     const done = (r: Result) => { say(r.toast, r); refresh(); };
     if (from !== undefined && !x.fixed) out.push({ label: t("itemPutBack", { when: when(from, now) }), icon: "undo", onPress: async () => done(await putBack(x.id, from)) });
     if (alt !== undefined && !x.fixed) out.push({ label: t("itemAlt", { when: when(alt, now) }), icon: "clock", onPress: async () => done(await apply([{ op: "edit", target: x.id, when: new Date(alt).toISOString() }])) });
-    if (!x.fixed && !x.doneAt && (from !== undefined || alt !== undefined || maps.reason[x.id] || x.pinned)) out.push({ label: t(x.pinned ? "itemUnpin" : "itemPin"), icon: x.pinned ? "pinOff" : "pin", onPress: async () => done(await pin(x.id, !x.pinned)) });
+    if (!x.fixed && !x.doneAt && (from !== undefined || alt !== undefined || maps.reason[x.id] || x.pinned)) out.push({ label: t(x.pinned ? "itemUnpin" : "itemPin"), icon: x.pinned ? "pinOff" : "pushpin", onPress: async () => done(await pin(x.id, !x.pinned)) });
     // A sitting or split task: one more sitting, or one less; "more" also teaches the class multiplier the parent's length was short.
     const sits = sittingItems(x, tasks, {
       more: async (p) => { const r = await addSitting(p.id); say(r.toast, r); refresh(); await needMore(p); },
@@ -898,24 +897,6 @@ export default function Home() {
     onHold: (x: Task, bottom: number, top: number) => setMenu({ task: x, ...menuAt(bottom, top, itemsFor(x)) }), lifted: menu?.task.id,
   };
 
-  // "Làm luôn" on the next block: that very sitting moves to the next 5-minute mark (its old slot goes to whatever waits for a time).
-  const startBlock = async (task: Task, start: number, end: number) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    // Early means the next 5-minute mark (11:23 gives 11:25), a moment to settle rather than a start this second; never past the block's own start.
-    const now = Date.now(), next5 = Math.ceil(now / 300_000) * 300_000, at = start > now ? Math.min(next5, start) : now < end ? start : Math.ceil(now / 60_000) * 60_000; // a block already begun (the tap landed late) keeps its own start
-    const r = await take(task.id, at, at + (end - start));
-    say(r.toast, r);
-    await shuffle(r);
-  };
-  const startNow = async () => {
-    const c = cardRef.current;
-    if (!c || c.start === undefined || c.end === undefined) return;
-    await startBlock(c.task, c.start, c.end);
-  };
-  // "Quá giờ" rows: Bắt đầu books the block again in the first free gap (after what runs now), Xong ticks it; neither is owed.
-  const startTask = (x: Task) => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); void resume(x.id).then(async (r) => { say(r.toast, r); await shuffle(r); }, failed); };
-  // Xong on a card not begun (the gap offer too): ticked early; the swipe on a gap card only says "not today".
-  const doneEarly = (x: Task) => void swipeDone(x.id).then(async (r) => { if (r) say(r.toast, r); await shuffle(r); }, failed);
   // "Có" makes the weekly repeat through the series path; "Không" is remembered and the card goes back to the day.
   const answerSeries = async (yes: boolean) => {
     const o = ask;
@@ -1015,7 +996,7 @@ export default function Home() {
   const stepWeek = (d: -1 | 1) => setSel(addDays(sel, 7 * d));
   const stepMonth = (d: -1 | 1) => setSel(new Date(sd.getFullYear(), sd.getMonth() + d, 1).getTime());
   const stepDay = (d: -1 | 1) => setSel(addDays(sel, d));
-  const share = { tasks, hols, now, rules: mind?.rules ?? [], overlaps: over, onMove: async (o: Overlap) => { const r = await moveMine(o.mine.id); say(r.toast, r); refresh(); }, onKeep: async (o: Overlap) => { await keepBoth(o); refresh(); }, trail: maps.trail, moves, onFix: async (w: Warn, f: Warn["fixes"][number]) => { const r = await makeRoom(f.id, w.deadline); say(r.toast, r); refresh(); }, ...rowActs, onStartNow: startTask, drag: dd.drag };
+  const share = { tasks, hols, now, rules: mind?.rules ?? [], overlaps: over, onMove: async (o: Overlap) => { const r = await moveMine(o.mine.id); say(r.toast, r); refresh(); }, onKeep: async (o: Overlap) => { await keepBoth(o); refresh(); }, trail: maps.trail, moves, onFix: async (w: Warn, f: Warn["fixes"][number]) => { const r = await makeRoom(f.id, w.deadline); say(r.toast, r); refresh(); }, ...rowActs, drag: dd.drag };
   const isToday = sel === today0;
   const running = !!card && card.start! <= now && now < card.end!;
   const quiet = isToday && view === "day" && !running;
@@ -1025,7 +1006,7 @@ export default function Home() {
   const pillOn = fresh.length > 0 && !mine && (view === "day" || view === "week" || view === "month");
   const sunOn = quiet && !!wk;
   const activeId = view === "day" && isToday && !mine && !ask && !sunOn && shown
-    && ((!shown.gap && shown.start !== undefined && shown.end !== undefined && shown.start <= now && now < shown.end) || microId === shown.task.id)
+    && ((!shown.gap && shown.start !== undefined && shown.end !== undefined && shown.start <= now && now < shown.end))
     ? shown.task.id : undefined;
   useEffect(() => {
     const next = [shown?.start, shown?.end].filter((ts): ts is number => ts !== undefined && ts > Date.now()).sort((a, b) => a - b)[0];
@@ -1081,13 +1062,8 @@ export default function Home() {
   const cardView = shown && (
     <GestureDetector gesture={swipe}>
       <Reanimated.View style={flick}>
-        <NowCard still={typing || !!menu || !!finding} card={shown} onDone={shown.gap ? () => doneEarly(shown.task) : () => void finish("done")} onStart={startNow} onOpen={() => router.push(`/task/${shown.task.id}`)} onMicro={setMicroId} onMicroRest={(min) => void addWorked(shown.task.id, min).then(refresh, () => {})}
-          onKind={(x, left, top, bottom) => setMenu({ task: x, left, ...menuAt(bottom, top, kindItems((k) => void apply([{ op: "edit", target: x.id, kind: k }]).then((r) => { say(r.toast, r); refresh(); }, failed))) })}
-          // "⋯" under way: Thêm 15 phút stretches the block; Dừng keeps the minutes done and books the rest in the next free slot
-          onMore={(top, bottom, edge) => { const x = shown.task; setMenu({ task: x, rightAt: win.width - edge, ...menuAt(bottom, top, [
-            { label: t("extend15"), icon: "plus", onPress: () => void retime(x.id, x.start!, x.effort + 15).then((r) => { if (r) say(r.toast, r); refresh(); }, failed) },
-            { label: t("stopNow"), icon: "skip", onPress: () => void stopLater(x.id).then((r) => { say(r.toast, r); refresh(); }, failed) },
-          ]) }); }} />
+        <NowCard still={typing || !!menu || !!finding} card={shown} onDone={() => void finish("done")} onOpen={() => router.push(`/task/${shown.task.id}`)}
+          onKind={(x, left, top, bottom) => setMenu({ task: x, left, ...menuAt(bottom, top, kindItems((k) => void apply([{ op: "edit", target: x.id, kind: k }]).then((r) => { say(r.toast, r); refresh(); }, failed))) })} />
       </Reanimated.View>
     </GestureDetector>
   );

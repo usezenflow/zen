@@ -1,10 +1,9 @@
 import { expect, it, vi } from "vitest";
-import { nudgeAction, nudgesOf, overdue } from "./nudges";
+import { nudgesOf, overdue } from "./nudges";
 import type { Task } from "./types";
 vi.mock("expo-notifications", () => ({}));
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 vi.mock("./store", () => ({}));
-vi.mock("./apply", () => ({ apply: vi.fn(), swipeLater: vi.fn() }));
 
 const now = Date.UTC(2026, 10, 13, 2); // 09:00 in Vietnam
 const h = 3600_000;
@@ -14,25 +13,14 @@ it("a passive Zen-placed block gets no start and no overrun nudge", () => {
   expect(nudgesOf([task("a", now + h), task("b", now - h / 2)], now)).toEqual([]);
 });
 
-it("a clock the user set gets a start nudge once its reminder has rung", () => {
-  const r = nudgesOf([task("a", now + 5 * 60_000, { pinned: true }), task("b", now - h / 2, { userEdited: ["start"] }), task("c", now + 2 * h)], now);
-  expect(r.map((n) => `${n.id}:${n.kind}`)).toEqual(["a:start"]);
-});
-
-it("a said block whose reminder is still ahead gets no start nudge: one ping, the reminder's", () => {
-  expect(nudgesOf([task("a", now + h, { pinned: true })], now)).toEqual([]);
+it("a placed block, even one the user timed, gets no start nudge", () => {
+  expect(nudgesOf([task("a", now + 5 * 60_000, { pinned: true }), task("b", now + 2 * h, { userEdited: ["start"] })], now)).toEqual([]);
 });
 
 it("blocks that ended unticked get one end-of-day nudge naming the count, not one each", () => {
   const eve = new Date(now).setHours(21, 0, 0, 0);
   const r = nudgesOf([task("x", now - 3 * h, { deadline: now - h }), task("y", now - 4 * h, { deadline: now - h })], now - 0).filter((n) => n.kind === "over");
   expect(r.map((n) => [n.id, n.n, n.at])).toEqual([["day", 2, eve]]);
-});
-
-it("Để sau on a nudge is swipeLater, the same as on the card", async () => {
-  const { swipeLater } = await import("./apply");
-  await nudgeAction("x", "later", now);
-  expect(swipeLater).toHaveBeenCalledWith("x", now);
 });
 
 it("done, deleted, fixed and untimed tasks get no nudge", () => {
@@ -42,7 +30,7 @@ it("done, deleted, fixed and untimed tasks get no nudge", () => {
     task("class", now + h, { fixed: "lecture" }),
     task("untimed", undefined),
   ], now);
-  expect(r.filter((n) => n.kind === "start")).toEqual([]);
+  expect(r.filter((n) => n.id !== "day")).toEqual([]); // only the end-of-day nudge may exist
 });
 
 it("overdue: today's said or due blocks past the 15 min grace, earliest first; flexible blocks are no miss", () => {

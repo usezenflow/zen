@@ -3,10 +3,8 @@ import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Live, MovesPill, NowCard, Steps, Story, Weekly } from "./nowcard";
 import { plain, t } from "@/lib/i18n";
-import { kvGet, kvSet } from "@/lib/store";
 import { when } from "@/lib/when";
 import type { Move } from "@/lib/types";
-import { MICRO_MIN } from "../planner/policy";
 import { at, MIN, NOW, task } from "../../test/factories";
 
 // The meter's fill animates from 0, which the inert Reanimated mock computes once: expose the target instead.
@@ -18,19 +16,20 @@ const styleOf = (n: { props: { style?: unknown } }) => (StyleSheet.flatten(n.pro
 const fill = () => screen.getByTestId("fill").props.accessibilityValue.now;
 
 describe("NowCard", () => {
-  it("going: minutes left beside phút, Đang làm · còn lại đến the end, and the meter part-full", async () => {
+  it("going: minutes left beside phút, kind chip with its chevron · còn lại đến the end, and the meter part-full", async () => {
     await render(<NowCard card={{ task: task({ title: "Ôn tập" }), start: at(9, 30), end: at(10, 30) }} onDone={jest.fn()} />);
     expect(screen.getByLabelText("30")).toBeOnTheScreen();
     expect(screen.getByText(t("minWord"))).toBeOnTheScreen();
-    expect(screen.getByText(t("doingNow"))).toBeOnTheScreen();
+    expect(screen.queryByText(t("doingNow"))).toBeNull();
     expect(screen.getByText(t("leftUntil", { time: "10:30" }))).toBeOnTheScreen();
     expect(fill()).toBeCloseTo(0.5);
   });
-  it("going: ⋯ sits beside Xong; no Để sau", async () => {
-    const onMore = jest.fn();
-    await render(<NowCard card={{ task: task(), start: at(9, 30), end: at(10, 30) }} onDone={jest.fn()} onMore={onMore} />);
+  it("going: no circle before 60% of the block has run, one circle after; never a ⋯ or Để sau", async () => {
+    await render(<NowCard card={{ task: task(), start: at(9, 30), end: at(10, 30) }} onDone={jest.fn()} />); // 50%
+    expect(screen.queryByTestId("nowDone")).toBeNull();
+    await render(<NowCard card={{ task: task(), start: at(9, 10), end: at(10, 10) }} onDone={jest.fn()} />); // 83%
     expect(screen.getByTestId("nowDone")).toBeOnTheScreen();
-    expect(screen.getByTestId("nowMore")).toBeOnTheScreen(); // the press measures the button in the window, which the test renderer never answers
+    expect(screen.queryByTestId("nowMore")).toBeNull();
   });
   it("upcoming: its start time and length, no meter (the line shows only under way)", async () => {
     await render(<NowCard card={{ task: task(), start: at(14), end: at(15, 30) }} onDone={jest.fn()} />);
@@ -38,13 +37,10 @@ describe("NowCard", () => {
     expect(screen.getByText(t("nMin", { n: 90 }))).toBeOnTheScreen();
     expect(screen.queryByTestId("fill")).toBeNull();
   });
-  it("not begun: Xong (done early) and Bắt đầu, no Để sau; within the hour the marks count down to the start", async () => {
-    const onDone = jest.fn(), onStart = jest.fn();
-    await render(<NowCard card={{ task: task(), start: NOW + 20 * MIN, end: NOW + 80 * MIN }} onDone={onDone} onStart={onStart} />);
-    await fireEvent.press(screen.getByTestId("nowDoneEarly"));
-    await fireEvent.press(screen.getByTestId("nowStart"));
-    expect(onDone).toHaveBeenCalledTimes(1);
-    expect(onStart).toHaveBeenCalledTimes(1);
+  it("not begun: no circle, no start, no early Xong; within the hour the marks count down to the start", async () => {
+    await render(<NowCard card={{ task: task(), start: NOW + 20 * MIN, end: NOW + 80 * MIN }} onDone={jest.fn()} />);
+    expect(screen.queryByTestId("nowDone")).toBeNull();
+    expect(screen.queryByTestId("nowStart")).toBeNull();
     expect(screen.getByText(t("startsIn", { n: 20 }))).toBeOnTheScreen();
   });
   it("a zero-length card still says 1 minute", async () => {
@@ -66,33 +62,9 @@ describe("NowCard", () => {
   });
   it("the check marks it done", async () => {
     const onDone = jest.fn();
-    await render(<NowCard card={{ task: task(), start: at(14), end: at(15) }} onDone={onDone} />);
+    await render(<NowCard card={{ task: task(), start: at(9, 10), end: at(10, 10) }} onDone={onDone} />);
     await fireEvent.press(screen.getByLabelText(t("markDone")));
     expect(onDone).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("NowCard Thử 10p", () => {
-  it("a block under an hour has no ramp, even one put off before", async () => {
-    await render(<NowCard card={{ task: task(), start: at(14), end: at(14, 30) }} onDone={jest.fn()} />);
-    expect(screen.queryByLabelText(t("microBtn", { n: MICRO_MIN }))).toBeNull();
-    await render(<NowCard card={{ task: task({ misses: 1 }), start: at(14), end: at(14, 45) }} onDone={jest.fn()} />);
-    expect(screen.queryByLabelText(t("microBtn", { n: MICRO_MIN }))).toBeNull();
-  });
-  it("never on a fixed class, a block already running, or a gap offer", async () => {
-    await render(<NowCard card={{ task: task({ fixed: "lecture" }), start: at(14), end: at(16) }} onDone={jest.fn()} />);
-    expect(screen.queryByLabelText(t("microBtn", { n: MICRO_MIN }))).toBeNull();
-    await render(<NowCard card={{ task: task(), start: at(9, 30), end: at(11, 30), gap: undefined }} onDone={jest.fn()} />);
-    expect(screen.queryByLabelText(t("microBtn", { n: MICRO_MIN }))).toBeNull();
-    await render(<NowCard card={{ task: task(), start: at(14), end: at(16), gap: "30p" }} onDone={jest.fn()} />);
-    expect(screen.queryByLabelText(t("microBtn", { n: MICRO_MIN }))).toBeNull();
-  });
-  it("a try started earlier comes back from kv with its minutes left", async () => {
-    const tk = task();
-    await kvSet("now.micro", JSON.stringify({ id: tk.id, startedAt: NOW - 3 * MIN, endsAt: NOW + 7 * MIN }));
-    await render(<NowCard card={{ task: tk, start: at(14), end: at(15, 30) }} onDone={jest.fn()} />);
-    expect(screen.getByLabelText(t("nMin", { n: 7 }))).toBeOnTheScreen();
-    expect(screen.queryByLabelText(t("microBtn", { n: MICRO_MIN }))).toBeNull();
   });
 });
 

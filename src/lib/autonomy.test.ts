@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { newModel, plan } from "../planner";
 import type { Task, TaskEvent } from "./types";
-import { firstFree, markRolled, resume, stopLater, swipeLater } from "./apply";
-import { plain, t } from "./i18n";
+import { firstFree, markRolled, swipeLater } from "./apply";
+import { plain } from "./i18n";
 
 const db = vi.hoisted(() => ({ tasks: new Map<string, any>(), events: new Map<string, any>(), kv: new Map<string, string>(), model: null as any }));
 vi.mock("./store", () => ({
@@ -88,26 +88,6 @@ describe("a said block that is set aside does not fire later actions", () => {
   });
 });
 
-describe("Dừng on a block under way", () => {
-  it("keeps the minutes worked, shrinks to what is left and books it later; Hoàn tác puts it all back", async () => {
-    db.tasks.set("w", task("w", { start: at(9), end: at(10), effort: 60 }));
-    const r = await stopLater("w", at(9, 20));
-    const x = db.tasks.get("w");
-    expect(x.workedMin).toBe(20);
-    expect(x.effort).toBe(40);
-    expect(x.start).toBeGreaterThanOrEqual(at(9, 20));
-    expect(r.toast).toMatch(/^Dời phần còn lại sang /);
-    await r.undo();
-    expect(db.tasks.get("w")).toMatchObject({ start: at(9), effort: 60 });
-    expect(db.tasks.get("w").workedMin ?? 0).toBe(0);
-  });
-  it("a fixed block is not stopped", async () => {
-    db.tasks.set("L", task("L", { fixed: "lecture", source: "dlu", start: at(9), end: at(10) }));
-    await stopLater("L", at(9, 20));
-    expect(db.tasks.get("L")).toMatchObject({ start: at(9), effort: 60 });
-  });
-});
-
 describe("markRolled: the five-misses question is marked once", () => {
   it("the first call marks it and says so; later calls do not", async () => {
     db.tasks.set("r", task("r", { misses: 5 }));
@@ -120,32 +100,8 @@ describe("markRolled: the five-misses question is marked once", () => {
   });
 });
 
-describe("Bắt đầu on an overdue block", () => {
-  const setup = () => {
-    db.tasks.set("r", task("r", { title: "Báo cáo", start: at(11, 4), end: at(14, 4), effort: 180 }));
-    db.tasks.set("b", task("b", { title: "Code B-tree", start: at(14, 30), end: at(16, 30), effort: 120 }));
-  };
-  it("books the whole block in the first free gap after what runs now, never on top of it, never unscheduled", async () => {
-    setup();
-    db.tasks.set("o", task("o", { title: "Outline", start: at(20, 30), end: at(21, 15), effort: 45 }));
-    await resume("r", at(15, 4));
-    expect([db.tasks.get("r").start, db.tasks.get("r").end]).toEqual([at(16, 30), at(19, 30)]);
-    expect([db.tasks.get("b").start, db.tasks.get("o").start]).toEqual([at(14, 30), at(20, 30)]); // nothing else moved
-  });
-  it("skips a gap too short for it", async () => {
-    setup();
-    db.tasks.set("o", task("o", { title: "Outline", start: at(18), end: at(18, 30), effort: 30 }));
-    await resume("r", at(15, 4));
-    expect(db.tasks.get("r").start).toBe(at(18, 30));
-  });
-  it("no room left today: the planner books it, it keeps a time and the toast names it", async () => {
-    setup();
-    const r = await resume("r", at(20));
-    const starts = [...db.tasks.values()].filter((y) => y.id === "r" || y.parentId === "r").flatMap((y) => (y.start === undefined ? [] : [y.start]));
-    expect(Math.min(...starts)).toBeGreaterThan(at(20));
-    expect(plain(r.toast)).toMatch(/^Đã dời Báo cáo sang /);
-  });
-  it("firstFree: from a free moment it is now, on the 5-minute grid", () => {
+describe("firstFree", () => {
+  it("from a free moment it is now, on the 5-minute grid", () => {
     expect(firstFree([task("a", { start: at(9), end: at(10) })], "x", at(10, 2), 30 * MIN)).toBe(at(10, 5));
     expect(firstFree([], "x", at(21, 40), 30 * MIN)).toBeUndefined(); // past 22:00
   });
@@ -188,14 +144,6 @@ describe("a repeat dropped on a day that already has it", () => {
 });
 
 describe("put off: the first free slot 2 h on (DEFER_GAP), never 15 minutes later", () => {
-  it("Dừng books what is left 2 h on, today, in a free slot", async () => {
-    db.tasks.set("w", task("w", { start: at(9), end: at(11), effort: 120 }));
-    db.tasks.set("x", task("x", { title: "Busy", start: at(11, 30), end: at(12, 30), effort: 60 }));
-    await stopLater("w", at(9, 30));
-    const w = db.tasks.get("w");
-    expect([w.start, w.end]).toEqual([at(12, 30), at(14)]); // 11:30 is the floor, taken: right after it; 90 min left
-    expect(db.tasks.get("x").start).toBe(at(11, 30)); // nothing else moved
-  });
   it("later on a block not begun: the first free slot 2 h on, today", async () => {
     db.tasks.set("a", task("a", { start: at(15), end: at(16), effort: 60 }));
     await swipeLater("a", at(14, 50));

@@ -1,5 +1,19 @@
 # zen
 
+## 26.2.4
+
+### Patch Changes
+
+- Một cách duy nhất để xong việc: vòng tròn tick. Bỏ Bắt đầu, Xong sớm, "Thử 15p", nút ⋯ (Thêm giờ, Dừng) và các nút trên thông báo
+- Thẻ đang làm hiện loại việc kèm mũi tên để đổi, không còn chữ "Đang làm"; vòng tròn tick chỉ hiện khi đã qua 60% thời gian của việc
+- "Quá giờ" đổi thành "Đã qua"; việc trong đó có vòng tròn tick bên phải (chỉ với việc thường, không với lịch bận); việc đã qua không còn nằm trong "Sắp tới"
+- Bỏ "Thêm buổi" trong chi tiết việc, zen tự xếp các buổi
+- Widget: giờ nằm bên trái tiêu đề như trên màn hình chính
+- Thông báo và toast gọn hơn: tên việc dài được rút ngắn, không còn dòng tên dài bị cắt
+- Nhắc tối hôm trước chỉ nói số việc ở tiêu đề ("Mai có 9 việc"), không nói tổng thời gian; mô tả ngắn gọn kiểu "3 việc lớn, 6 việc nhỏ"
+- Bỏ thông báo nhắc bắt đầu việc; chỉ còn một câu hỏi cuối ngày
+- Tuỳ chọn Ghim dùng biểu tượng đinh ghim
+
 ## 26.2.3
 
 ### Patch Changes
