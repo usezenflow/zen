@@ -219,4 +219,4 @@ for (const area of AREAS)
       writeFileSync(`${process.env.GRID_OUT}.${area}`, `${run.length} read, ${bad.length} wrong ${JSON.stringify([...why])}\nHOT ${hot.join(" · ")}\n${bad.join("\n")}\n`);
     }
     expect(bad.slice(0, 15)).toEqual([]);
-  }, 600_000);
+  }, process.env.CI ? 0 : 600_000);

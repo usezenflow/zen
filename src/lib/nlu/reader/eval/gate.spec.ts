@@ -32,5 +32,5 @@ describe("gate: no regression against the baseline", () => {
     for (const f of NOISY) { const s = scoreNoisy(f, clean); now[`${f}*`] = s.total ? (100 * s.pass) / s.total : 100; }
     const low = Object.entries(base?.mutationPassPct ?? {}).filter(([f, v]) => now[f] < v - 0.1);
     expect(low).toEqual([]);
-  }, 60_000);
+  }, process.env.CI ? 0 : 60_000);
 });

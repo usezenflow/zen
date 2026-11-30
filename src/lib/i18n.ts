@@ -620,7 +620,7 @@ export type Key = keyof typeof S;
 
 // A task's title inside a sentence (a toast, a card line) stays short: past 28 characters it stops at a word with "…", so the line never ends in a cut-off name.
 const TITLE_MAX = 28;
-const brief = (x: string) => { if (x.length <= TITLE_MAX) return x; const c = x.slice(0, TITLE_MAX), i = c.lastIndexOf(" "); return `${(i > 12 ? c.slice(0, i) : c).trimEnd()}…`; };
+export const brief = (x: string) => { if (x.length <= TITLE_MAX) return x; const c = x.slice(0, TITLE_MAX), i = c.lastIndexOf(" "); return `${(i > 12 ? c.slice(0, i) : c).trimEnd()}…`; };
 export const t = (k: Key, v: Record<string, string | number> = {}) => fill(S[k], typeof v.title === "string" && v.title.length > TITLE_MAX ? { ...v, title: brief(v.title) } : v);
 
 /** A length in the app's units: "45p", "2h", "1h30". */

@@ -18,7 +18,7 @@ import { foldRepeats } from "@/components/fold";
 import { found, parse, PART_VI, type Query } from "@/lib/find";
 import { fadeIn, fadeOut, glide, Tap, settle, EASE } from "@/components/tap";
 import { Stripes } from "@/components/week";
-import { t } from "@/lib/i18n";
+import { brief, t } from "@/lib/i18n";
 import { capOf, worked } from "@/lib/rest";
 import type { Overlap } from "@/lib/overlap";
 import { useTheme, font, space, ff, motion, type TypeName } from "@/lib/theme";
@@ -391,7 +391,7 @@ export function Day({ tasks, hols, day, now, activeId, overlaps, label, empty = 
             {overlaps.filter((o) => (o.mine.start! >= o.fixed.start! ? o.mine.id : o.fixed.id) === x.id).map((o) => (
               <Animated.View key={o.mine.id + o.fixed.id} entering={FadeInDown.duration(220).easing(EASE)} exiting={fadeOut} layout={glide} style={[s.warn, { borderColor: th.seal }]}>
                 <Text style={[s.wt, { color: th.seal }]}>{t("clash")}</Text>
-                <Text style={[s.wb, { color: th.muted }]}>{t("clashBody", { a: o.fixed.title, b: o.mine.title })}</Text>
+                <Text numberOfLines={3} style={[s.wb, { color: th.muted }]}>{t("clashBody", { a: brief(o.fixed.title), b: brief(o.mine.title) })}</Text>
                 <View style={s.pills}>
                   <Tap onPress={() => onMove(o)} style={[s.pl, { backgroundColor: th.ink }]}><Text numberOfLines={1} style={[s.plt, { color: th.bg, fontFamily: ff("600") }]}>{t("overlapMine")}</Text></Tap>
                   <Tap onPress={() => onKeep(o)} style={[s.pl, { borderColor: th.line, borderWidth: 1 }]}><Text numberOfLines={1} style={[s.plt, { color: th.ink }]}>{t("overlapKeep")}</Text></Tap>

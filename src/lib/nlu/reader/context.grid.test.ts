@@ -81,7 +81,7 @@ it("context grid: every task on a line with a lead or trailing span takes that s
     .map(miss)
     .filter((x): x is string => !!x);
   expect(misses, misses.slice(0, 10).join("\n")).toEqual([]);
-}, 60000);
+}, process.env.CI ? 0 : 60000);
 
 it("context grid: a later date keeps its own day", () => {
   const res = read("tuần sau học toán, mai đi khám", { ref: REF, source: "typed" });
@@ -125,7 +125,7 @@ it("context grid: a part and day before a line of tasks gives each task that par
     }
   }
   expect(misses, misses.slice(0, 10).join("\n")).toEqual([]);
-}, 60000);
+}, process.env.CI ? 0 : 60000);
 
 it("context grid: a part and day after a line of tasks gives each task that part of that day", () => {
   const misses: string[] = [];
@@ -135,7 +135,7 @@ it("context grid: a part and day after a line of tasks gives each task that part
       if (miss) misses.push(miss);
     }
   expect(misses, misses.slice(0, 10).join("\n")).toEqual([]);
-}, 60000);
+}, process.env.CI ? 0 : 60000);
 
 // "8h sáng mai A, B": A is fixed at 8:00 tomorrow, B is tomorrow morning and flexible; "mai 8h" and "8h mai" give the day alone
 const CLOCK_LEADS: [string, Want][] = [

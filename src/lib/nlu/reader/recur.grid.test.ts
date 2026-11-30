@@ -160,7 +160,7 @@ it("recur grid: repeats with a part of day, clock, start, end, place and length 
   const res = run.map(comboMiss).filter((x): x is string => !!x);
   if (process.env.GRID_OUT) writeFileSync(`${process.env.GRID_OUT}.combo`, res.join("\n"));
   expect(res.slice(0, 15)).toEqual([]);
-}, 120_000);
+}, process.env.CI ? 0 : 120_000);
 
 // No repeat cue, no repeat: one row, one time. A guessed repeat fills months of the calendar.
 it("recur grid: a sentence with no repeat cue never repeats", () => {

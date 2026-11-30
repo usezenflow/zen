@@ -23,7 +23,7 @@ import { patchOf } from "@/lib/nlu/patch";
 import { Story } from "@/components/nowcard";
 import { seeMoves } from "@/lib/moves";
 import { keepBoth } from "@/lib/overlap";
-import { t } from "@/lib/i18n";
+import { brief, t } from "@/lib/i18n";
 import { leftSaved, openedOnDay, setFlash } from "@/lib/flash";
 import { allTasks, loadModel } from "@/lib/store";
 import { KIND_LIST, KIND_VI, reasonText, sayable } from "@/lib/reasons";
@@ -429,7 +429,7 @@ export default function Detail() {
                 {told.r.clashes?.map((c) => (
                   <View key={c.fixed.id} style={[s.warn, { borderColor: th.warn }]}>
                     <Text style={[s.wht, { color: th.warnInk }]}>{t("clash")}</Text>
-                    <Text style={[s.wb, { color: th.muted }]}>{t("clashHere", { a: c.fixed.title })}</Text>
+                    <Text numberOfLines={3} style={[s.wb, { color: th.muted }]}>{t("clashHere", { a: brief(c.fixed.title) })}</Text>
                     <View style={[s.pills, { marginTop: 12 }]}>
                       <Tap onPress={() => giveBack(c.mine.id)} style={[s.pill2, { backgroundColor: th.ink }]}><Text numberOfLines={1} style={[s.plt, { color: th.bg, fontFamily: ff("600") }]}>{t("overlapMine")}</Text></Tap>
                       <Tap onPress={() => keep(c)} style={[s.pill2, { borderColor: th.line, borderWidth: 1 }]}><Text numberOfLines={1} style={[s.plt, { color: th.ink }]}>{t("overlapKeep")}</Text></Tap>

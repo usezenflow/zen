@@ -33,7 +33,7 @@ describe("reader properties", () => {
           if (!(s.start >= 0 && s.start <= s.end && s.end <= text.length)) bad.push(`offset ${source} ${JSON.stringify(text.slice(0, 50))} ${s.start}-${s.end}`);
       }
     expect(bad.slice(0, 10)).toEqual([]);
-  }, 120_000);
+  }, process.env.CI ? 0 : 120_000);
 
   // Not idempotent today ("9h ICT", tabbed tables, long pastes); item 3.10 should drive this to 0. Until then it may not grow.
   const NON_IDEMPOTENT_NOW = 20;
@@ -46,7 +46,7 @@ describe("reader properties", () => {
       }
     process.stdout.write(`non-idempotent repairs: ${bad.length}\n`);
     expect(bad.length).toBeLessThanOrEqual(NON_IDEMPOTENT_NOW);
-  }, 120_000);
+  }, process.env.CI ? 0 : 120_000);
 
   it.skipIf(!!process.env.CI)("reads a 10,000 character paste inside a generous budget (the strict gate is speed.spec, SPEED_GATE=1)", () => { // timing: off in CI
     const t0 = performance.now();

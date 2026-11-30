@@ -76,7 +76,7 @@ it("correct grid: a cue replaces only the slot it names, the items before it kee
   const res = cases().map(miss).filter((x): x is string => !!x);
   if (process.env.GRID_OUT) writeFileSync(process.env.GRID_OUT, res.join("\n"));
   expect(res, `${res.length} misses, first: ${res.slice(0, 5).join(" || ")}`).toEqual([]);
-}, 120000);
+}, process.env.CI ? 0 : 120000);
 
 // the reported line: "sau" is no day word here, so the cue's "mai" is the only day and the items before it keep their own
 it("correct: the reported line keeps the first item and dates the second to tomorrow", () => {

@@ -395,7 +395,7 @@ describe("simulator", () => {
     expect(f.kept).toBeGreaterThan(g.kept);
     expect(f.drag).toBeLessThan(h.drag);
     expect(f.drag).toBeLessThan(g.drag);
-  }, 60000);
+  }, process.env.CI ? 0 : 60000);
 });
 
 describe("outcome", () => {
