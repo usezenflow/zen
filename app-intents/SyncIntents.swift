@@ -25,3 +25,15 @@ struct SyncExamsIntent: AppIntent {
     return .result()
   }
 }
+
+struct SyncLmsIntent: AppIntent {
+  static let title: LocalizedStringResource = "Sync LMS"
+  static let description = IntentDescription("Fetch the latest assignments and deadlines from the LMS.")
+  static let openAppWhenRun = true
+
+  @MainActor
+  func perform() async throws -> some IntentResult {
+    await AppIntentDispatcher.shared.dispatch(name: "syncLms", params: [:])
+    return .result()
+  }
+}

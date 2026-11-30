@@ -1,7 +1,7 @@
 import * as AppIntents from "expo-app-intents";
 import type { Part } from "./sync";
 
-const PART: Record<string, Part> = { syncTt: "tt", syncEx: "ex" };
+const PART: Record<string, Part> = { syncTt: "tt", syncEx: "ex", syncLms: "lms" };
 
 /** Shortcuts actions land here (the app opens, see app-intents/SyncIntents.swift): queue the part, then clear the invocation. */
 export async function handle(pending: AppIntents.AppIntentInvocation[], ask: (p: Part) => Promise<void>, remove: (id: string) => Promise<void>): Promise<void> {
