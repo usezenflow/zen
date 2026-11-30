@@ -99,7 +99,7 @@ export default function Home() {
   const navLift = Platform.OS === "android" ? insets.bottom : 0;
   const win = useWindowDimensions();
   const menuAt = (bottom: number, top: number, items: Item[]) => { const y = menuTop(bottom, top, items.length, win.height, inset, insets.bottom); return { top: y, up: y < bottom, items }; };
-  const [menu, setMenu] = useState<{ task: Task; top: number; items: Item[]; right?: boolean; rightAt?: number; up?: boolean } | undefined>();
+  const [menu, setMenu] = useState<{ task: Task; top: number; items: Item[]; right?: boolean; rightAt?: number; up?: boolean; left?: number } | undefined>();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [card, setCard] = useState<Card | undefined>();
   const [ask, setAsk] = useState<SeriesOffer | undefined>(); // the weekly repeat offer, in the card slot until answered
@@ -1082,7 +1082,7 @@ export default function Home() {
     <GestureDetector gesture={swipe}>
       <Reanimated.View style={flick}>
         <NowCard still={typing || !!menu || !!finding} card={shown} onDone={shown.gap ? () => doneEarly(shown.task) : () => void finish("done")} onStart={startNow} onOpen={() => router.push(`/task/${shown.task.id}`)} onMicro={setMicroId} onMicroRest={(min) => void addWorked(shown.task.id, min).then(refresh, () => {})}
-          onKind={(x, top, bottom) => setMenu({ task: x, right: true, ...menuAt(bottom, top, kindItems((k) => void apply([{ op: "edit", target: x.id, kind: k }]).then((r) => { say(r.toast, r); refresh(); }, failed))) })}
+          onKind={(x, left, top, bottom) => setMenu({ task: x, left, ...menuAt(bottom, top, kindItems((k) => void apply([{ op: "edit", target: x.id, kind: k }]).then((r) => { say(r.toast, r); refresh(); }, failed))) })}
           // "⋯" under way: Thêm 15 phút stretches the block; Dừng keeps the minutes done and books the rest in the next free slot
           onMore={(top, bottom, edge) => { const x = shown.task; setMenu({ task: x, rightAt: win.width - edge, ...menuAt(bottom, top, [
             { label: t("extend15"), icon: "plus", onPress: () => void retime(x.id, x.start!, x.effort + 15).then((r) => { if (r) say(r.toast, r); refresh(); }, failed) },
@@ -1207,7 +1207,7 @@ export default function Home() {
       {lined && <OutlinePreview groups={lined.groups} from={lined.from} onSave={saveLined} onClose={() => setLined(undefined)} />}
       {finding && <Search origin={finding} tasks={tasks} now={now} acts={rowActs} initial={findQ} onClose={() => { setFinding(undefined); setFindQ(undefined); }} />}
       {dd.ghost}
-      {menu && <RowMenu items={menu.items} top={menu.top} right={menu.right} rightAt={menu.rightAt} up={menu.up} onClose={() => setMenu(undefined)} />}
+      {menu && <RowMenu items={menu.items} top={menu.top} right={menu.right} rightAt={menu.rightAt} left={menu.left} up={menu.up} onClose={() => setMenu(undefined)} />}
       {toast && <Toast key={toastKey(toast)} onDismiss={() => setToasts((q) => q.slice(1))} error={toast.error} text={toast.text} sub={toast.sub} onAction={toast.action?.run} actionLabel={toast.action?.label} onAlt={toast.alt?.run} altLabel={toast.alt?.label} altPlain={toast.alt?.plain} art={toast.art} ms={reader ? undefined : toast.action ? 8000 : 6000} />}
     </SafeAreaView>
     </Sweep>

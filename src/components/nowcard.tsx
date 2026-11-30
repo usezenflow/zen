@@ -30,7 +30,7 @@ const parseMicro = (v: string | null): Micro | null => { try { return v ? JSON.p
 
 // views.html "Day, next up": a flexible block not started yet offers Bắt đầu (onStart: that sitting moves to now) and Xong.
 // onKind: the kind chip's tap, with the chip's window top and bottom so the caller can open the kind menu beside it.
-export type KindPick = (task: Task, top: number, bottom: number) => void;
+export type KindPick = (task: Task, x: number, top: number, bottom: number) => void;
 // onMore: the "⋯" beside Xong while a block is under way, with the button's window top and bottom; the caller opens Thêm giờ / Dừng there.
 // A block not begun offers only Xong (done early, no tick owed later) and Bắt đầu; an overdue block is never the card (day.tsx lists it under "Quá giờ").
 export function NowCard({ card, onDone, onStart, onOpen, onMicroRest, onMicro, onKind, onMore, still }: { still?: boolean; card: Card; onDone: () => void; onStart?: () => void; onOpen?: () => void; onMicroRest?: (minutes: number) => void; onMicro?: (id?: string) => void; onKind?: KindPick; onMore?: (top: number, bottom: number, right: number) => void }) {
@@ -151,16 +151,18 @@ function Pill({ label, icon, solid, iconOnly, a11y, testID, onPress }: { label?:
 // calm.html .kc: the kind as a pill beside the label; the caller opens the kind menu from its window position.
 const cap1 = (x: string) => x[0].toUpperCase() + x.slice(1);
 export const kindName = (k: Kind) => (k === "other" ? t("kindOther") : cap1(KIND_VI[k]));
-// The kind menu the detail screen shows (same names, same order); pick gets the chosen kind.
+// The kind menu the detail screen and the home card share (same names, same order); pick gets the chosen kind. Busy is never picked here:
+// a busy block turns into a plan when a flexible line is said about it (a due date, a part of the day), and a plan stays a plan.
 export const kindItems = (pick: (k: Kind) => void): Item[] => KIND_LIST.map((k) => ({ label: kindName(k), icon: k, onPress: () => pick(k) }));
 // mockups .kind: a 7 px dot in the kind's hue (night: with a glow), then the kind's name; a tap opens the kind menu.
 function KindChip({ task, onKind }: { task: Task; onKind: KindPick }) {
   const th = useTheme();
   const at = useRef<ComponentRef<typeof View>>(null);
   const hue = th.hue[artOf(task)];
+  // The menu opens at the root (over the list and the mic), under the chip and left-aligned with it, like the detail screen's dropdown.
   return (
     <View ref={at} style={s.kcWrap}>
-      <Tap onPress={() => at.current?.measureInWindow((_x, y, _w, h) => onKind(task, y, y + h))} scale={0.94} hitSlop={7} accessibilityRole="button" accessibilityLabel={t("kindChange")} style={s.kc}>
+      <Tap onPress={() => at.current?.measureInWindow((x, y, _w, h) => onKind(task, x, y, y + h))} scale={0.94} hitSlop={7} accessibilityRole="button" accessibilityLabel={t("kindChange")} style={s.kc}>
         <View style={[s.kDot, { backgroundColor: hue }, th.dark && { shadowColor: hue, shadowOpacity: 1, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } }]} />
         <Text numberOfLines={1} style={[s.kind, { color: th.muted, flexShrink: 1 }]}>{kindName(task.kind)}</Text>
         <Icon name="down" size={13} color={th.muted} />
@@ -394,11 +396,11 @@ const s = StyleSheet.create({
   pillIcon: { width: 52, paddingHorizontal: 0, flexShrink: 0 }, // .pill.icon-only
   pillT: { fontSize: 16, lineHeight: 20, fontFamily: ff("500") },
   half: { flex: 1 }, // the moves pair: two pills share the row
-  marks: { marginTop: 12, height: 16, flexDirection: "row", alignItems: "center", gap: 4 },
+  marks: { marginTop: 12, minHeight: 22, flexDirection: "row", alignItems: "center", gap: 4 },
   mark: { flex: 1, maxWidth: 6, height: 10, borderRadius: 2 },
   markNow: { height: 16 },
   dotSoon: { width: 7, height: 7, borderRadius: 4, borderWidth: 1.5 },
-  soonT: { marginLeft: 6, fontSize: 15, lineHeight: 20, fontFamily: ff("400") },
+  soonT: { marginLeft: 6, fontSize: 15, lineHeight: 22, fontFamily: ff("400") },
   rise: { flexDirection: "row", overflow: "hidden", marginVertical: -5 }, // pulls the taller line back to the old footprint
   // allowed: the moves story and the rebalance pair
   mv: { paddingVertical: 14 }, // .mv: 14 0; a hairline between rows

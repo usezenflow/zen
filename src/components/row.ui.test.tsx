@@ -94,17 +94,8 @@ describe("Row", () => {
     expect(f.onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it("the checkbox ticks with a success haptic", async () => {
-    const f = await draw();
-    await fireEvent.press(screen.getByTestId("ck"));
-    expect(f.onToggle).toHaveBeenCalledTimes(1);
-    expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
-  });
-
-  it("an already-done checkbox does not untick", async () => {
-    const f = await draw({ done: true });
-    await fireEvent.press(screen.getByTestId("ck"));
-    expect(f.onToggle).not.toHaveBeenCalled();
+  it("a done row has its title struck through (there is no checkbox: the dot only says the kind)", async () => {
+    await draw({ done: true });
     expect(flat(screen.getByText("Ôn tập")).textDecorationLine).toBe("line-through");
   });
 
@@ -207,32 +198,16 @@ describe("Row", () => {
   it("a timed row shows its end under the start; all-day and end-less rows show none", async () => {
     await draw({ task: task({ start: at(14), end: at(15, 30) }) });
     expect(screen.getByText("14:00")).toBeOnTheScreen();
-    expect(screen.getByText("15:30")).toBeOnTheScreen();
+    expect(screen.queryByText("15:30")).toBeNull(); // the row shows its start only; the end lives in the detail
     await draw({ allDay: true });
     expect(screen.queryByText("15:00")).toBeNull(); // the default task ends at 15:00
   });
 
-  it("the end is its own tap: same size and colour as the start, and its dial saves the end", async () => {
-    const onEnd = jest.fn();
-    const f = await draw({ task: task({ start: at(14), end: at(15) }), onEnd });
-    const st = flat(screen.getByText("14:00")), en = flat(screen.getByText("15:00"));
-    expect(en.fontSize).toBe(st.fontSize);
-    expect(en.color).toBe(st.color); // mockup .tm: one muted time style for both ends
-    await fireEvent.press(screen.getByText("15:00"));
-    await fireEvent.press(screen.getAllByLabelText("hour 16")[0]); // an hour before the start would roll to the next day: 16 is the first offered after it
-    await fireEvent.press(screen.getAllByLabelText("minute 00")[0]);
-    await fireEvent.press(screen.getByLabelText("close"));
-    expect(onEnd).toHaveBeenLastCalledWith(new Date(at(16, 0)));
-    expect(f.onTime).not.toHaveBeenCalled();
-  });
-
-  it("past midnight: the end carries +1 on its start day, the start -1 on the next day", async () => {
+  it("past midnight: the start day says nothing, the next day's start carries -1", async () => {
     await draw({ task: task({ start: at(22), end: at(1, 0, TODAY + DAY) }) });
-    expect(screen.getByText("+1")).toBeOnTheScreen();
-    expect(screen.queryByText("-1")).toBeNull();
+    expect(screen.queryByText(/^[+-]\d$/)).toBeNull();
     await draw({ task: task({ start: at(22), end: at(1, 0, TODAY + DAY) }), on: TODAY + DAY });
     expect(screen.getByText("-1")).toBeOnTheScreen();
-    expect(screen.queryByText("+1")).toBeNull();
     await draw({ task: task({ start: at(14), end: at(15) }) });
     expect(screen.queryByText(/^[+-]\d$/)).toBeNull();
   });
@@ -271,7 +246,7 @@ describe("Row", () => {
   it("a ghost has a dashed circle and no checkbox", async () => {
     await draw({ ghost: true });
     expect(screen.container.queryAll((n) => flat(n).borderStyle === "dashed")).toHaveLength(1);
-    expect(screen.container.queryAll((n) => n.props.hitSlop?.left === 8 && typeof n.props.onResponderRelease === "function" && n !== rowEl())).toHaveLength(2); // only the start and the end
+    expect(screen.container.queryAll((n) => n.props.hitSlop?.left === 8 && typeof n.props.onResponderRelease === "function" && n !== rowEl())).toHaveLength(1); // only the start; the end
   });
 
   it("a search query tints the matched words", async () => {
@@ -292,10 +267,10 @@ describe("Row", () => {
   });
 });
 
-it.each([["exam", "dlu:portal:exam:9", "#e68a00"], ["assignment", "dlu:lms:a1", "#4f6bed"]])("a %s prep row is checkable, its circle in its own palette", async (_, forId, color) => {
+it.each([["exam", "dlu:portal:exam:9"], ["assignment", "dlu:lms:a1"]])("a %s prep row shows its title and start, with no checkbox", async (_, forId) => {
   await draw({ task: task({ forId, start: at(9), end: at(10) }) });
-  expect(screen.getByTestId("ck")).toBeTruthy();
-  expect(screen.container.queryAll((n) => flat(n).borderColor === color).length).toBeGreaterThan(0);
+  expect(screen.queryByTestId("ck")).toBeNull();
+  expect(screen.getByText("9:00")).toBeOnTheScreen();
 });
 
 describe("SwipeDelete", () => {

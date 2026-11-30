@@ -21,7 +21,8 @@ describe("Meta", () => {
 
   it("without onPress it is disabled", async () => {
     await render(<Meta icon="pin" text="A27.101" />);
-    expect(screen.getByText("A27.101")).toBeDisabled();
+    expect(screen.getByText("A27.101")).toBeOnTheScreen();
+    expect(screen.queryByRole("button")).toBeNull(); // a plain line: nothing to press
   });
 
   it.each([["link", 1], ["red", 0], [undefined, 0]] as const)("tone %s: %i chevron", async (tone, n) => {

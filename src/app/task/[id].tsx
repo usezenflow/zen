@@ -10,7 +10,6 @@ import { Current } from "@/components/current";
 import { repeatText } from "@/components/detail-html";
 import { EdLine, Gly, Grp, Meta } from "@/components/detail-meta";
 import { RepeatLine } from "@/components/repeat-line";
-import type { IconName } from "@/components/icons";
 import { hhmm, startOfDay } from "@/components/cal";
 import { mins } from "@/components/day";
 import { DateChip, TimeChip } from "@/components/pick";
@@ -341,7 +340,7 @@ export default function Detail() {
     setQuickMsg(undefined);
     await saveFirst();
     try {
-      if (p.edit) setAdded(await apply([ownBusy && p.edit.deadline ? { ...p.edit, free: true } : p.edit])); // a due date said on a busy block makes it flexible work
+      if (p.edit) setAdded(await apply([ownBusy && p.edit.when === undefined && (p.edit.deadline || p.edit.notBefore || p.edit.notAfter) ? { ...p.edit, free: true } : p.edit])); // a flexible line (a due date, a part of the day) said on a busy block makes it a plan; an exact time on a plan keeps it a plan
       if (p.reshape) setAdded(await reshapeSeries(task.id, p.reshape.from, p.reshape.rrule));
       if (p.splitCount) setAdded(await splitInto(task.parentId ?? task.id, p.splitCount));
       if (p.clearRepeat) setAdded(await clearRepeat(task.id));
@@ -413,15 +412,7 @@ export default function Detail() {
               <View style={s.mtRow}>
                 {mine && (!task.fixed || ownBusy) ? (
                   <DropMenu chevron label={t("youKind", { k: kindLabel(task.kind) })} color={th.muted} size={15} icon={<View style={s.mtRow}>{dot}<Text style={[s.mtT, { color: th.muted }]}>{headLine}</Text><Icon name="down" size={16} color={th.muted} /></View>}
-                    items={(() => {
-                      // Busy sits among the kinds, above Khác; a kind picked on a busy block frees it (its time stays). Busy needs a time to fix.
-                      const timed = task.start !== undefined && task.end !== undefined && !task.parentId && !task.doneAt;
-                      const kinds = KINDS.map((k) => ({ label: kindLabel(k), icon: k as IconName, onPress: () => { setTask((x) => x && { ...x, kind: k, ...(ownBusy ? { fixed: undefined } : {}) }); void apply([{ op: "edit", target: task.id, kind: k, ...(ownBusy ? { free: true } : {}) }]).then(load).catch(() => void load()); } }));
-                      if (!ownBusy && !timed) return kinds;
-                      const busy = { label: t("typeBusy"), icon: "busy" as IconName, onPress: () => { if (!ownBusy) void apply([{ op: "edit", target: task.id, fixed: "busy" as const }]).then((x) => { setAdded(x); void load(); }).catch(() => void load()); } };
-                      const at = kinds.findIndex((x) => x.icon === "other");
-                      return at < 0 ? [...kinds, busy] : [...kinds.slice(0, at), busy, ...kinds.slice(at)];
-                    })()} />
+                    items={KINDS.map((k) => ({ label: kindLabel(k), icon: k, onPress: () => { setTask((x) => x && { ...x, kind: k }); void apply([{ op: "edit", target: task.id, kind: k }]).then(load).catch(() => void load()); } }))} />
                 ) : (
                   <>{dot}<Text style={[s.mtT, { color: th.muted }]}>{headLine}</Text></>
                 )}

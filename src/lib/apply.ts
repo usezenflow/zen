@@ -408,8 +408,7 @@ async function act(w: Work, a: Action, refs = new Map<string, string>()) {
       // A length said alone ("90 phút") stretches the block it already has from its start; with a new time the `when` branch below sets the end.
       if (a.effortMinutes && a.when === undefined && next.start !== undefined && next.end !== undefined && !next.fixed) next.end = next.start + a.effortMinutes * 60_000;
       if (a.kind) { next.kind = a.kind as Kind; edited.add("kind"); if (!a.title && !a.effortMinutes) { w.toast = t("kindSet", { k: kindW(a.kind as Kind) }); w.only = [...(w.only ?? []), tk.id]; } } // a type alone re-places this task, not the calendar
-      // The type menu's "Bận": a placed plan of the user's becomes a fixed block at its time; a busy block of the user's goes back to plain work there.
-      if (a.fixed === "busy" && !tk.fixed && tk.source !== "dlu" && tk.start !== undefined && tk.end !== undefined) { next.fixed = "busy"; next.pinned = undefined; next.holdUntil = undefined; edited.add("start"); w.timed.add(tk.id); w.toast = t("madeBusy", { title: tk.title }); }
+      // A busy block of the user's goes back to a plan at the same time when a flexible line is said about it.
       if (a.free && tk.fixed === "busy" && tk.source !== "dlu") { next.fixed = undefined; next.pinned = true; edited.add("start"); w.timed.add(tk.id); w.toast = t("madeFree", { title: tk.title }); }
       if (a.location !== undefined) { next.location = a.location || undefined; edited.add("location"); } // "" clears it
       if (a.deadline === "") { next.deadline = undefined; edited.add("deadline"); }
@@ -794,7 +793,7 @@ function causeOf(actions: Action[]): Cause | undefined {
   const edits = actions.filter((a) => a.op === "edit");
   return actions.some((a) => a.op === "create") ? "create"
     : edits.some((a) => a.deadline !== undefined) ? "deadline"
-    : edits.some((a) => a.when !== undefined || !!a.effortMinutes || a.fixed === "busy" || a.free) ? "time-edit"
+    : edits.some((a) => a.when !== undefined || !!a.effortMinutes || a.free) ? "time-edit"
     : edits.some((a) => a.kind) ? "kind-change"
     : actions.some((a) => a.op === "done") ? "early-done"
     : actions.some((a) => a.op === "delete") ? "delete" : undefined;

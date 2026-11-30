@@ -240,7 +240,7 @@ const busyHead = (menu = "") => `${SB}<div class="pad">${bar(`<span class="o" da
     <div class="rw"><span class="ic" data-i="pin" data-s="20"></span><span class="lbl">Phòng B2.04</span></div>
   </div></div>
   <div class="quick"><span class="in2"><span data-i="edit" data-s="18"></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Sửa nhanh: “hạn T6” thành việc linh hoạt</span></span><span class="pill solid" style="width:52px;padding:0" data-i="check"></span></div>${menu}`;
-const kindMenu = busyHead(`<div class="scrim"></div><div class="dd" style="top:262px;left:24px">${[["study", "Học"], ["work", "Công việc"], ["exercise", "Thể dục"], ["chores", "Việc nhà"], ["social", "Gặp gỡ"], ["errand", "Việc vặt"], ["finance", "Tiền bạc"], ["self", "Bản thân"], ["busy", "Bận"], ["other", "Khác"]].map(([k, n]) => `<div class="mi ${k === "busy" ? "on" : ""}">${n}</div>`).join("")}</div>`);
+const kindMenu = busyHead(`<div class="scrim"></div><div class="dd" style="top:262px;left:24px">${[["study", "Học"], ["work", "Công việc"], ["exercise", "Thể dục"], ["chores", "Việc nhà"], ["social", "Gặp gỡ"], ["errand", "Việc vặt"], ["finance", "Tiền bạc"], ["self", "Bản thân"], ["other", "Khác"]].map(([k, n]) => `<div class="mi ${k === "self" ? "on" : ""}">${n}</div>`).join("")}</div>`);
 const repeatMenu = busyHead(`<div class="scrim"></div><div class="dd" style="top:436px;left:24px">${["Không lặp", "Mỗi ngày", "Ngày thường · T2–T6", "Cuối tuần · T7, CN", "Tuỳ chọn…"].map((n, i) => `<div class="mi ${i === 0 ? "on" : ""}">${n}</div>`).join("")}</div>`);
 const repeatCustom = busyHead("custom");
 // A time set on top of another task asks first: nothing is written or replanned until a choice (parallel agents may be editing the same day).
@@ -263,7 +263,7 @@ gallery(document.getElementById("g"), [
   { html: detail, label: "<b>Detail, assignment in sittings.</b> Each sitting ticks off on its own; Sửa nhanh takes a sentence." },
   { html: exam, label: "<b>Detail, exam.</b> The time is the school's and locked; zen plans lighter prep toward the day." },
   { html: rhythm, label: "<b>Mặt hồ.</b> Who you are by the week (one grid, weekday by part of the day), what zen learned (each can be forgotten), and what you told it." },
-  { html: kindMenu, label: "<b>Detail, own busy block, type menu.</b> The kind row is a dropdown; Bận sits above Khác; picking any kind frees the block, picking Bận on a plain task fixes its time. Quick edit with a due date turns a busy block into flexible work." },
+  { html: kindMenu, label: "<b>Detail, own busy block, type menu.</b> The kind row is a dropdown; the same nine kinds as a plain task; a flexible line said about the block turns it into a plan on its own. Quick edit with a due date turns a busy block into flexible work." },
   { html: repeatMenu, label: "<b>Detail, repeat dropdown.</b> None, every day, weekdays (T2–T6), weekends (T7, CN), or custom." },
   { html: repeatCustom, label: "<b>Detail, custom days.</b> Seven circles T2 to CN; tap to select, Xong applies." },
   { html: clash, label: "<b>Time clash, ask first.</b> A time set on top of another task asks before anything moves: swap places, let zen replan, or cancel. Titles hold two lines, the date sits below." },
