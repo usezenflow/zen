@@ -36,7 +36,7 @@ import { fadeIn, fadeOut, glide, popIn, settle, Tap, EASE } from "@/components/t
 import { Sweep } from "@/components/sweep";
 import { Toast } from "@/components/toast";
 import { Swipe, Week } from "@/components/week";
-import { SERIES_NO, acceptSeries, apply, markRolled, reshapeSeries, declineSeries, retime, swapTimes, forgetWhen, makeRoom, moveMine, moveToDay, pickNow, addRule, addSitting, dropSitting, loadClassMult, loadNlu, needMore, pin, putBack, removeRule, removeScope, scopeIds, swipeDone, swipeLater, type Result, applyProposal, canRebalance, dismissProposal, maybeRebalance, proposalFor, proposeRebalance } from "@/lib/apply";
+import { SERIES_NO, acceptSeries, apply, markRolled, reshapeSeries, declineSeries, retime, swapTimes, overlapTimes, forgetWhen, makeRoom, moveMine, moveToDay, pickNow, addRule, addSitting, dropSitting, loadClassMult, loadNlu, needMore, pin, putBack, removeRule, removeScope, scopeIds, swipeDone, swipeLater, type Result, applyProposal, canRebalance, dismissProposal, maybeRebalance, proposalFor, proposeRebalance, proposeGap } from "@/lib/apply";
 import { briefMoves, loadMoves, loadWarn, seeMoves } from "@/lib/moves";
 import { reasonText, stepText, topReason } from "@/lib/reasons";
 import { narration, thinkHold } from "@/lib/apply";
@@ -811,6 +811,8 @@ export default function Home() {
 
   // A failed write must not leave the list showing a change that never landed: say so and reload what is stored.
   const failed = () => { say(t("saveFailed")); refresh(); };
+  // A gap left by a done, a delete or a move: offered as the rebalance card, never applied by itself.
+  const tidy = () => void proposeGap().then((p) => { if (p) refresh(); }, () => {});
   const toggle = (x: Task) => toggleNow(x).catch(failed);
   const toggleNow = async (x: Task) => {
     const at = Date.now();
@@ -823,6 +825,7 @@ export default function Home() {
     if (!left) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); // the day's last one: a second buzz
     say(t("doneTitle", { title: x.title }), r, { sub: left ? t("leftToday", { n: left }) : t("leftNone") });
     refresh();
+    tidy();
   };
   const edit = (x: Task, a: { title?: string }) => apply([{ op: "edit", target: x.id, ...a }]).then((r) => { say(r.toast, r); refresh(); }, failed);
   const del = (x: Task, scope: "this" | "following" | "all") => delNow(x, scope).catch(failed);
@@ -835,6 +838,7 @@ export default function Home() {
     const sub = scope === "all" ? t("goneAll") : scope === "following" ? t("goneFrom", { d: at !== undefined ? dayName(at, now) : "" }) : at !== undefined ? when(at, now) : undefined;
     say(t(scope === "all" ? "removedAll" : "removed", { title: x.title }), r, { sub });
     refresh();
+    tidy();
   };
   // Series (campus section, repeat, or split sittings): long-press or swipe opens three scopes. Plain tasks: swipe deletes. Undo is the net.
   const seriesItems = (x: Task): Item[] => x.section || x.rrule || x.parentId
@@ -866,6 +870,7 @@ export default function Home() {
     const opts = [
       ...(x.start !== undefined ? [{ label: t("clashSwap"), detail: t("clashSwapSub", { title: other.title, when: `${dayLabel(x.start)}, ${hm(x.start)}` }), run: go(() => swapTimes(x.id, start, mins, other.id, x.start!)) }] : []),
       { label: t("clashReplan"), detail: t("clashReplanSub", { title: other.title }), run: go(() => retime(x.id, start, mins, Date.now(), 0)) },
+      { label: t("clashKeep"), detail: t("clashKeepSub", { title: other.title }), run: go(() => overlapTimes(x.id, start, mins, other.id)) },
       { label: t("clashCancel"), detail: t("clashCancelSub"), run: () => { setChips(undefined); refresh(); } },
     ];
     setChips({ ask: t("clashAsk", { title: other.title }), sub: `${dayLabel(start)}, ${hm(start)}–${hm(end)}`, options: opts });
@@ -881,7 +886,7 @@ export default function Home() {
       if (askClash(x, start, start + len)) return;
       gen.current++;
       setTasks((p) => p.map((y) => (y.id === x.id ? { ...y, start, end: start + len, pinned: true } : y)));
-      retime(x.id, start, Math.round(len / 60_000)).then((r) => { if (r) { say(r.toast, r, clashSub(r)); refresh(); } }, failed); // saved at once; the toast and reload when it rests
+      retime(x.id, start, Math.round(len / 60_000)).then((r) => { if (r) { say(r.toast, r, clashSub(r)); refresh(); tidy(); } }, failed); // saved at once; the toast and reload when it rests
     },
     // The end's own dial: the start stays, the length follows (an end before the start runs past midnight, as on the detail screen).
     onEnd: (x: Task, at: Date) => {
@@ -1063,7 +1068,7 @@ export default function Home() {
   const cardView = shown && (
     <GestureDetector gesture={swipe}>
       <Reanimated.View style={flick}>
-        <NowCard still={typing || !!menu || !!finding} card={shown} onDone={() => void finish("done")} onOpen={() => router.push(`/task/${shown.task.id}`)}
+        <NowCard still={typing || !!menu || !!finding} card={shown} onDone={() => void finish("done")} onOpen={() => router.push(`/task/${shown.task.id}`)} onTitle={(v) => rowActs.onTitle(shown.task, v)}
           onKind={(x, left, top, bottom) => setMenu({ task: x, left, ...menuAt(bottom, top, kindItems((k) => void apply([{ op: "edit", target: x.id, kind: k }]).then((r) => { say(r.toast, r); refresh(); }, failed))) })} />
       </Reanimated.View>
     </GestureDetector>

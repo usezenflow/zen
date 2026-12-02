@@ -38,8 +38,8 @@ export async function pushNudges(now = Date.now()) {
 }
 
 /** Today's blocks that ended unticked past the grace, earliest first: what the Android toast asks about when the app opens (iOS has the notification).
- *  Only said or due blocks: a flexible block Zen placed is no miss when its clock passes. */
+ *  Only plans with a due date: lectures, exams and busy blocks are never ticked, so they are never asked about, and a flexible block Zen placed is no miss when its clock passes. */
 export const overdue = (tasks: Task[], now: number): Task[] => {
   const day = new Date(now).setHours(0, 0, 0, 0);
-  return tasks.filter((x) => !x.doneAt && !x.deletedAt && (x.fixed || dueOf(x) !== undefined) && x.end !== undefined && x.end >= day && x.end + GRACE <= now).sort((a, b) => a.end! - b.end!);
+  return tasks.filter((x) => !x.doneAt && !x.deletedAt && !x.fixed && dueOf(x) !== undefined && x.end !== undefined && x.end >= day && x.end + GRACE <= now).sort((a, b) => a.end! - b.end!);
 };

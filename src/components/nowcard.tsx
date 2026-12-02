@@ -1,6 +1,6 @@
 import { bolded } from "@/components/bold";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { FadeInDown, interpolate, Keyframe, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -24,8 +24,25 @@ export type Card = { task: Task; start?: number; end?: number; gap?: string };
 // A block is running by the clock alone: no start, no early done, no short try; its circle comes once 60% of it has run. A gap offer (a later task for the free time) has no circle; the swipe moves it.
 // onKind: the kind chip's tap, with the chip's window top and bottom so the caller can open the kind menu beside it.
 export type KindPick = (task: Task, x: number, top: number, bottom: number) => void;
-export function NowCard({ card, onDone, onOpen, onKind, still }: { still?: boolean; card: Card; onDone: () => void; onOpen?: () => void; onKind?: KindPick }) {
+export function NowCard({ card, onDone, onOpen, onKind, onTitle, still }: { still?: boolean; card: Card; onDone: () => void; onOpen?: () => void; onKind?: KindPick; onTitle?: (title: string) => void }) {
   const th = useTheme();
+  // Two taps on the title edit it in place (as a list row does); one opens the details after a beat. Return or losing focus keeps what was typed; empty is dropped.
+  const [editing, setEditing] = useState(false);
+  const typed = useRef<string | null>(null), lastTap = useRef(0), openLater = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const editable = !!onTitle && !card.gap;
+  const saveTitle = () => {
+    const v = (typed.current ?? card.task.title).trim();
+    typed.current = null;
+    setEditing(false);
+    if (v && v !== card.task.title) onTitle?.(v);
+  };
+  const tapTitle = () => {
+    const n = Date.now();
+    if (editable && n - lastTap.current < 300) { clearTimeout(openLater.current); lastTap.current = 0; setEditing(true); return; }
+    lastTap.current = n;
+    openLater.current = setTimeout(() => onOpen?.(), editable ? 300 : 0);
+  };
+  useEffect(() => () => clearTimeout(openLater.current), []);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { // the meter fills continuously: a slow ticker is smooth enough for a 2 px line; paused while a sheet or the keyboard is up
     if (still) return;
@@ -50,17 +67,27 @@ export function NowCard({ card, onDone, onOpen, onKind, still }: { still?: boole
     <View style={[s.art, { backgroundColor: th.well, borderColor: th.dark ? th.artLine : th.line }]}>
       <Current mode="now" kind={pal} seed={seedOf(task.id)} still={still} />
       {onOpen && <Tap onPress={onOpen} testID="nowOpen" accessibilityRole="button" accessibilityLabel={task.title} style={StyleSheet.absoluteFill} />}
-      <Text numberOfLines={2} style={[s.t, { color: th.ink }]}>{task.title}</Text>
+      {/* the open-tap lies under the content, and a Text swallows its own touch: the plain texts pass touches through to it (only the kind chip and the circle take their own) */}
+      {editing ? (
+        <TextInput autoFocus multiline submitBehavior="blurAndSubmit" defaultValue={task.title} selectionColor={th.pick} cursorColor={th.pick} returnKeyType="done"
+          style={[s.t, { color: th.ink, padding: 0 }]} onChangeText={(v) => { typed.current = v; }} onEndEditing={saveTitle} accessibilityLabel={task.title} />
+      ) : (
+        <Pressable testID="nowTitle" onPress={onOpen ? tapTitle : undefined} accessibilityRole="button" accessibilityLabel={task.title}>
+          <Text numberOfLines={2} style={[s.t, { color: th.ink }]}>{task.title}</Text>
+        </Pressable>
+      )}
       <View style={s.mt}>
         {/* the kind always shows, running or not: a chip with its chevron when it can be changed */}
-        {onKind && !card.gap ? <KindChip task={task} onKind={onKind} /> : <Text numberOfLines={1} style={[s.kind, { color: th.muted }]}>{kindName(task.kind)}</Text>}
-        <Text style={[s.kind, { color: th.muted }]}>·</Text>
-        <Text numberOfLines={1} style={[s.kind, { color: th.muted, flexShrink: 1 }]}>{label}</Text>
+        {onKind && !card.gap ? <KindChip task={task} onKind={onKind} /> : <View pointerEvents="none"><Text numberOfLines={1} style={[s.kind, { color: th.muted }]}>{kindName(task.kind)}</Text></View>}
+        <View pointerEvents="none" style={s.label}>
+          <Text style={[s.kind, { color: th.muted }]}>·</Text>
+          <Text numberOfLines={1} style={[s.kind, { color: th.muted, flexShrink: 1 }]}>{label}</Text>
+        </View>
       </View>
       {going ? <Marks p={p} len={end - start} hue={th.hue[pal]} />
         : !card.gap && start > now && start - now <= 3600_000 && <Soon ms={start - now} />}
       <View style={s.foot}>
-        <View style={s.bigRow}>
+        <View pointerEvents="none" style={s.bigRow}>
           <Rise text={big} style={[s.big, { color: th.ink }]} />
           {!!small && <Text numberOfLines={1} style={[s.small, { color: th.muted }]}>{small}</Text>}
         </View>
@@ -232,7 +259,7 @@ export function Story({ moves, now, onClose, onUndo, onKeep, onApply }: { moves:
       {!onApply && <Text style={[s.doneT, s.storyT, { color: th.ink }]}>{t("movedN", { n: moves.length })}</Text>}
       {[...groups].map(([cause, ms]) => (
         <View key={cause} style={{ marginTop: 4 }}>
-          {!!cause && <Text style={[s.mt, { marginTop: 0, color: th.muted }]}>{bolded(cause, { color: th.ink })}</Text>}
+          {!!cause && <Text numberOfLines={2} style={[s.mt, { marginTop: 0, color: th.muted }]}>{bolded(cause, { color: th.ink })}</Text>}
           {ms.map((m, i) => {
             const r = topReason(m.why?.filter((x) => x.key !== "guess"));
             return (
@@ -339,6 +366,7 @@ const s = StyleSheet.create({
   mt: { marginTop: 6, flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 15, fontFamily: ff("400") }, // .mt: 15 muted, the kind dot beside
   kind: { fontSize: 15, lineHeight: 20, fontFamily: ff("400") },
   kcWrap: { flexShrink: 1 },
+  label: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 },
   kc: { flexDirection: "row", alignItems: "center", gap: 6 },
   kDot: { width: 7, height: 7, borderRadius: 3.5 },
   kcT: { maxWidth: 150, fontSize: 15, fontFamily: ff("400") },
@@ -360,9 +388,9 @@ const s = StyleSheet.create({
   rise: { flexDirection: "row", overflow: "hidden", marginVertical: -5 }, // pulls the taller line back to the old footprint
   // allowed: the moves story and the rebalance pair
   mv: { paddingVertical: 14 }, // .mv: 14 0; a hairline between rows
-  mvRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 },
-  mvTitle: { flex: 1, minWidth: 0, fontSize: 17, lineHeight: 23, fontFamily: ff("500") },
-  mvWhen: { flexDirection: "row", alignItems: "center", flexShrink: 0 },
+  mvRow: { gap: 2 }, // the title takes the full width; the old and new times sit under it, so a long title is never squeezed by them
+  mvTitle: { fontSize: 17, lineHeight: 23, fontFamily: ff("500") },
+  mvWhen: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
   mvFrom: { marginRight: 6, fontSize: 15, fontFamily: ff("400"), fontVariant: ["tabular-nums"], textDecorationLine: "line-through" },
   mvTo: { fontSize: 15, fontFamily: ff("500"), fontVariant: ["tabular-nums"] },
   rs: { marginTop: 3, fontSize: 15, lineHeight: 21, fontFamily: ff("400") }, // .why: 15 regular, muted

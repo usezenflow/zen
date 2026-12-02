@@ -38,6 +38,7 @@ export function widgetData(tasks: Task[], now: number, art: WidgetData["art"] = 
       // The meter is time left, never a share done: running, the block drains to empty at its end; upcoming, it charges over the last
       // hour to the start (empty more than an hour out). It once drained the last half hour only, so anything further read as full.
       fill: going ? Math.max(0, (e - now) / (e - s)) : Math.max(0, 1 - (s - now) / (60 * MIN)),
+      ring: going ? Math.max(0, Math.min(1, (now - s) / (e - s))) : 0,
       rect: `${hhmm(s)}, còn ${left}`, left: `còn ${left}`, url: url(nextToday.id),
     };
   }
@@ -121,6 +122,12 @@ export function instants(tasks: Task[], now: number): number[] {
   for (let x = Math.ceil(now / (15 * MIN)) * 15 * MIN; x < end; x += (x < six ? 15 : x < mid ? 30 : 60) * MIN) set.add(x);
   // Only what the widgets can show: deleted/done rows (every reschedule leaves some) once added hundreds of entries and the widget went to skeleton.
   for (const k of sorted(tasks)) for (const v of [k.start, k.end]) if (v !== undefined && v > now && v <= end) set.add(v);
+  // The lock ring fills as a block runs: steps through the running block and the next one starting within 6 h, so it reaches full at the end instead of
+  // sitting on a quarter-hour-old frame (at most ~30 steps each; the entries only the ring changes are dropped from the other widgets by slim).
+  for (const k of sorted(tasks).filter((x) => !x.doneAt && !x.fixed && x.end! > now && x.start! < six).slice(0, 2)) {
+    const step = Math.max(3 * MIN, Math.ceil((k.end! - k.start!) / 30 / MIN) * MIN);
+    for (let x = Math.max(k.start!, now) + step; x < k.end!; x += step) if (x < end) set.add(Math.ceil(x / MIN) * MIN);
+  }
   return [...set].sort((a, b) => a - b);
 }
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { applyProposal, canRebalance, dismissProposal, maybeRebalance, proposalFor, proposeRebalance } from "./apply";
+import { applyProposal, canRebalance, dismissProposal, maybeRebalance, proposalFor, proposeGap, proposeRebalance } from "./apply";
 import { newModel } from "../planner";
 import type { Task } from "./types";
 
@@ -89,5 +89,19 @@ describe("rebalance proposal", () => {
     overloaded();
     expect(await maybeRebalance(NOW)).toBeDefined();
     expect(await maybeRebalance(NOW + H)).toBeUndefined();
+  });
+});
+
+describe("gap proposal", () => {
+  it("a freed hour proposes pulling a later task in, moves nothing, and never touches a hand-set time", async () => {
+    const t = (id: string, start: number, more: object = {}) => db.tasks.set(id, { id, title: id, kind: "work", source: "user", effort: 60, createdAt: NOW - H, start, end: start + H, ...more });
+    t("late", NOW + 6 * H, { deadline: NOW + 5 * 24 * H }); // 14:00, today's morning is free
+    const before = starts();
+    const moves = await proposeGap(NOW);
+    expect(starts()).toEqual(before); // only a proposal
+    if (moves) for (const m of moves) expect(m.to).toBeLessThan(m.from);
+    t("said", NOW + 6 * H, { userEdited: ["start"] });
+    db.tasks.delete("late");
+    expect(await proposeGap(NOW)).toBeUndefined(); // a time set by hand is not offered
   });
 });

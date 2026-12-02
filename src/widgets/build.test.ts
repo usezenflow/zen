@@ -37,6 +37,16 @@ it("empties after the last item and schedules each boundary", () => {
   expect(ts.every((t, i) => i === 0 || t > ts[i - 1])).toBe(true);
 });
 
+it("the lock ring is the share of the running block done: empty before it starts, half at the middle", () => {
+  expect(widgetData(tasks, at(14, 10), art).next!.ring).toBe(0); // not begun: empty, the number says the minutes to the start
+  expect(widgetData(tasks, at(14, 25), art).next!.ring).toBeCloseTo(0.5); // 14:20-14:30 at 14:25
+});
+
+it("the timeline steps through a running block so the ring can reach its end", () => {
+  const ts = instants(tasks, at(14, 21)).map((x) => new Date(x).getHours() * 60 + new Date(x).getMinutes());
+  expect(ts).toEqual(expect.arrayContaining([14 * 60 + 24, 14 * 60 + 27, 14 * 60 + 30]));
+});
+
 it("counts down to an upcoming start, as the mockup at 14:20", () => {
   const w = widgetData(tasks, at(14, 10), art);
   expect(w.next).toMatchObject({ id: "a", big: "10p", small: "đến 14:20", mins: "10′", rect: "14:20, còn 10p", left: "còn 10p" }); // the earliest upcoming today by start

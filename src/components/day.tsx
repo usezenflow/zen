@@ -334,7 +334,7 @@ export function Day({ tasks, hols, day, now, activeId, overlaps, label, empty = 
   const real0 = live_.filter((x) => !overflow.has(x.id) && x.id !== activeId);
   // Elapsed and not done: its own dashed box, never moved by itself (the planner holds it) and never owed: Bắt đầu runs it from now, Xong ticks it
   // (a fixed block is just over: neither).
-  const elapsed = day === startOfDay(now) ? real0.filter((x) => x.start !== undefined && x.end !== undefined && x.end + GRACE <= now && !x.doneAt) : [];
+  const elapsed = day === startOfDay(now) ? real0.filter((x) => !x.fixed && x.start !== undefined && x.end !== undefined && x.end + GRACE <= now && !x.doneAt) : [];
   const real = real0.filter((x) => !elapsed.includes(x));
   // Ghost: moved off this day, left at its old time saying where it went.
   const ghosts = moves.filter((m) => m.from >= day && m.from < end && (m.to < day || m.to >= end) && !real.some((x) => x.id === m.id) && m.id !== activeId).flatMap((m) => {
@@ -377,6 +377,8 @@ export function Day({ tasks, hols, day, now, activeId, overlaps, label, empty = 
   const tomorrow = next?.lab === t("tomorrow") ? next.xs[0] : undefined;
   // views.html "Day, assignment sittings": a split assignment's next sitting after this day, under its own day label.
   const active = activeId ? live_.find((x) => x.id === activeId) : undefined;
+  // What is under way now: its own section at the top of the list (the now card shows it too), never again among the timed rows.
+  const going = active && active.start !== undefined && active.end !== undefined && active.start <= now && now < active.end && !active.doneAt ? [active] : [];
   const later = [...new Set([...real, ...(active ? [active] : [])].map((x) => x.parentId).filter(Boolean))]
     .flatMap((p) => tasks.filter((x) => x.parentId === p && live(x) && x.start !== undefined && x.start >= end).sort((a, b) => a.start! - b.start!).slice(0, 1));
   const sitDay = later.length ? startOfDay(Math.min(...later.map((x) => x.start!))) : undefined;
@@ -406,7 +408,7 @@ export function Day({ tasks, hols, day, now, activeId, overlaps, label, empty = 
       {warns.map((w, k) => {
         const late = w.deadline <= now, own = tasks.find((x) => x.id === w.id), vars = { title: w.title, need: mins(w.need), when: when(w.deadline, now), free: mins(w.free) };
         // Past due: pushing others can't help, so the one tap is "done" (often it was handed in already).
-        const pills: { key: string; label: string; day?: string; go: () => void }[] = late ? (own ? [{ key: "done", label: t("warnDone"), go: () => act.onToggle(own) }] : [])
+        const pills: { key: string; label: string; day?: string; go: () => void }[] = late ? (own && !own.fixed ? [{ key: "done", label: t("warnDone"), go: () => act.onToggle(own) }] : [])
           : w.fixes.map((f) => ({ key: f.id, label: t("warnFix", { title: f.title }), day: dayName(f.start, now), go: () => onFix(w, f) }));
         return (
           <Animated.View key={w.id} entering={FadeInDown.duration(220).easing(EASE)} exiting={fadeOut} layout={glide} style={[s.warn, { borderColor: th.seal, marginTop: k ? 10 : 0 }]}>
@@ -428,6 +430,12 @@ export function Day({ tasks, hols, day, now, activeId, overlaps, label, empty = 
           </Animated.View>
         );
       })}
+      {!!going.length && (
+        <Animated.View entering={fadeIn} exiting={fadeOut} layout={glide} testID="doing" style={{ marginBottom: 6 }}>
+          <Text style={[s.lab, { color: th.muted }]}>{t("doingNow")}</Text>
+          {going.map((x) => row(x, 0))}
+        </Animated.View>
+      )}
       {!!label && (hasMain || (isEmpty && empty === "inl")) && <Text style={[s.lab, { color: th.muted }, warns.length > 0 && { marginTop: 26 }]}>{label}</Text>}
       <View style={{ marginTop: hol || rows.length || unplaced.length ? 6 : 0 }}>
         <Trail ys={rows.map((r) => ys[r.x.id]).filter((v): v is number => v !== undefined)} dark={th.dark} />

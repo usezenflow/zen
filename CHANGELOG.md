@@ -1,5 +1,19 @@
 # zen
 
+## 26.2.6
+
+### Patch Changes
+
+- Kéo một việc đè lên việc khác: thêm lựa chọn "Giữ cả hai" để chấp nhận trùng giờ, zen không dời việc nào
+- Chạm đúp vào tên việc trên thẻ đang làm để sửa tại chỗ; bấm vào chữ trên thẻ giờ luôn mở được chi tiết
+- Danh sách ngày có mục "Đang làm" ở trên cùng cho việc đang chạy
+- Chỉ việc thường mới được tick xong và báo cáo: tiết học, lịch thi và lịch bận không còn bị hỏi "chưa xong" trong thông báo cuối ngày, ở mục "Đã qua" hay ở cảnh báo trễ hạn
+- Nhắc tối hôm trước (21:30) kể rõ ngày mai: tối đa 4 việc đầu kèm giờ, độ dài, hạn hoặc "thi", rồi "và N việc nữa" và tổng thời gian
+- Thẻ "zen đã dời": tên việc dài không còn bị ép lại vì giờ cũ và giờ mới, giờ nằm dưới tên; dòng "Trùng với…" tối đa 2 dòng
+- Zen không còn tự xếp việc vào 0:00–1:00 chỉ vì bạn hay làm xong lúc 23:00. Làm khuya thật thì zen vẫn học theo bạn
+- Sau khi xoá, dời hoặc xong sớm để lại khoảng trống, zen đề xuất kéo việc lên sớm (Để nguyên / Áp dụng) và chỉ dời khi bạn đồng ý; không dồn việc sát nhau, không đụng giờ bạn tự đặt
+- Vòng tròn trên màn hình khoá giờ rõ nghĩa: đầy dần theo phần việc đã chạy, đầy hẳn khi hết giờ, rỗng khi chưa bắt đầu; cập nhật dày hơn trong lúc việc đang chạy
+
 ## 26.2.5
 
 ### Patch Changes

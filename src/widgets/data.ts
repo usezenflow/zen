@@ -22,6 +22,7 @@ export interface WNext {
   mins: string; // "10′" (medium card, lock circle)
   at: string; // "14:30"
   fill: number; // 0..1, battery meter and lock ring: share done while going, else the last 30 min draining
+  ring?: number; // 0..1, the lock circle: the share of the block that has run, full at its end; empty before it starts (fill is the home meters' time left)
   rect: string; // lock rectangular second line: "14:30, còn 10p"
   left: string; // large card label tail: "còn 10p"
   url: string;

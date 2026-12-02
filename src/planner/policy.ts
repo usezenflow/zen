@@ -825,7 +825,9 @@ export function learn(model: Model, ev: TaskEvent, task: Task, own = false, clas
       if (start !== undefined) {
         if (!late) {
           hist(early ? ev.at : start, 1);
-          m.doneHours.push({ hour: hourOf(ev.at), at: ev.at, wd: new Date(ev.at).getDay() });
+          // Energy is read at candidate starts: a tick after midnight on work that began the evening before credits the hour it began, so 23:50 never lends its hour to a 00:30 start (cdist stays circular).
+          const began = early || dayStart(ev.at) === dayStart(start) ? ev.at : start;
+          m.doneHours.push({ hour: hourOf(began), at: ev.at, wd: new Date(began).getDay() });
           m.doneHours = m.doneHours.slice(-200);
         }
         // A tick up to 1.5x the planned length (or 30 min past it) teaches the real length. Wider (3x) taught overruns but read late ticks as long work and cost a dense timetable its keeps (bench: dluStudent).

@@ -24,6 +24,17 @@ describe("NowCard", () => {
     expect(screen.getByText(t("leftUntil", { time: "10:30" }))).toBeOnTheScreen();
     expect(fill()).toBeCloseTo(0.5);
   });
+  it("two taps on the title edit it in place; return keeps the new title, one tap opens the details", async () => {
+    const onTitle = jest.fn(), onOpen = jest.fn();
+    await render(<NowCard card={{ task: task({ title: "Ôn tập" }), start: at(9, 30), end: at(10, 30) }} onDone={jest.fn()} onOpen={onOpen} onTitle={onTitle} />);
+    await fireEvent.press(screen.getByTestId("nowTitle"));
+    await fireEvent.press(screen.getByTestId("nowTitle"));
+    expect(onOpen).not.toHaveBeenCalled();
+    const input = screen.getByDisplayValue("Ôn tập");
+    await fireEvent.changeText(input, "Ôn thi");
+    await fireEvent(input, "endEditing");
+    expect(onTitle).toHaveBeenCalledWith("Ôn thi");
+  });
   it("going: no circle before 60% of the block has run, one circle after; never a ⋯ or Để sau", async () => {
     await render(<NowCard card={{ task: task(), start: at(9, 30), end: at(10, 30) }} onDone={jest.fn()} />); // 50%
     expect(screen.queryByTestId("nowDone")).toBeNull();

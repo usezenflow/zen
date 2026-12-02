@@ -701,6 +701,15 @@ describe("scheduler behaviour", () => {
     expect(early.arms[m.placed.a.arm].A[0]).toBe(m.arms[m.placed.a.arm].A[0]);
   });
 
+  it("a tick after midnight on work begun the evening before credits the hour it began, not 00:xx", () => {
+    const v = new Float32Array(4).fill(1);
+    const t = task("a", { kind: "study", vec: v });
+    const m = newModel(now); // no placing on record: the task's own start is the block
+    const start = new Date(2026, 10, 16, 23, 0).getTime(), placed = { ...t, start, end: start + HOUR };
+    const r = learn(m, { id: "e", taskId: "a", type: "done", at: start + HOUR + 10 * 60_000 }, placed);
+    expect(r.doneHours[0].hour).toBeCloseTo(23, 5);
+  });
+
   it("effort ignores unlike titles; a guessed 10 is minor work, 15, a said one stays", () => {
     const m = newModel(now);
     const a = new Float32Array(4).fill(0); a[0] = 1;

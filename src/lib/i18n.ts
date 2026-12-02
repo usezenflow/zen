@@ -302,6 +302,8 @@ const S = {
   clashSwapSub: "{title} sang {when}",
   clashReplan: "Để zen xếp lại",
   clashReplanSub: "Zen chọn giờ mới cho {title}",
+  clashKeep: "Giữ cả hai",
+  clashKeepSub: "Trùng giờ với {title}, zen không dời việc nào",
   clashCancel: "Huỷ",
   clashCancelSub: "Giữ nguyên như cũ",
   briefSee: "Xem",
@@ -587,7 +589,9 @@ const S = {
   dealTitle: "Mai có {n} việc",
   dealBig: "{n} việc lớn", // the night-before note (reminders.ts dealOf): a block of an hour or more is big
   dealSmall: "{n} việc nhỏ",
-  dealBody: "{mix}, bắt đầu lúc {at}.",
+  dealMore: "và {n} việc nữa", // the night-before note lists the first few blocks, one per line, then this and the totals
+  dealExam: "thi",
+  dealTotal: "Tổng {len}: {mix}.",
   dealSee: "Xem ngày mai", // the night-before note's buttons (reminders.ts zen-deal)
   dealLight: "Xếp nhẹ lại",
   rebalPill: "Mình có thể xếp thoáng hơn {n} việc",

@@ -1,7 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import { Platform } from "react-native";
-import { plain, t } from "./i18n";
+import { lenW, plain, t } from "./i18n";
 import type { Task } from "./types";
 import { allTasks, kvGet, kvSet } from "./store";
 import { when } from "./when";
@@ -77,9 +77,17 @@ export function dealOf(tasks: Task[], now: number): { at: number; title: string;
   const to = new Date(from); to.setDate(to.getDate() + 1);
   const day = tasks.filter((x) => !x.doneAt && !x.deletedAt && (x.fixed !== "busy" || x.source === "user") && x.start !== undefined && x.start >= from.getTime() && x.start < to.getTime());
   if (!day.length) return undefined;
-  const big = day.filter((x) => x.effort >= 60).length, small = day.length - big, first = day.reduce((m, x) => (x.start! < m.start! ? x : m));
+  const sorted = [...day].sort((a, b) => a.start! - b.start!), LIST = 4;
+  const len = (x: Task) => Math.round(((x.end ?? x.start! + x.effort * 60_000) - x.start!) / 60_000);
+  const hhmm = (ts: number) => new Date(ts).toTimeString().slice(0, 5);
+  // one line per block: its start, its title, then what matters about it (an exam says so, a due says when, else the length)
+  const line = (x: Task) => {
+    const d = dueOf(x), note = x.fixed === "exam" ? t("dealExam") : d !== undefined ? t("due", { time: when(d, x.start!) }) : len(x) > 0 ? lenW(len(x)) : "";
+    return `${hhmm(x.start!)} ${x.title}${note ? ` · ${note}` : ""}`;
+  };
+  const big = day.filter((x) => x.effort >= 60).length, small = day.length - big;
   const mix = [big && t("dealBig", { n: big }), small && t("dealSmall", { n: small })].filter(Boolean).join(", ");
-  const body = t("dealBody", { mix, at: new Date(first.start!).toTimeString().slice(0, 5) });
+  const body = [...sorted.slice(0, LIST).map(line), ...(sorted.length > LIST ? [t("dealMore", { n: sorted.length - LIST })] : []), t("dealTotal", { len: lenW(sorted.reduce((n, x) => n + len(x), 0)), mix })].join("\n");
   return { at: at.getTime(), title: t("dealTitle", { n: day.length }), body };
 }
 

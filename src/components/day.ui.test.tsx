@@ -102,7 +102,8 @@ describe("Day: running and completed tasks stay out of the upcoming list", () =>
     await draw(TODAY, [finished, running, later], at(10, 30), "inl", { activeId: "r1", label: t("after") });
     expect(screen.getByText(t("after"))).toBeTruthy();
     expect(screen.getByText("Việc chiều nay")).toBeTruthy();
-    expect(screen.queryByText("Việc đang làm")).toBeNull();
+    expect(screen.getAllByText("Việc đang làm")).toHaveLength(1); // once, in the "Đang làm" section, not again in the upcoming list
+    expect(screen.getByText(t("doingNow"))).toBeTruthy();
     expect(screen.queryByText("Bài đã xong")).toBeNull();
     expect(screen.getByText(t("doneN", { n: 1 }))).toBeTruthy();
   });

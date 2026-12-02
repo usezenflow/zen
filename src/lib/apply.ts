@@ -383,6 +383,7 @@ async function act(w: Work, a: Action, refs = new Map<string, string>()) {
   for (const [tk, b] of [...all.map((x): [Task, Action] => [x, a]), ...(whole ? seriesWide(w, a, all) : [])]) {
     a = b; // the rest of a series takes only the fields it shared (seriesWide)
     if (a.op === "done") {
+      if (tk.fixed) continue; // a class, an exam or a busy block is never ticked: only plans are finished and reported
       if (tk.doneAt) continue; // a second tap (card, row, widget) must not log a second done
       const next = { ...tk, doneAt: now, misses: undefined };
       w.tasks.set(tk.id, next);
@@ -863,6 +864,13 @@ export const preview = (id: string, e: LiveEdit, now = Date.now()) => transact(n
 /** Two hand-set tasks trade places: `a` takes the new slot, `b` takes the start `a` had. Nothing else is replanned (cause "time-edit" clears only what the trade itself displaces). */
 export const swapTimes = (a: string, aStart: number, aMinutes: number, b: string, bStart: number, now = Date.now()) =>
   transact(now, async (w) => { await act(w, toAction(a, { when: aStart, effortMinutes: aMinutes })); await act(w, toAction(b, { when: bStart })); }, { cause: "time-edit", text: (_, w) => w.toast });
+/** The user chose to overlap: `a` takes the new time and `b` stays where it is, both held like a pin. No cause, so nothing is planned and nothing gives way. */
+export const overlapTimes = (a: string, aStart: number, aMinutes: number, b: string, now = Date.now()) =>
+  transact(now, async (w) => {
+    await act(w, toAction(a, { when: aStart, effortMinutes: aMinutes }));
+    const tk = w.tasks.get(b);
+    if (tk) w.tasks.set(b, { ...tk, pinned: true, holdUntil: undefined, userEdited: [...new Set([...(tk.userEdited ?? []), "start"])] });
+  }, { text: (_, w) => w.toast });
 /** A start (and length) set on a wheel: liveEdit for a time. */
 export const retime = (id: string, start: number, minutes?: number, now = Date.now(), rest?: number) => liveEdit(id, { when: start, effortMinutes: minutes }, now, rest);
 
@@ -1181,7 +1189,7 @@ export const keepSweep = (now = Date.now()) => serial(() => keepSweepNow(now));
 async function keepSweepNow(now: number) {
   const [tasks, { kept, placed }] = [await store.allTasks(), await store.keptPlaced()];
   // kept only when the slot has passed and the task was finished within an hour of it; never for a future or unfinished block
-  const finished = tasks.filter((x) => !x.deletedAt && x.start !== undefined && x.end !== undefined && x.end <= now && x.doneAt !== undefined && Math.abs(x.doneAt - x.start) <= HOUR_MS && !kept.has(x.id) && (placed.get(x.id) ?? now) <= now - DAY);
+  const finished = tasks.filter((x) => !x.deletedAt && x.start !== undefined && x.end !== undefined && !x.fixed && x.end <= now && x.doneAt !== undefined && Math.abs(x.doneAt - x.start) <= HOUR_MS && !kept.has(x.id) && (placed.get(x.id) ?? now) <= now - DAY);
   if (!finished.length) return;
   const moved = new Set((await store.allEvents()).filter((e) => (e.type === "drag" || e.type === "later") && e.at > (placed.get(e.taskId) ?? 0)).map((e) => e.taskId)); // moved since placed: not the slot that was kept
   const due = finished.filter((x) => !moved.has(x.id));
@@ -1370,6 +1378,21 @@ export async function applyProposal(now = Date.now()): Promise<Result | undefine
 export async function dismissProposal(): Promise<void> {
   await store.kvSet(REB.off, taskSig(await store.allTasks()));
   await store.kvSet(REB.prop, "");
+}
+
+/** A delete, a move or an early finish left a gap. A dry plan that may move placed work, kept only when it is a pure pull-in: every move is earlier, within the next day, by at least 30 min,
+ *  and none touches a time the user set by hand. It only proposes (the same card as the rebalance): nothing moves until Áp dụng, and Để nguyên silences it until the tasks change.
+ *  The planner's own learned terms (hour prior, energy, rest, move cost) pick the slots, so a gap is left when filling it would stack work against the user's habits. */
+export async function proposeGap(now = Date.now()): Promise<Move[] | undefined> {
+  const tasks = await store.allTasks(), sig = taskSig(tasks);
+  if ((await store.kvGet(REB.off)) === sig) return undefined;
+  const r = await transact(now, () => {}, { dry: true, cause: "deadline", fill: false, veil: false });
+  const byId = new Map(tasks.map((x) => [x.id, x]));
+  const moves = r.moves ?? [];
+  const ok = moves.length > 0 && moves.every((m) => m.to < m.from && m.from - m.to >= 30 * 60_000 && m.to >= now && m.to < now + 86_400_000 && !byId.get(m.id)?.userEdited?.includes("start") && !byId.get(m.id)?.pinned);
+  if (!ok) return undefined; // an existing rebalance proposal is left as it is
+  await store.kvSet(REB.prop, JSON.stringify({ sig, moves }));
+  return moves;
 }
 
 /** The open app after a replan: a day overloaded or a deadline at risk proposes, at most once a day. */

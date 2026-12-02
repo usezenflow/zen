@@ -31,7 +31,7 @@ const ZenLock = (p0: WidgetData, env: WidgetEnvironment) => {
         <AccessoryWidgetBackground />
         {n ? (
           <Gauge
-            value={Math.max(0, Math.min(1, n.fill))}
+            value={Math.max(0, Math.min(1, n.ring ?? n.fill))}
             modifiers={[gaugeStyle("circularCapacity"), foregroundStyle("#ffffff")]}
             currentValueLabel={
               <VStack spacing={-2}>

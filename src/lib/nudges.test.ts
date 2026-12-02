@@ -33,14 +33,15 @@ it("done, deleted, fixed and untimed tasks get no nudge", () => {
   expect(r.filter((n) => n.id !== "day")).toEqual([]); // only the end-of-day nudge may exist
 });
 
-it("overdue: today's said or due blocks past the 15 min grace, earliest first; flexible blocks are no miss", () => {
+it("overdue: today's due plans past the 15 min grace, earliest first; classes, exams and flexible blocks are no miss", () => {
   const r = overdue([
     task("due", now - 2 * h, { deadline: now - h }),
     task("flex", now - 2 * h), // placed by Zen, no due: its clock passing is no miss
     task("grace", now - h - 5 * 60_000, { deadline: now }),
     task("done", now - 2 * h, { doneAt: now, deadline: now - h }),
     task("class", now - 3 * h, { fixed: "lecture" }),
+    task("exam", now - 3 * h, { fixed: "exam", deadline: now - 2 * h }), // an exam carries a deadline too, but only plans are ticked
     task("yday", now - 30 * h, { deadline: now - 29 * h }),
   ], now);
-  expect(r.map((x) => x.id)).toEqual(["class", "due"]);
+  expect(r.map((x) => x.id)).toEqual(["due"]);
 });

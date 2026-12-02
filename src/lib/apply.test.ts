@@ -90,6 +90,12 @@ import { overlaps, keepBoth, pendingOverlaps } from "./overlap";
 const T = (o: Partial<Task>): Task => ({ id: "x", title: "x", kind: "study", source: "user", effort: 60, createdAt: NOW, ...o });
 const H1 = 3_600_000;
 
+it("a class, an exam or a busy block is never marked done: only plans are finished", async () => {
+  for (const fixed of ["lecture", "exam", "busy"] as const) db.tasks.set(fixed, T({ id: fixed, fixed, start: NOW + H1, end: NOW + 2 * H1 }));
+  for (const id of ["lecture", "exam", "busy"]) await swipeDone(id, NOW + 5000);
+  for (const id of ["lecture", "exam", "busy"]) expect(db.tasks.get(id).doneAt).toBeUndefined();
+});
+
 it("a user-deleted DLU task is marked so sync cannot revive it", async () => {
   db.tasks.set("dlu:a", T({ id: "dlu:a", source: "dlu", upstreamKey: "a", fixed: "lecture", start: NOW + 5 * H1, end: NOW + 6 * H1 }));
   await apply([{ op: "delete", target: "dlu:a" }], NOW);

@@ -77,15 +77,19 @@ describe("night-before note", () => {
   it("fires at the next 21:30 and names the day after it: the count in the title, big and small in the body", () => {
     const tmr = at(1, 10);
     const d = dealOf([plan("a", tmr), plan("b", at(1, 15), { effort: 90, deadline: at(1, 20) }), plan("c", at(2, 9))], at(0, 20));
-    expect(d).toEqual({ at: at(0, 21, 30), title: "Mai có 2 việc", body: "2 việc lớn, bắt đầu lúc 10:00." });
+    expect(d).toEqual({ at: at(0, 21, 30), title: "Mai có 2 việc", body: "10:00 a · 1h\n15:00 b · Hạn hôm nay 20:00\nTổng 2h30: 2 việc lớn." });
   });
   it("after 21:30 the note is for the next evening, about the day after tomorrow", () => {
     const d = dealOf([plan("a", at(2, 10))], at(0, 22));
-    expect(d).toEqual({ at: at(1, 21, 30), title: "Mai có 1 việc", body: "1 việc lớn, bắt đầu lúc 10:00." });
+    expect(d).toEqual({ at: at(1, 21, 30), title: "Mai có 1 việc", body: "10:00 a · 1h\nTổng 1h: 1 việc lớn." });
   });
   it("splits big (an hour or more) from small, and skips an empty tomorrow", () => {
-    expect(dealOf([plan("a", at(1, 10)), plan("b", at(1, 12), { effort: 30 }), plan("c", at(1, 14), { effort: 15 })], at(0, 20))?.body).toBe("1 việc lớn, 2 việc nhỏ, bắt đầu lúc 10:00.");
+    expect(dealOf([plan("a", at(1, 10)), plan("b", at(1, 12), { effort: 30 }), plan("c", at(1, 14), { effort: 15 })], at(0, 20))?.body).toBe("10:00 a · 1h\n12:00 b · 30p\n14:00 c · 15p\nTổng 1h45: 1 việc lớn, 2 việc nhỏ.");
     expect(dealOf([plan("a", at(0, 10)), plan("b", at(2, 10))], at(0, 20))).toBeUndefined();
+  });
+  it("lists the first four blocks one per line, an exam named as one, then how many more", () => {
+    const d = dealOf([plan("a", at(1, 8)), plan("b", at(1, 9), { fixed: "exam", effort: 120 }), plan("c", at(1, 11)), plan("d", at(1, 12)), plan("e", at(1, 13)), plan("f", at(1, 14))], at(0, 20));
+    expect(d?.body).toBe("08:00 a · 1h\n09:00 b · thi\n11:00 c · 1h\n12:00 d · 1h\nvà 2 việc nữa\nTổng 7h: 6 việc lớn.");
   });
   it("the note schedules under deal:tomorrow with the zen-deal category: see tomorrow, or a light re-plan", async () => {
     await pushDeal([plan("a", at(1, 10))], at(0, 20));
@@ -95,6 +99,6 @@ describe("night-before note", () => {
   it("counts only open, placed, non-deleted work, and a busy block only when the user made it", () => {
     const tmr = at(1, 10);
     const d = dealOf([plan("done", tmr, { doneAt: 1 }), plan("gone", tmr, { deletedAt: 1 }), plan("dlu", tmr, { fixed: "busy", source: "dlu" }), plan("mine", tmr, { fixed: "busy", effort: 30 })], at(0, 20));
-    expect(d).toMatchObject({ title: "Mai có 1 việc", body: "1 việc nhỏ, bắt đầu lúc 10:00." });
+    expect(d).toMatchObject({ title: "Mai có 1 việc", body: "10:00 mine · 30p\nTổng 30p: 1 việc nhỏ." });
   });
 });
