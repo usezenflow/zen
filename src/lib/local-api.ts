@@ -6,7 +6,13 @@ import type { Storage } from "@/server/prisma/store";
 import { campusRoutes } from "@/server/campus";
 import { readerRoutes } from "@/server/reader";
 import { migrateZen } from "@/server/migrate";
+import { PrepProcessor } from "@/server/prep/prep.service";
+import { marks } from "@/server/reader";
+import { prepMult } from "@/zen/lib/nlu/context";
 import { pushWidgets } from "@/zen/lib/widgets";
+
+// Exam prep sized to the student: a course they failed or scored low in gets more, one they did well in less.
+PrepProcessor.markMult = async (title) => prepMult(await marks())(title);
 
 /** Rows of every model in one table of `zenflow.db`. */
 export function sqliteStorage(name = "zenflow.db"): Storage {

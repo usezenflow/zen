@@ -58,6 +58,8 @@ export function prepSize(parent: {
   title: string;
   examFormat?: string | null;
   credits?: number | null;
+  /** zen: the student's own level in the course, from their marks (0.75 strong to 1.6 failed); 1 when unknown. */
+  mult?: number | null;
 }): PrepSize {
   const name = prepFormat(parent);
   const format = !name
@@ -66,7 +68,8 @@ export function prepSize(parent: {
       ? FORMATS[name]
       : REPORT_ASSIGNMENT;
   return {
-    workMinutes: format.perCredit * (parent.credits ?? DEFAULT_CREDITS),
+    workMinutes:
+      Math.round((format.perCredit * (parent.credits ?? DEFAULT_CREDITS) * Math.min(2, Math.max(0.5, parent.mult ?? 1))) / SIT_MIN) * SIT_MIN,
     maxSit: onGrid(format.maxSit),
     startDays: format.startDays,
   };

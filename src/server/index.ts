@@ -95,6 +95,10 @@ export class Server {
     await this.prisma.store.flush();
   }
 
+  private prepExams(): Promise<void> {
+    return this.serial(() => this.writer.queueExamPreps(LOCAL_USER_ID, new Date())).then(() => this.queue.drain()).catch(() => {});
+  }
+
   async handle(req: Request): Promise<Response> {
     const path = req.path.replace(/^\/api\/v\d+/, "").replace(/\?.*$/, "").replace(/\/+$/, "") || "/";
     for (const [method, re, run] of this.routes) {
@@ -102,6 +106,8 @@ export class Server {
       if (!m) continue;
       try {
         const data = await this.serial(async () => run({ user: await this.user(), body: req.body ?? {}, query: req.query ?? {}, p: m.slice(1).map(decodeURIComponent) }));
+        // zen: an exam the student typed gets prep too, as a synced one does
+        if (req.method.toUpperCase() !== "GET" && path.startsWith("/sessions")) void this.prepExams();
         void this.prisma.store.flush();
         return { status: 200, data: data && typeof data === "object" && "success" in data ? data : { success: true, data } };
       } catch (e) {

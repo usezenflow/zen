@@ -77,3 +77,23 @@ it("a missing session answers 404 and changes nothing", async () => {
   expect(res.status).toBe(404);
   expect(await s.prisma.session.count()).toBe(0);
 });
+
+it("an exam the student types gets prep, sized up for a course they did badly in", async () => {
+  const { PrepProcessor } = await import("./prep/prep.service");
+  const minutes = async (title: string) => {
+    s = await Server.open(memoryStorage());
+    await call("POST", "/sessions", { type: "EXAM", title, durationMinutes: 90, scheduledStartTime: "2026-10-20T01:00:00.000Z" });
+    for (let i = 0; i < 50 && !(await s.prisma.session.count({ where: { prepForSessionId: { not: null } } })); i++) await new Promise((r) => setTimeout(r, 10));
+    const preps = await s.prisma.session.findMany({ where: { prepForSessionId: { not: null }, deleted: false } });
+    return preps.reduce((n, p) => n + p.durationMinutes, 0);
+  };
+  try {
+    PrepProcessor.markMult = async (title) => (/Giải tích/.test(title) ? 1.6 : 0.75);
+    const weak = await minutes("Thi Giải tích");
+    const strong = await minutes("Thi Triết học");
+    expect(strong).toBeGreaterThan(0);
+    expect(weak).toBeGreaterThan(strong);
+  } finally {
+    PrepProcessor.markMult = async () => 1;
+  }
+});

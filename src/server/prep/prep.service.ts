@@ -28,6 +28,8 @@ export interface PrepParent {
   examFormat?: string | null;
   /** The section's credits; the default when unknown. */
   credits?: number | null;
+  /** zen: the student's own level in the course, from their marks; 1 when unknown. */
+  mult?: number | null;
 }
 
 export type PrepPlanOutcome =
@@ -312,6 +314,9 @@ export class PrepService {
 
 /** Consumer of the `prep-plan` queue. A parent that is gone, or no longer an exam or assignment, is dropped without an attempt. */
 export class PrepProcessor {
+  /** zen: how much prep a course needs for this student, from their marks. The app sets it (lib/local-api.ts); 1 elsewhere. */
+  static markMult: (title: string) => Promise<number> = async () => 1;
+
   private readonly logger = new Logger(PrepProcessor.name);
 
   constructor(
@@ -363,6 +368,7 @@ export class PrepProcessor {
       note: parent.note,
       lmsCourseId: parent.lmsCourseId,
       ...(await this.sectionOf(parent.scheduleStudyUnitId)),
+      ...(parent.type === "EXAM" ? { mult: await PrepProcessor.markMult(parent.title).catch(() => 1) } : {}),
     };
     const outcome = job.data.replan
       ? await this.prep.replanExam(user, { ...prep, id: parent.id }, new Date())
