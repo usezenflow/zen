@@ -1,5 +1,5 @@
 import { zonedDate, zonedNow } from "@/core";
-import type { IntegrationStatus, Session } from "@/shared";
+import type { IntegrationProvider, IntegrationStatus, Session } from "@/shared";
 import { addDays, differenceInCalendarDays, startOfDay, startOfMonth } from "date-fns";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -99,16 +99,16 @@ export default function HomeScreen() {
 	const [moved, setMoved] = useState<Set<string>>(() => new Set());
 	const [editing, setEditing] = useState<Session | null>(null);
 	const [preview, setPreview] = useState<Session[] | null>(null);
-	const [lms, setLms] = useState<IntegrationStatus | null>(null);
-	const [lmsLoaded, setLmsLoaded] = useState(false);
-	const [lmsOpen, setLmsOpen] = useState(false);
+	// null until the first read; a failed read prompts for nothing.
+	const [accounts, setAccounts] = useState<IntegrationStatus[] | null>(null);
+	const [connecting, setConnecting] = useState<IntegrationProvider | null>(null);
 
 	useEffect(() => {
 		listIntegrations()
-			.then((list) => setLms(list.find((i) => i.provider === "LMS") ?? null))
-			.catch(() => {})
-			.finally(() => setLmsLoaded(true));
+			.then(setAccounts)
+			.catch(() => setAccounts([]));
 	}, []);
+	const unlinked = (provider: IntegrationProvider) => accounts?.some((i) => i.provider === provider && !i.connected) ?? false;
 
 	// Stable by value: the hook refetches whenever these Dates change identity.
 	const monthMs = startOfMonth(selected).getTime();
@@ -207,7 +207,6 @@ export default function HomeScreen() {
 		}
 	};
 
-	const studentId = studentIdOf(user?.email);
 	const dayName = isToday ? t("Today") : dateKey(selected) === dateKey(addDays(today, 1)) ? t("Tomorrow") : wdm(selected);
 	const title = view === "month" ? t("Month {n}", { n: selected.getMonth() + 1 }) : dayName;
 	const saved = getCachedSavedAt(monthKey);
@@ -310,7 +309,19 @@ export default function HomeScreen() {
 					</Animated.View>
 				</GestureDetector>
 
-				{view === "week" && lmsLoaded && !lms?.connected ? (
+				{view === "week" && unlinked("PORTAL") ? (
+					<View className="mt-3">
+						<Banner
+							icon="book"
+							kind="lec"
+							title={t("Online not connected")}
+							body={t("Connect to see classes and exams")}
+							action={t("Connect Online")}
+							onAction={() => setConnecting("PORTAL")}
+						/>
+					</View>
+				) : null}
+				{view === "week" && unlinked("LMS") ? (
 					<View className="mt-3">
 						<Banner
 							icon="page"
@@ -318,7 +329,7 @@ export default function HomeScreen() {
 							title={t("LMS not connected")}
 							body={t("Connect to see due dates")}
 							action={t("Connect LMS")}
-							onAction={() => setLmsOpen(true)}
+							onAction={() => setConnecting("LMS")}
 						/>
 					</View>
 				) : null}
@@ -341,12 +352,13 @@ export default function HomeScreen() {
 					}}
 				/>
 			) : null}
-			{lmsOpen && studentId ? (
+			{connecting ? (
 				<LmsSheet
-					studentId={studentId}
-					onClose={() => setLmsOpen(false)}
+					provider={connecting}
+					studentId={studentIdOf(user?.email) ?? ""}
+					onClose={() => setConnecting(null)}
 					onConnected={(status) => {
-						setLms(status);
+						setAccounts((list) => (list ?? []).map((i) => (i.provider === status.provider ? status : i)));
 						toast(t("Connected"), "success");
 					}}
 				/>

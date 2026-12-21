@@ -5,14 +5,17 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { listIntegrations } from "@/api/integrations";
 import { listSessionsSpan } from "@/api/tasks";
 import { KoiMark } from "@/components/brand/koi";
 import { SpinKoi } from "@/components/brand/spin-koi";
 import { ErrorMark } from "@/components/brand/state-marks";
 import { ExamLine } from "@/components/home/exam-strip";
 import { T } from "@/components/home/t";
+import { Button } from "@/components/ui/button";
 import { DayHead } from "@/components/ui/panel";
 import { StateBlock } from "@/components/ui/state-block";
+import { Text } from "@/components/ui/text";
 import { BackHeader } from "@/components/ui/top-bar";
 import { useLanguage } from "@/hooks/use-language";
 import { useNow } from "@/hooks/use-now";
@@ -33,6 +36,13 @@ export default function ExamsScreen() {
 	const todayMs = today.getTime();
 	const [sessions, setSessions] = useState<Session[] | null>(null);
 	const [failed, setFailed] = useState(false);
+	// Exams come only from Online: without it the empty state says how to get them.
+	const [portal, setPortal] = useState(true);
+	useEffect(() => {
+		listIntegrations()
+			.then((list) => setPortal(list.some((i) => i.provider === "PORTAL" && i.connected)))
+			.catch(() => {});
+	}, []);
 
 	const load = useCallback(() => {
 		const day = new Date(todayMs);
@@ -89,8 +99,13 @@ export default function ExamsScreen() {
 								{t("No exams yet")}
 							</T>
 							<T v="meta" className="text-center">
-								{t("Exams show up here once synced")}
+								{t(portal ? "Exams show up here once synced" : "Connect Online to see your exams")}
 							</T>
+							{portal ? null : (
+								<Button onPress={() => router.push("/settings?focus=dlu" as never)}>
+									<Text>{t("Connect Online")}</Text>
+								</Button>
+							)}
 						</>
 					)}
 				</View>

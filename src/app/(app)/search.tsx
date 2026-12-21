@@ -37,6 +37,8 @@ import { isClosed } from "@/lib/session-complete";
 import { useColorScheme } from "@/lib/useColorScheme";
 
 const noop = () => {};
+/** Filter words `parse` reads, offered before the first search. */
+const TRY = ["search.try.exam", "search.try.due", "search.try.done"];
 
 /** Find a task, class or exam by name, a date or a status. Typed words are matched by the server on any date, after a pause. Filter cues (exam, due, done, repeat) run on the device over the last 60 days and the next 120. */
 export default function SearchScreen() {
@@ -190,16 +192,21 @@ export default function SearchScreen() {
 					</View>
 				</View>
 
-				{!typed && recent.length > 0 ? (
+				{typed ? null : (
 					<>
-						<DayHead name={t("Recent")} />
+						<DayHead name={t(recent.length ? "Recent" : "Try searching")} />
 						<Panel>
-							{recent.slice(0, 3).map((r) => (
-								<ListRow key={r} lead={<UiIcon name="later" size={24} color={ink} />} title={r} onPress={() => changeQuery(r)} />
+							{(recent.length ? recent.slice(0, 3) : TRY.map((k) => t(k))).map((r) => (
+								<ListRow
+									key={r}
+									lead={<UiIcon name={recent.length ? "later" : "search"} size={24} color={ink} />}
+									title={r}
+									onPress={() => changeQuery(r)}
+								/>
 							))}
 						</Panel>
 					</>
-				) : null}
+				)}
 
 				{typed && rows === null && !bad ? (
 					<View className="mt-8 items-center">
