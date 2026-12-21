@@ -29,11 +29,11 @@ No account. No sign-up. No cloud brain reading your life.
 
 **🎙️ Capture in a breath.** Hold to speak, type, share from any app, or point the camera at a notice or a schedule. Widgets on your home and lock screen show what's next and let you check it off without opening the app.
 
-**🔒 Private by construction.** Understanding and planning run on your phone. Nothing you write ever leaves it, only an anonymous daily count with no titles and no text.
+**🔒 Private by construction.** Understanding and planning run on your phone. Nothing you write ever leaves it. Once a day zen sends anonymous counts and times (a task made, kept, moved or done), never a title or a note. One switch in Settings stops it.
 
 **🤝 Honest.** zen tells you what it did and why: *"moved to 21:00 because your afternoon filled up."* It never pretends.
 
-**🪞 Mặt hồ, your reflection.** See the hours you do your best work, what zen has learned about you, and the rules you've given it, in plain words.
+**📚 Ready for exams.** Exams from your portal, and ones you type in, get revision time before them. Courses you scored low in get more, ones you aced get less. Marks and fees are one tap away in Settings.
 
 ## Works with the calendar you already have
 
@@ -54,7 +54,7 @@ zen checks for new versions itself and shows you what changed.
 
 ## For the curious
 
-zen is an Expo / React Native app with no backend for your data. Speech goes through the system recognizer, a rule reader with tiny static embeddings turns words into tasks, and a contextual bandit (LinUCB) learns which hours you actually keep. In a 30-day simulation the learned planner kept 58% of placements untouched, against 27% for a greedy scheduler ([ADR-0001](docs/adr/0001-local-first.md)). Those are simulated results, not field data.
+zen is [zenflow](https://github.com/usezenflow/zenflow) running entirely on the phone. zenflow's backend services run in-process over a local SQLite store. Its v9 steward, a contextual bandit (LinUCB), is ported to TypeScript and held to the Python by 395 recorded plans. Speech goes through the system recognizer, and a rule reader with tiny static embeddings turns words into tasks. Anonymous usage goes to a small Cloudflare worker ([sink/](sink/)) that shows zenflow's v9 measures. In a 30-day simulation the learned planner kept 58% of placements untouched, against 27% for a greedy scheduler ([ADR-0001](docs/adr/0001-local-first.md)). Those are simulated results, not field data.
 
 - [Architecture](docs/architecture/), with C4 diagrams
 - [Product](PRODUCT.md) · [Design](DESIGN.md) · [Mind and ears](docs/mind.md) · [Decisions](docs/adr/)
