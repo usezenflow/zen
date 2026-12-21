@@ -89,7 +89,7 @@ export function DayStrip({
 		);
 	};
 	return (
-		<View>
+		<View className="mt-3">
 			<View className="-mx-1.5 flex-row">
 				{WEEKDAYS.map((w) => (
 					<View key={w} className="flex-1 items-center">
