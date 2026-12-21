@@ -34,6 +34,7 @@ export class CampusSlowError extends Error {
 }
 
 const PORTAL = "https://portal-api.dlu.edu.vn";
+const PORTAL_ORIGIN = "https://online.dlu.edu.vn";
 const LMS = "https://lms.dlu.edu.vn";
 const TZ = "Asia/Ho_Chi_Minh";
 const LOGIN_ERROR_MARKERS = ["loginerror", "invalid login", "invalidlogin", "sai tên đăng nhập"];
@@ -75,6 +76,8 @@ function inTurn<T>(source: Source, run: () => Promise<T>): Promise<T> {
 async function timed(source: Source, url: string, init: RequestInit = {}) {
   // The LMS goes through expo/fetch: it alone honours `redirect: "manual"` and `credentials: "omit"`, which the cookie dance below needs.
   const go = (source === "lms" ? expoFetch : fetch) as typeof fetch;
+  // The portal gateway rejects requests without the web app's Origin.
+  if (source === "portal") init = { ...init, headers: { ...(init.headers as Record<string, string>), origin: PORTAL_ORIGIN } };
   const res = await inTurn(source, () => go(url, { ...init, signal: AbortSignal.timeout(15_000) })).catch(() => { throw new CampusSlowError(source); });
   await trace(source, init.method ?? "GET", url, res);
   if (res.status >= 500) throw new CampusSlowError(source);

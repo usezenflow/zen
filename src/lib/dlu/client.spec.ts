@@ -109,3 +109,14 @@ it("keeps the LMS session as long as the page's M.cfg sessiontimeout says, minus
     expect(r.sessions.lmsSession!.exp - Date.now()).toBeLessThanOrEqual(life * 60_000);
   }
 });
+
+it("sends the online portal's Origin on every portal request", async () => {
+  const origins: (string | undefined)[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes("portal-api")) origins.push((init?.headers as Record<string, string>)?.origin);
+    return url.includes("authpsc") ? res(200, JSON.stringify({ Token: "x" })) : res(200, "[]");
+  }));
+  await fetchExams(C, NOW, {});
+  expect(origins.length).toBeGreaterThan(1);
+  expect(new Set(origins)).toEqual(new Set(["https://online.dlu.edu.vn"]));
+});
