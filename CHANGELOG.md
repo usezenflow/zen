@@ -1,5 +1,21 @@
 # zen
 
+## 27.0.0
+
+### Major Changes
+
+- zen giờ chạy bộ xếp lịch của zenflow ngay trên điện thoại, không cần mạng hay máy chủ
+- Ôn thi cho cả kỳ thi tự luận, số buổi ôn tính theo điểm của chính bạn
+- Việc đang làm hiện trên màn hình khoá và Dynamic Island, đếm ngược đến lúc xong (iPhone)
+- Widget màn hình khoá theo giao diện mới, có thanh tiến độ khi việc đang chạy
+- Lịch nhắc kết nối Online bên cạnh LMS, lần đầu nhập mã sinh viên ngay trong app
+- Thẻ hồ sơ hiện tên và mã sinh viên sau khi kết nối Online
+- Tìm kiếm gợi ý lịch thi, hạn nộp, đã xong khi chưa gõ gì
+- Lịch thi trống có nút kết nối Online
+- Sửa lỗi hàng ngày trong tuần bị mất; vuốt sang để đổi tuần
+- Chữ nhỏ gọn hơn, lời trong app tự nhiên hơn
+- Số liệu ẩn danh chỉ đếm số lần và thời gian, không gửi chữ bạn gõ
+
 ## 26.2.6
 
 ### Patch Changes
