@@ -163,11 +163,11 @@ function ShareUsageRow() {
 	return (
 		<ListRow
 			lead={<TypeBadge kind="dnd" size="mid" icon="dnd" />}
-			title={t("Share anonymous usage")}
-			sub={t("Counts and times only, never what you write")}
+			title={t("Share anonymous stats")}
+			sub={t("Only counts and times, never what you type")}
 			right={
 				<Switch
-					accessibilityLabel={t("Share anonymous usage")}
+					accessibilityLabel={t("Share anonymous stats")}
 					checked={on !== false}
 					onCheckedChange={(next) => {
 						setOn(next);

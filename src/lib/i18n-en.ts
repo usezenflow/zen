@@ -65,5 +65,12 @@ export default {
 	"Drop {count} sessions#1": "Drop 1 session",
 	"rrule ends before the block starts": "Repeat ends before it starts",
 	"A range needs until": "Pick an end date",
+	"search.try.exam": "exam",
+	"search.try.due": "due",
+	"search.try.done": "done",
+	"Setting up your space": "Getting ready",
+	"Scores and GPA from the portal": "Scores and GPA",
+	"Credentials updated": "Password saved",
+	"Oops!": "Something broke",
 	"until is before the range starts": "End date is before the start",
 } as Record<string, string>;

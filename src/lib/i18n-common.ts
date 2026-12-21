@@ -1,5 +1,5 @@
 export default {
-	"{provider} synced": "Đã sync {provider}",
+	"{provider} synced": "Đã đồng bộ {provider}",
 	"Search...": "Tìm kiếm…",
 	"Dismiss notification": "Đóng thông báo",
 	"Show all notifications": "Xem hết thông báo",
