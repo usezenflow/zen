@@ -329,6 +329,8 @@ export default {
 	Marks: "Điểm",
 	"Scores and GPA from the portal": "Điểm từng môn và GPA trên cổng đào tạo",
 	Fees: "Học phí",
+	"Share anonymous usage": "Gửi số liệu ẩn danh",
+	"Counts and times only, never what you write": "Chỉ số đếm và giờ giấc, không bao giờ là nội dung bạn viết",
 	"Unsupported provider": "Không hỗ trợ tài khoản này",
 	"What you owe this term": "Số tiền còn phải đóng kỳ này",
 	"Try again.": "Thử lại.",

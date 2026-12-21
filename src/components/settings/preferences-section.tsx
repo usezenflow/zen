@@ -1,10 +1,12 @@
 import { DEFAULT_REMINDER_CHOICES, type DefaultReminderChoice } from "@/shared";
-import { type ReactNode, useMemo, useRef } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { updateBasicInfo } from "@/api/users";
 import { Sliders } from "@/components/Icons";
 import { OptionSheet, type OptionSheetHandle } from "@/components/settings/option-sheet";
 import { DayHead, ListRow, Panel } from "@/components/ui/panel";
 import { Switch } from "@/components/ui/switch";
+import { isOptedOut, setOptOut } from "@/server/telemetry";
+import { kvGet, kvSet } from "@/zen/lib/store";
 import { useToast } from "@/components/ui/toast";
 import { TypeBadge } from "@/components/ui/type-badge";
 import { useLanguage } from "@/hooks/use-language";
@@ -150,6 +152,33 @@ export function ReminderSection() {
 }
 
 /** Ứng dụng: the app version first, then language, voice language and timezone. */
+const statsKv = { get: kvGet, set: kvSet };
+
+/** Anonymous usage (server/telemetry.ts): counts and times, never a title or a note. On unless turned off. */
+function ShareUsageRow() {
+	const [on, setOn] = useState<boolean | null>(null);
+	useEffect(() => {
+		void isOptedOut(statsKv).then((off) => setOn(!off)).catch(() => setOn(true));
+	}, []);
+	return (
+		<ListRow
+			lead={<TypeBadge kind="dnd" size="mid" icon="dnd" />}
+			title={t("Share anonymous usage")}
+			sub={t("Counts and times only, never what you write")}
+			right={
+				<Switch
+					accessibilityLabel={t("Share anonymous usage")}
+					checked={on !== false}
+					onCheckedChange={(next) => {
+						setOn(next);
+						void setOptOut(statsKv, !next);
+					}}
+				/>
+			}
+		/>
+	);
+}
+
 export function AppSection({ version }: { version: ReactNode }) {
 	useLanguage();
 	const { prefs } = usePreferences();
@@ -177,6 +206,7 @@ export function AppSection({ version }: { version: ReactNode }) {
 					onPress={() => speechSheet.current?.open()}
 				/>
 				{timezone.row}
+				<ShareUsageRow />
 			</Panel>
 			{timezone.sheet}
 			<OptionSheet ref={languageSheet} title={t("Language")} options={LANGUAGES} value={prefs.language} onSelect={(language) => save({ language })} />
