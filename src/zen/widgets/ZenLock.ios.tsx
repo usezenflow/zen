@@ -1,28 +1,26 @@
 import { AccessoryWidgetBackground, Gauge, Text, VStack, ZStack } from "@expo/ui/swift-ui";
 import {
-  clipShape, containerBackground, font, foregroundStyle, frame, gaugeStyle, kerning, lineHeight, lineLimit, opacity, padding, widgetURL,
+  clipShape, containerBackground, font, foregroundStyle, frame, gaugeStyle, kerning, lineHeight, lineLimit, monospacedDigit, opacity, padding, widgetURL,
 } from "@expo/ui/swift-ui/modifiers";
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
 
 import type { WidgetData } from "./data";
 
-// Lock screen: monochrome, drawn by the system (vibrant). Inline: nearest exam. Circle: minutes to next. Rectangle: next.
+// Lock screen: monochrome, drawn by the system (vibrant), set in the app's Geist. Inline: nearest exam. Circle: minutes to next.
+// Rectangle: next, with the now card's bar while it runs.
 // shortcut: no koi mark before the inline line (an inline accessory draws only Text and an SF Symbol), upgrade with a template symbol image if needed.
 // shortcut: no bottom-right "tap to talk" lock control, expo-widgets 58 has no ControlWidget; upgrade when it ships one (or add a native target via a config plugin).
 const ZenLock = (p0: WidgetData, env: WidgetEnvironment) => {
   "widget";
   const p = p0 ?? ({ short: "", home: "zen:///", tomorrow: "" } as WidgetData);
-  const FACE = {
-    regular: "BeVietnamPro-Regular", medium: "BeVietnamPro-Medium", semibold: "BeVietnamPro-SemiBold",
-    title: "Lexend-Light", big: "Lexend-ExtraLight",
-  } as const;
-  const f = (size: number, face: keyof typeof FACE) => font({ family: FACE[face], size });
+  const f = (size: number, w: "Regular" | "Medium" | "SemiBold") => font({ family: `Geist-${w}`, size });
   const n = p.next;
+  const running = !!n && (n.ring ?? 0) > 0;
   const base = [containerBackground("clear", "widget"), widgetURL(n?.url ?? (p.home || "zen:///"))];
 
+  // iOS prints the date right before this line, so it carries only the news.
   if (env.widgetFamily === "accessoryInline") {
-    const tail = p.exam?.inline ?? n?.title;
-    return <Text modifiers={base}>{tail ? `${p.short ?? ""} · ${tail}` : p.short ?? ""}</Text>;
+    return <Text modifiers={base}>{p.exam?.inline ?? n?.title ?? p.short ?? ""}</Text>;
   }
 
   if (env.widgetFamily === "accessoryCircular") {
@@ -35,13 +33,13 @@ const ZenLock = (p0: WidgetData, env: WidgetEnvironment) => {
             modifiers={[gaugeStyle("circularCapacity"), foregroundStyle("#ffffff")]}
             currentValueLabel={
               <VStack spacing={-2}>
-                <Text modifiers={[f(18.5, "big"), kerning(-0.4)]}>{n.mins}</Text>
-                <Text modifiers={[f(11, "regular"), opacity(0.8)]}>{n.at}</Text>
+                <Text modifiers={[f(17, "SemiBold"), kerning(-0.3), monospacedDigit()]}>{n.mins}</Text>
+                <Text modifiers={[f(11, "Medium"), opacity(0.75), monospacedDigit()]}>{n.at}</Text>
               </VStack>
             }
           />
         ) : (
-          <Text modifiers={[f(17.5, "title"), kerning(-0.4), lineLimit(1)]}>{p.short ?? ""}</Text>
+          <Text modifiers={[f(16, "SemiBold"), kerning(-0.3), lineLimit(1)]}>{p.short ?? ""}</Text>
         )}
       </ZStack>
     );
@@ -50,9 +48,10 @@ const ZenLock = (p0: WidgetData, env: WidgetEnvironment) => {
   return (
     <ZStack alignment="leading" modifiers={base}>
       <AccessoryWidgetBackground modifiers={[clipShape("roundedRectangle", 17.5)]} />
-      <VStack alignment="leading" spacing={0} modifiers={[padding({ vertical: 10, horizontal: 13.75 }), frame({ maxWidth: Infinity, alignment: "leading" })]}>
-        <Text modifiers={[f(16.5, "title"), kerning(-0.35), lineHeight(21.5), lineLimit(1)]}>{n ? n.title : "Xong hết hôm nay"}</Text>
-        <Text modifiers={[f(14.5, "regular"), opacity(0.82), lineHeight(19.5), lineLimit(2)]}>{n ? n.rect : p.tomorrow || p.short || ""}</Text>
+      <VStack alignment="leading" spacing={2} modifiers={[padding({ vertical: 9, horizontal: 12 }), frame({ maxWidth: Infinity, alignment: "leading" })]}>
+        <Text modifiers={[f(16, "SemiBold"), kerning(-0.2), lineHeight(19), lineLimit(1)]}>{n ? n.title : "Xong hết hôm nay"}</Text>
+        <Text modifiers={[f(14, "Medium"), opacity(0.75), lineHeight(17), lineLimit(running ? 1 : 2), monospacedDigit()]}>{n ? n.rect : p.tomorrow || p.short || ""}</Text>
+        {running ? <Gauge value={Math.min(1, n.ring ?? 0)} modifiers={[gaugeStyle("linearCapacity"), padding({ top: 3 })]} /> : null}
       </VStack>
     </ZStack>
   );

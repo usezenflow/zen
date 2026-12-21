@@ -1,4 +1,4 @@
-// Bundles Be Vietnam Pro, Lexend, and widget art/logo assets into the iOS widget extension and Android drawables;
+// Bundles Geist (the lock screen and Live Activity), Be Vietnam Pro, Lexend, and widget art/logo assets into the iOS widget extension and Android drawables;
 // expo-font only adds fonts to the main app, and symbolic Asset Catalog / R.drawable images avoid per-entry UIImage/Bitmap decodes (skeletons).
 // List this plugin BEFORE "expo-widgets" in app.json: mods run in reverse order, and expo-widgets rewrites ios/ExpoWidgetsTarget.
 const fs = require("fs");
@@ -10,6 +10,9 @@ const { withDangerousMod, withXcodeProject } = require("expo/config-plugins");
 
 const TARGET = "ExpoWidgetsTarget";
 const FONTS = [
+  "Geist-Regular.ttf",
+  "Geist-Medium.ttf",
+  "Geist-SemiBold.ttf",
   "BeVietnamPro-Light.ttf",
   "BeVietnamPro-Regular.ttf",
   "BeVietnamPro-Medium.ttf",

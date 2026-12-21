@@ -2,6 +2,7 @@ import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 import { DONE, type WidgetData, type WidgetName } from "@/zen/widgets/data";
 import { USES, instants, slim, widgetData } from "@/zen/widgets/build";
+import { syncLive } from "@/zen/widgets/live";
 import { taskKindOf, type TaskKind } from "@/shared";
 import { localServer } from "@/lib/local-api";
 import type { Session } from "@/server/generated/prisma";
@@ -11,6 +12,7 @@ import type { Kind, Task } from "./types";
 const has = Platform.OS !== "web" && !!requireOptionalNativeModule("ExpoWidgets");
 const W: typeof import("expo-widgets") | undefined = has ? require("expo-widgets") : undefined; // eslint-disable-line @typescript-eslint/no-require-imports
 const widgets: typeof import("@/zen/widgets").widgets = has ? require("@/zen/widgets").widgets : {}; // eslint-disable-line @typescript-eslint/no-require-imports
+const liveActivity: typeof import("@/zen/widgets").live = has ? require("@/zen/widgets").live : undefined; // eslint-disable-line @typescript-eslint/no-require-imports
 
 const KIND: Record<TaskKind, Kind> = { STUDY: "study", EXAM_PREP: "study", WORK: "work", SOCIAL: "social", PERSONAL: "self" };
 const FIXED = { LECTURE: "lecture", EXAM: "exam", DND: "busy", HOLIDAY: "busy" } as const;
@@ -82,6 +84,8 @@ async function push() {
   if (any) { sent.delete("ZenToday"); onTicked?.(); }
   const tasks = await allTasks();
   const now = Date.now();
+  // Before the unchanged-tasks return: a block starts or ends with the same task list.
+  if (Platform.OS === "ios") await syncLive(liveActivity, tasks, now);
   const tasksSig = JSON.stringify([new Date(now).toDateString(), tasks.map(({ vec: _v, ...x }) => x)]);
   if (!any && tasksSig === lastTasks) return;
   const at = instants(tasks, now);

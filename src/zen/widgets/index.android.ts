@@ -8,3 +8,5 @@ import ZenToday from "./ZenToday.android";
 
 // ZenLock is a lock-screen accessory, iOS only.
 export const widgets: Partial<Record<WidgetName, Widget<WidgetData>>> = { ZenNext, ZenTalk, ZenScan, ZenExam, ZenToday };
+// Live Activities are iOS only.
+export const live: typeof import("./ZenLive.ios").default | undefined = undefined;
