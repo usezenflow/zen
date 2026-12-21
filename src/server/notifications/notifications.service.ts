@@ -24,7 +24,7 @@ import {
 const WITH_SESSION_TYPE = { session: { select: { type: true } } } as const;
 
 /** Row → wire shape: instants become ISO-8601 strings, absences become `null`. */
-function toNotificationDto(row: NotificationRow): NotificationDto {
+export function toNotificationDto(row: NotificationRow): NotificationDto {
   return {
     id: row.id,
     eventName: row.eventName,
@@ -75,16 +75,21 @@ function reviveNotification(raw: Record<string, unknown>): Notification {
  */
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
-  /** Each raised row, as the push used to carry it: the app shows it as a local notification and refreshes the inbox. */
-  static listeners = new Set<(event: string, row: Notification) => void>();
+  /** What the SSE stream carried: each raised row (the app shows it as a local notification and refreshes the inbox), the profile and sync steps. */
+  static listeners = new Set<(event: string, payload: unknown) => void>();
+
+  /** Tells every listener; a failing one never fails the caller. */
+  static emit(event: string, payload: unknown): void {
+    for (const l of NotificationsService.listeners) {
+      try { l(event, payload); } catch (err) { console.warn(`notification listener failed: ${(err as Error).message}`); }
+    }
+  }
 
   constructor(private readonly prisma: PrismaService) {}
 
   /** Announces a freshly created row. Never fails the caller, whose row is already stored. */
   notify(event: string, payload: Notification): void {
-    for (const l of NotificationsService.listeners) {
-      try { l(event, payload); } catch (err) { this.logger.warn(`listener failed: ${(err as Error).message}`); }
-    }
+    NotificationsService.emit(event, payload);
   }
 
   /** Writes a row. Unless `materializeSession` is false, it also creates the calendar session it points at. */

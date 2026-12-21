@@ -5,12 +5,12 @@
 // Run: STUB_CLASSIFY=1 node scripts/embed/run.mjs scripts/embed/none_eval.ts
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { frameOf } from "../../src/lib/nlu/frame.ts";
-import { read } from "../../src/lib/nlu/reader/reader.ts";
-import { NEGATIVES } from "../../src/lib/nlu/reader/eval/negatives.ts";
+import { frameOf } from "../../src/zen/lib/nlu/frame.ts";
+import { read } from "../../src/zen/lib/nlu/reader/reader.ts";
+import { NEGATIVES } from "../../src/zen/lib/nlu/reader/eval/negatives.ts";
 
 type Ref = { y: number; m: number; d: number; h: number; mi: number };
-const ev = (f: string) => fileURLToPath(new URL(`../../src/lib/nlu/reader/eval/${f}`, import.meta.url));
+const ev = (f: string) => fileURLToPath(new URL(`../../src/zen/lib/nlu/reader/eval/${f}`, import.meta.url));
 const REF: Ref = { y: 2026, m: 11, d: 16, h: 10, mi: 0 };
 
 const inputs: { text: string; ref: Ref }[] = [];

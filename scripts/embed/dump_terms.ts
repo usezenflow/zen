@@ -3,9 +3,9 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EN_WORDS } from "../../src/lib/nlu/reader/en.ts";
-import { TELEX_TERMS } from "../../src/lib/nlu/reader/telex.ts";
-import { fold } from "../../src/lib/nlu/reader/fold.ts";
+import { EN_WORDS } from "../../src/zen/lib/nlu/reader/en.ts";
+import { TELEX_TERMS } from "../../src/zen/lib/nlu/reader/telex.ts";
+import { fold } from "../../src/zen/lib/nlu/reader/fold.ts";
 
 const out = fileURLToPath(new URL("build", import.meta.url));
 writeFileSync(join(out, "en_terms.json"), JSON.stringify({ en: [...EN_WORDS], telex: [...TELEX_TERMS] }, null, 1));

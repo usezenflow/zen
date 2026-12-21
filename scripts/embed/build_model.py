@@ -1,5 +1,5 @@
 """Step 3-4: PCA-distil the teacher vectors to D dims, add rank-based SIF weights, quantise to int8, and learn a
-char-trigram table for words outside the vocabulary. Writes src/lib/nlu/model/embed.json.
+char-trigram table for words outside the vocabulary. Writes src/zen/lib/nlu/model/embed.json.
 
 Usage: python -I scripts/embed/build_model.py [D]   (default 96: the largest D that fits 3 MB at this vocabulary)
 """
@@ -15,7 +15,7 @@ from sklearn.linear_model import Ridge
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = Path(__file__).parent / "build"
-OUT = ROOT / "src/lib/nlu/model/embed.json"
+OUT = ROOT / "src/zen/lib/nlu/model/embed.json"
 D = int(sys.argv[1]) if len(sys.argv) > 1 else 96
 B = 2048  # trigram buckets
 SIF_A = 1e-3  # SIF smoothing constant: weight a / (a + p(rank))
@@ -23,7 +23,7 @@ TRI_ALPHA = 1.0  # ridge strength for the trigram table
 
 
 def fnv_bucket(s: str) -> int:
-    # Same hash as src/lib/nlu/embed.ts (bucket): FNV-1a over UTF-16 code units, folded into B buckets.
+    # Same hash as src/zen/lib/nlu/embed.ts (bucket): FNV-1a over UTF-16 code units, folded into B buckets.
     h = 0x811C9DC5
     data = s.encode("utf-16-le")
     for i in range(0, len(data), 2):

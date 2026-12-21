@@ -8,5 +8,5 @@ const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 export default defineConfig({
   resolve: { alias: [{ find: /^@\/assets\//, replacement: at("./assets/") }, { find: /^@\//, replacement: at("./src/") }] },
   define: { __DEV__: "false" },
-  test: { exclude: [...configDefaults.exclude, "**/*.ui.test.tsx", ".claude/**"], ...(process.env.CI ? { testTimeout: 0 } : { testTimeout: 20_000 }) },
+  test: { setupFiles: ["./src/test/vitest.setup.ts"], exclude: [...configDefaults.exclude, "**/*.ui.test.tsx", ".claude/**"], ...(process.env.CI ? { testTimeout: 0 } : { testTimeout: 20_000 }) },
 });

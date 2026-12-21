@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { embed } from "../../src/lib/nlu/embed.ts";
+import { embed } from "../../src/zen/lib/nlu/embed.ts";
 import { noised } from "./noise.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));

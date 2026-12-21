@@ -1,4 +1,4 @@
-"""Python port of src/lib/nlu/reader/fold.ts: NFKC, lowercase, NFD, drop marks, d-stroke to d, per character."""
+"""Python port of src/zen/lib/nlu/reader/fold.ts: NFKC, lowercase, NFD, drop marks, d-stroke to d, per character."""
 import unicodedata
 
 

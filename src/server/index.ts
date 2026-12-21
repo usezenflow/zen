@@ -25,8 +25,8 @@ export const LOCAL_USER_ID = "local";
 
 export interface Request { method: string; path: string; body?: any; query?: Record<string, any> } // eslint-disable-line @typescript-eslint/no-explicit-any
 export interface Response { status: number; data: unknown }
-type Ctx = { user: User; body: any; query: Record<string, any>; p: string[] }; // eslint-disable-line @typescript-eslint/no-explicit-any
-type Route = [method: string, path: RegExp, run: (c: Ctx) => Promise<unknown>];
+export type Ctx = { user: User; body: any; query: Record<string, any>; p: string[] }; // eslint-disable-line @typescript-eslint/no-explicit-any
+export type Route = [method: string, path: RegExp, run: (c: Ctx) => Promise<unknown>];
 
 /** Extra routes other modules add (campus accounts, reader). */
 export type Extension = (s: Server) => Route[];

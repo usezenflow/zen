@@ -181,7 +181,7 @@ export class SessionWriterService {
     this.notifications.notify(NotificationEvent.NEW_SESSION, row);
   }
 
-  private async softDeleteSessions(
+  async softDeleteSessions(
     userId: string,
     source: Source,
     gone: readonly {

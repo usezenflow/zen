@@ -1,5 +1,5 @@
 // Just what the embed scripts and the eval test use of Node: no @types/node in this project (same approach as
-// src/lib/nlu/reader/eval/node.d.ts).
+// src/zen/lib/nlu/reader/eval/node.d.ts).
 declare module "node:fs" {
   export function readFileSync(path: string | URL, enc: string): string;
   export function writeFileSync(path: string | URL, data: string): void;

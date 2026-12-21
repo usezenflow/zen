@@ -1,5 +1,5 @@
 import type { Task } from "./types";
-import { dueOf } from "../planner/features";
+import { dueOf } from "./kinds";
 
 const HOUR_MS = 3600_000;
 const dayStart = (ms: number) => new Date(new Date(ms).setHours(0, 0, 0, 0)).getTime();

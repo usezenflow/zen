@@ -1,0 +1,105 @@
+import { BlurView } from "expo-blur";
+import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SaveRow } from "@/components/home/edit-bar";
+import { T } from "@/components/home/t";
+import { UiIcon, type UiIconName } from "@/components/Icons";
+import { Glass } from "@/components/ui/glass";
+import { DayHead, ListRow, Panel } from "@/components/ui/panel";
+import { TypeBadge } from "@/components/ui/type-badge";
+import type { MovedLine } from "@/hooks/use-edit-state";
+import type { Change } from "@/lib/home/edit-diff";
+import { t } from "@/lib/i18n";
+import { token } from "@/lib/palette/theme";
+import { useColorScheme } from "@/lib/useColorScheme";
+
+const FIELD: Record<Change["field"] | "repeat", UiIconName> = { when: "week", due: "later", repeat: "repeat" };
+
+/** The strike-through of an old value, in the muted ink. */
+function Was({ children }: { children: string }) {
+	return (
+		<T v="meta" style={{ textDecorationLine: "line-through" }}>
+			{children}
+		</T>
+	);
+}
+
+/** Every change the line made: the session's fields at their new values, then each task that moves with it. */
+export function EditReview({
+	title,
+	changes,
+	repeat,
+	moved,
+	onBack,
+	onDiscard,
+	onSave,
+	loading,
+}: {
+	title: string;
+	changes: Change[];
+	repeat: string | null;
+	moved: MovedLine[];
+	onBack: () => void;
+	onDiscard: () => void;
+	onSave: () => void;
+	loading?: "preview" | "save" | null;
+}) {
+	const dark = useColorScheme().isDarkColorScheme;
+	const insets = useSafeAreaInsets();
+	const mine = [...changes.map((c) => ({ field: c.field, now: c.now, was: c.was })), ...(repeat ? [{ field: "repeat" as const, now: repeat, was: null }] : [])];
+	const disc = (name: UiIconName) => (
+		<View style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: token(dark, "btn") }}>
+			<UiIcon name={name} size={22} color={token(dark, "foreground")} />
+		</View>
+	);
+	return (
+		<Modal transparent animationType="fade" onRequestClose={onBack}>
+			<View testID="edit.reviewScreen" style={{ flex: 1, paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 30 }}>
+				<BlurView intensity={22} tint={dark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
+				<View style={[StyleSheet.absoluteFill, { backgroundColor: token(dark, "dim") }]} />
+				<View style={{ minHeight: 60, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+					<Pressable
+						testID="edit.back"
+						accessibilityRole="button"
+						accessibilityLabel={t("Back")}
+						onPress={onBack}
+						style={{ width: 56, height: 56, alignItems: "center", justifyContent: "center" }}
+					>
+						<UiIcon name="left" size={26} color={token(dark, "foreground")} />
+					</Pressable>
+					<T v="t2">{t("{count} changes", { count: mine.length + moved.length })}</T>
+					<View style={{ width: 56 }} />
+				</View>
+				<ScrollView style={{ flex: 1, marginTop: 16 }} showsVerticalScrollIndicator={false}>
+					<DayHead name={title} />
+					<Panel>
+						{mine.map((r) => (
+							<ListRow key={r.field} testID={`edit.change.${r.field}`} lead={disc(FIELD[r.field])} title={r.now} sub={r.was ? <Was>{r.was}</Was> : undefined} />
+						))}
+					</Panel>
+					{moved.length ? (
+						<>
+							<DayHead name={t("Moved with it")} />
+							<Panel>
+								{moved.map((m) => (
+									<ListRow
+										key={m.id}
+										testID={`edit.moved.${m.id}`}
+										lead={<TypeBadge kind={m.kind} size="mid" />}
+										title={m.title}
+										right={
+											<T>
+												<T style={{ textDecorationLine: "line-through" }}>{m.from}</T> <T w="bold">{m.to}</T>
+											</T>
+										}
+									/>
+								))}
+							</Panel>
+						</>
+					) : null}
+				</ScrollView>
+				<SaveRow review onDiscard={onDiscard} onSave={onSave} loading={loading} />
+			</View>
+		</Modal>
+	);
+}

@@ -10,7 +10,8 @@
       "bundleIdentifier": "com.alpha.zen",
       "icon": {
         "light": "./assets/images/icon.png",
-        "dark": "./assets/images/icon-dark.png"
+        "dark": "./assets/images/icon-dark.png",
+        "tinted": "./assets/images/icon-tinted.png"
       },
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -18,10 +19,9 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#f4f3ef",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundImage": "./assets/images/adaptive-bg.png",
+        "monochromeImage": "./assets/images/adaptive-mono.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -29,7 +29,8 @@
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
-      "package": "com.alpha.zen"
+      "package": "com.alpha.zen",
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "output": "single",
@@ -40,9 +41,13 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#f4f3ef",
+          "image": "./assets/images/splash.png",
+          "resizeMode": "cover",
+          "enableFullScreenImage_legacy": true,
+          "backgroundColor": "#F5F3EE",
           "dark": {
-            "backgroundColor": "#04070d"
+            "image": "./assets/images/splash-dark.png",
+            "backgroundColor": "#141413"
           }
         }
       ],
@@ -54,11 +59,20 @@
           "ios": {
             "enabled": true,
             "appGroupId": "group.com.alpha.zen",
-            "activationRule": { "supportsText": true, "supportsWebUrlWithMaxCount": 1, "supportsImageWithMaxCount": 1, "supportsFileWithMaxCount": 1 }
+            "activationRule": {
+              "supportsText": true,
+              "supportsWebUrlWithMaxCount": 1,
+              "supportsImageWithMaxCount": 1,
+              "supportsFileWithMaxCount": 1
+            }
           },
           "android": {
             "enabled": true,
-            "singleShareMimeTypes": ["text/*", "image/*", "application/pdf"],
+            "singleShareMimeTypes": [
+              "text/*",
+              "image/*",
+              "application/pdf"
+            ],
             "multipleShareMimeTypes": []
           }
         }
@@ -66,7 +80,13 @@
       "expo-background-task",
       [
         "expo-build-properties",
-        { "android": { "minSdkVersion": 26, "enableMinifyInReleaseBuilds": true, "enableShrinkResourcesInReleaseBuilds": true } }
+        {
+          "android": {
+            "minSdkVersion": 26,
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
       ],
       [
         "expo-speech-recognition",
@@ -124,7 +144,7 @@
                   "systemSmall"
                 ],
                 "contentMarginsDisabled": true,
-                "initialLayout": "src/widgets/ZenNext.ios.tsx"
+                "initialLayout": "src/zen/widgets/ZenNext.ios.tsx"
               },
               "android": {
                 "targetCellWidth": 2,
@@ -132,7 +152,7 @@
                 "minWidth": 110,
                 "minHeight": 110,
                 "resizeMode": "none",
-                "initialLayout": "src/widgets/ZenNext.android.tsx"
+                "initialLayout": "src/zen/widgets/ZenNext.android.tsx"
               }
             },
             {
@@ -144,7 +164,7 @@
                   "systemSmall"
                 ],
                 "contentMarginsDisabled": true,
-                "initialLayout": "src/widgets/ZenTalk.ios.tsx"
+                "initialLayout": "src/zen/widgets/ZenTalk.ios.tsx"
               },
               "android": {
                 "targetCellWidth": 2,
@@ -152,7 +172,7 @@
                 "minWidth": 110,
                 "minHeight": 110,
                 "resizeMode": "none",
-                "initialLayout": "src/widgets/ZenTalk.android.tsx"
+                "initialLayout": "src/zen/widgets/ZenTalk.android.tsx"
               }
             },
             {
@@ -164,7 +184,7 @@
                   "systemSmall"
                 ],
                 "contentMarginsDisabled": true,
-                "initialLayout": "src/widgets/ZenScan.ios.tsx"
+                "initialLayout": "src/zen/widgets/ZenScan.ios.tsx"
               },
               "android": {
                 "targetCellWidth": 2,
@@ -172,7 +192,7 @@
                 "minWidth": 110,
                 "minHeight": 110,
                 "resizeMode": "none",
-                "initialLayout": "src/widgets/ZenScan.android.tsx"
+                "initialLayout": "src/zen/widgets/ZenScan.android.tsx"
               }
             },
             {
@@ -184,7 +204,7 @@
                   "systemSmall"
                 ],
                 "contentMarginsDisabled": true,
-                "initialLayout": "src/widgets/ZenExam.ios.tsx"
+                "initialLayout": "src/zen/widgets/ZenExam.ios.tsx"
               },
               "android": {
                 "targetCellWidth": 2,
@@ -192,7 +212,7 @@
                 "minWidth": 110,
                 "minHeight": 110,
                 "resizeMode": "none",
-                "initialLayout": "src/widgets/ZenExam.android.tsx"
+                "initialLayout": "src/zen/widgets/ZenExam.android.tsx"
               }
             },
             {
@@ -204,7 +224,7 @@
                   "systemMedium"
                 ],
                 "contentMarginsDisabled": true,
-                "initialLayout": "src/widgets/ZenToday.ios.tsx"
+                "initialLayout": "src/zen/widgets/ZenToday.ios.tsx"
               },
               "android": {
                 "targetCellWidth": 4,
@@ -212,7 +232,7 @@
                 "minWidth": 250,
                 "minHeight": 110,
                 "resizeMode": "vertical",
-                "initialLayout": "src/widgets/ZenToday.android.tsx"
+                "initialLayout": "src/zen/widgets/ZenToday.android.tsx"
               }
             },
             {
@@ -226,7 +246,7 @@
                   "accessoryInline"
                 ],
                 "contentMarginsDisabled": true,
-                "initialLayout": "src/widgets/ZenLock.ios.tsx"
+                "initialLayout": "src/zen/widgets/ZenLock.ios.tsx"
               },
               "android": null
             }
@@ -241,13 +261,23 @@
           "microphonePermission": "zen dùng micro để bạn nói lịch của mình."
         }
       ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "zen ghi lịch của bạn vào ứng dụng Lịch trên máy.",
+          "remindersPermission": false
+        }
+      ],
       "expo-asset",
       "expo-app-intents"
     ],
     "experiments": {
       "typedRoutes": true,
-      "reactCompiler": true,
-      "inlineModules": { "watchedDirectories": ["app-intents"] }
+      "inlineModules": {
+        "watchedDirectories": [
+          "app-intents"
+        ]
+      }
     }
   }
 }

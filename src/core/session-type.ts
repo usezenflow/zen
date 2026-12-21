@@ -1,0 +1,92 @@
+import type { SessionType } from "@/shared";
+import { differenceInCalendarDays, format } from "date-fns";
+import { SESSION_TONE_CLASSES, SESSION_TYPE_TONE } from "./palette";
+import { zonedDate } from "./tz";
+
+/**
+ * Per-session-type presentation — human label and Tailwind tint classes, keyed
+ * by the raw {@link SessionType} (not the derived `SessionCardState`, so a
+ * conflicting `TASK` still reads as a Plan). Classes come from
+ * {@link SESSION_TONE_CLASSES} so a badge, a stripe and a month pill agree.
+ * Per-type icons live in each app's `session-type-badge` component (they pull
+ * in a platform icon set this RN-and-DOM-free module must not).
+ */
+export interface SessionTypeMeta {
+  label: string;
+  /** `bg` + `border` for the badge chip. */
+  badgeClass: string;
+  /** Text + icon colour, paired with {@link badgeClass}. */
+  textClass: string;
+  /** Solid (non-alpha) fill for a small indicator dot. */
+  dotClass: string;
+}
+
+const meta = (label: string, type: SessionType): SessionTypeMeta => {
+  const c = SESSION_TONE_CLASSES[SESSION_TYPE_TONE[type]];
+  return { label, badgeClass: c.badge, textClass: c.text, dotClass: c.dot };
+};
+
+export const SESSION_TYPE_META: Record<SessionType, SessionTypeMeta> = {
+  TASK: meta("Plan", "TASK"),
+  ASSIGNMENT: meta("Assignment", "ASSIGNMENT"),
+  EXAM: meta("Exam", "EXAM"),
+  LECTURE: meta("Lecture", "LECTURE"),
+  DND: meta("Busy", "DND"),
+  HOLIDAY: meta("Holiday", "HOLIDAY"),
+};
+
+/** Canonical display order for a set of session types — insertion order of
+ * {@link SESSION_TYPE_META}, so dots/badges land consistently regardless of the
+ * order the API returned the underlying sessions in. */
+export const SESSION_TYPE_ORDER = Object.keys(
+  SESSION_TYPE_META,
+) as SessionType[];
+
+/**
+ * A deadline label that always carries the date. Near-term deadlines read
+ * `due today 9:00 AM` / `due tomorrow 9:00 AM`; anything else is
+ * `due Mar 4, 9:00 AM`, with the year appended only when it differs from the
+ * current one. All comparisons are in the user's timezone.
+ */
+export function formatDeadlineLabel(
+  deadlineISO: string,
+  tz: string,
+  now: Date = new Date(),
+): string {
+  const due = zonedDate(deadlineISO, tz);
+  const today = zonedDate(now, tz);
+  const time = format(due, "h:mm a");
+  const dayDiff = differenceInCalendarDays(due, today);
+
+  if (dayDiff === 0) return `due today ${time}`;
+  if (dayDiff === 1) return `due tomorrow ${time}`;
+
+  const datePart =
+    due.getFullYear() === today.getFullYear()
+      ? format(due, "MMM d")
+      : format(due, "MMM d yyyy");
+  return `due ${datePart}, ${time}`;
+}
+
+/**
+ * A terse deadline label for the inline "due" chip on a scheduled block. `ref`
+ * is the day the chip is shown against (the block's start), so the label reads
+ * relative to where it's rendered, not wall-clock now: same day → `3:00 PM`;
+ * +1 day → `tomorrow`; this year → `Mar 4`; other year → `Mar 4 2027`. A
+ * past-deadline block never reaches this — the caller shows a "late" chip.
+ */
+export function formatDeadlineShort(
+  deadlineISO: string,
+  tz: string,
+  ref: Date = new Date(),
+): string {
+  const due = zonedDate(deadlineISO, tz);
+  const anchor = zonedDate(ref, tz);
+  const dayDiff = differenceInCalendarDays(due, anchor);
+
+  if (dayDiff === 0) return format(due, "h:mm a");
+  if (dayDiff === 1) return "tomorrow";
+  return due.getFullYear() === anchor.getFullYear()
+    ? format(due, "MMM d")
+    : format(due, "MMM d yyyy");
+}

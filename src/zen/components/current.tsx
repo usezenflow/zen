@@ -2,8 +2,8 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import { BlendMode, Canvas, createPicture, PaintStyle, Picture, Skia, TileMode, vec, type SkCanvas } from "@shopify/react-native-skia";
 import { useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, type SharedValue } from "react-native-reanimated";
-import { covered, scrolling } from "@/components/art";
-import { HUE, useTheme, type TypeName } from "@/lib/theme";
+import { covered, scrolling } from "@/zen/components/art";
+import { HUE, useTheme, type TypeName } from "@/zen/lib/theme";
 
 // The current (mockups/currents.js art/paint): a seeded set of lines along one slow river behind an art surface.
 // Ink water marbles the lines in the task's hue with a few ink threads; Night current adds bioluminescent dots that flow

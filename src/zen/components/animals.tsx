@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo } from "react";
 import Animated, { Easing, useAnimatedProps, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming, type SharedValue } from "react-native-reanimated";
 import Svg, { Circle, G, Path } from "react-native-svg";
-import { EASE } from "@/components/tap";
-import { useTheme } from "@/lib/theme";
+import { EASE } from "@/zen/components/tap";
+import { useTheme } from "@/zen/lib/theme";
 
 // The six animal marks of mockups/currents.js (MARKS), each in a 100 box. The Z serpent is the logo; the other five are app states:
 // coil = loading, wake = thinking, swallow = all done, surface = empty, flock = offline or failed. Koi orange is the one warm thing.

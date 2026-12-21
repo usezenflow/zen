@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react-native";
 import { processColor } from "react-native";
 import { artOf, Logo, TypeArt } from "./art";
-import { task } from "../../test/factories";
+import { task } from "../../../test/factories";
 
 type J = { type: string; props: Record<string, any>; children: unknown[] | null };
 const nodes = (j: unknown): J[] => (!j || typeof j === "string" ? [] : Array.isArray(j) ? j.flatMap(nodes) : [j as J, ...nodes((j as J).children)]);

@@ -4,7 +4,7 @@ import { artOf } from "../lib/art";
 import { t } from "../lib/i18n";
 import type { Task } from "../lib/types";
 import { when } from "../lib/when";
-import { typeOf } from "../planner/policy";
+import { typeOf } from "../lib/kinds";
 import { pickNow } from "../lib/now";
 import type { ArtType, WidgetData, WidgetName, WRow } from "./data";
 // The widget art files exist for the base types only: a prep shows the art of the exam or assignment it prepares for.
@@ -12,7 +12,7 @@ import type { ArtType, WidgetData, WidgetName, WRow } from "./data";
 const widgetArt = (t: Parameters<typeof artOf>[0]): ArtType => { const a = artOf(t); return a === "exam_prep" ? "exam" : a === "assignment_prep" ? "assignment" : a as ArtType; };
 
 const MIN = 60_000, DAY = 86_400_000, ROWS = 3;
-const url = (id: string) => `zen:///task/${encodeURIComponent(id)}`; // a sitting id holds "#", a fragment if left bare
+const url = (id: string) => `zen:///?open=${encodeURIComponent(id)}`; // opens the session on the calendar, as a notification tap does
 
 // A timeline calls widgetData ~150 times on one task list; shown() and its sort ran ~10 times per call over every row (seconds on Hermes).
 const memo = new WeakMap<Task[], Task[]>();

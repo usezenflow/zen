@@ -166,9 +166,9 @@ it("maps task kinds and fixed types onto the mobile app's art palettes", () => {
 
 // The widget bundles cannot import theme.ts, so each keeps a copy of the app's card colours (a, b, d); this keeps the copies from drifting.
 it("widget card palettes match the app's art", () => {
-  const theme = readFileSync("src/lib/theme.ts", "utf8");
+  const theme = readFileSync("src/zen/lib/theme.ts", "utf8");
   for (const f of ["ZenToday", "ZenNext"]) {
-    const src = readFileSync(`src/widgets/${f}.ios.tsx`, "utf8");
+    const src = readFileSync(`src/zen/widgets/${f}.ios.tsx`, "utf8");
     for (const k of ["plan", "lecture", "exam", "assignment", "night", "clay"]) {
       const m = theme.match(new RegExp(`\\b${k}: \\{ a: "(#\\w+)", b: "(#\\w+)", c: "#\\w+", d: "(#\\w+)" \\}`))!;
       expect(src).toContain(`${k}: ["${m[1]}", "${m[2]}", "${m[3]}"]`);

@@ -2,8 +2,8 @@ import { memo, useEffect, useId, useMemo, useState } from "react";
 import { View } from "react-native";
 import Animated, { cancelAnimation, Easing, makeMutable, useAnimatedProps, useAnimatedReaction, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from "react-native-reanimated";
 import Svg, { Defs, G, LinearGradient, Mask, Path, RadialGradient, Rect, Stop } from "react-native-svg";
-import { Mark } from "@/components/animals";
-import { useTheme, type TypeName } from "@/lib/theme";
+import { Mark } from "@/zen/components/animals";
+import { useTheme, type TypeName } from "@/zen/lib/theme";
 import { artOf, seedOf } from "../lib/art";
 
 const AG = Animated.createAnimatedComponent(G);

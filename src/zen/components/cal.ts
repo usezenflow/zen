@@ -1,4 +1,4 @@
-import type { Rule, Task } from "@/lib/types";
+import type { Rule, Task } from "@/zen/lib/types";
 
 export const DAY = 86400_000;
 export const startOfDay = (ms: number) => new Date(ms).setHours(0, 0, 0, 0);

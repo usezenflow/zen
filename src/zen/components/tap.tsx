@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, interpolateColor, Keyframe, LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { motion } from "@/lib/theme";
+import { motion } from "@/zen/lib/theme";
 
 /** The one motion curve: a quick ease-out, no overshoot. */
 export const EASE = Easing.bezier(0.25, 1, 0.5, 1);

@@ -2,15 +2,15 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { Current } from "@/components/current";
-import { RestCard } from "@/components/day";
-import { PartHead } from "@/components/parthead";
-import { fadeIn, Tap, EASE } from "@/components/tap";
-import { loadCreds, owed, payUrl, type PortalFeeRow } from "@/lib/dlu";
-import { nextFeeMonth } from "@/lib/dlu/season";
-import { t } from "@/lib/i18n";
-import { ask, getFeeRows, vnd } from "@/lib/sync";
-import { useTheme, space, ff, fd } from "@/lib/theme";
+import { Current } from "@/zen/components/current";
+import { RestCard } from "@/zen/components/restcard";
+import { PartHead } from "@/zen/components/parthead";
+import { fadeIn, Tap, EASE } from "@/zen/components/tap";
+import { loadCreds, owed, payUrl, type PortalFeeRow } from "@/zen/lib/dlu";
+import { nextFeeMonth } from "@/zen/lib/dlu/season";
+import { t } from "@/zen/lib/i18n";
+import { ask, getFeeRows, vnd } from "@/zen/lib/sync";
+import { useTheme, space, ff, fd } from "@/zen/lib/theme";
 
 const left = (r: PortalFeeRow) => Math.max(0, r.ConNo ?? 0, r.PaidLeft ?? 0);
 // "Mẫu thiết kế [3.0 tc] " → the name, and 3 credits for the small line

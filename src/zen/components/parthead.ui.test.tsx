@@ -2,15 +2,15 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react-nativ
 import { router } from "expo-router";
 import { delay, http, HttpResponse } from "msw";
 import { PartHead } from "./parthead";
-import { t } from "@/lib/i18n";
-import { saveCreds } from "@/lib/dlu/creds";
-import { _reset as resetQueue } from "@/lib/queue";
-import { kvGet, kvSet } from "@/lib/store";
-import { when } from "@/lib/when";
-import { calls, server } from "../../test/msw/server";
-import { feeRows, STUDENT } from "../../test/msw/fixtures";
-import { portalSlow, portalWrong } from "../../test/msw/scenarios";
-import { NOW } from "../../test/now";
+import { t } from "@/zen/lib/i18n";
+import { saveCreds } from "@/zen/lib/dlu/creds";
+import { _reset as resetQueue } from "@/zen/lib/queue";
+import { kvGet, kvSet } from "@/zen/lib/store";
+import { when } from "@/zen/lib/when";
+import { calls, server } from "../../../test/msw/server";
+import { feeRows, STUDENT } from "../../../test/msw/fixtures";
+import { portalSlow, portalWrong } from "../../../test/msw/scenarios";
+import { NOW } from "../../../test/now";
 
 jest.mock("expo-router", () => ({ router: { back: jest.fn(), push: jest.fn() } }));
 

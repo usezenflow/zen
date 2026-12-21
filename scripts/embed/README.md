@@ -2,10 +2,10 @@
 
 Build-time only. Nothing here runs in the app. The output is two files the app imports:
 
-- `src/lib/nlu/model/embed.json`: the static embedding (vocabulary, int8 PCA rows, weights, trigram table). 2.85 MB.
-- `src/lib/nlu/model/heads.json`: the logistic-regression heads over `embed()` (31 task classes plus `none`), the threshold and the domain of each class. 34 KB.
+- `src/zen/lib/nlu/model/embed.json`: the static embedding (vocabulary, int8 PCA rows, weights, trigram table). 2.85 MB.
+- `src/zen/lib/nlu/model/heads.json`: the logistic-regression heads over `embed()` (31 task classes plus `none`), the threshold and the domain of each class. 34 KB.
 
-Runtime: `src/lib/nlu/embed.ts` (`embed`, `cos`) and `src/lib/nlu/classify.ts` (`classify`). Pure TS, no dependencies.
+Runtime: `src/zen/lib/nlu/embed.ts` (`embed`, `cos`) and `src/zen/lib/nlu/classify.ts` (`classify`). Pure TS, no dependencies.
 
 ## Rebuild
 
@@ -21,7 +21,7 @@ STUB_CLASSIFY=1 node scripts/embed/run.mjs scripts/embed/none_eval.ts   # NONE t
 node scripts/embed/run.mjs scripts/embed/gen.ts            # build/train.jsonl (training phrasings + variants + NONE)
 node scripts/embed/run.mjs scripts/embed/features.ts       # build/features.json, via the runtime embed()
 <venv>/bin/python -I scripts/embed/train_heads.py          # heads.json, threshold
-pnpm exec vitest run src/lib/nlu/embed.test.ts src/lib/nlu/classify.eval.test.ts
+pnpm exec vitest run src/zen/lib/nlu/embed.test.ts src/zen/lib/nlu/classify.eval.test.ts
 ```
 
 `run.mjs` loads a `.ts` file with Vite's SSR loader (the app's imports are extensionless, which Node cannot load). Vite is a transitive dependency in the pnpm store; no `tsx` is needed.

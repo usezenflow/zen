@@ -1,0 +1,118 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Paper, ink and mint tokens from mockups/ui.css. Solid colours are "R G B" channels, used as
+ * rgb(var(--x) / <alpha-value>). Tokens that carry their own alpha are whole rgb() colours.
+ * Values mirror packages/core/src/palette.ts (UI); lib/__tests__/palette-sync.test.ts checks them.
+ */
+@layer base {
+	:root {
+		--background: 245 243 238;
+		--foreground: 28 27 25;
+		--card: 255 254 251;
+		--card-foreground: 28 27 25;
+		--popover: 255 254 251;
+		--popover-foreground: 28 27 25;
+		--primary: 28 27 25;
+		--primary-foreground: 245 243 238;
+		--secondary: 255 254 251;
+		--secondary-foreground: 28 27 25;
+		--muted: 236 233 225;
+		--muted-foreground: 102 98 90;
+		--accent: 236 233 225;
+		--accent-foreground: 28 27 25;
+		--destructive: 143 74 56;
+		--destructive-foreground: 245 243 238;
+		--kind-danger: 143 74 56;
+		--border: 228 226 221;
+		--input: 228 226 221;
+		--ring: 28 27 25;
+		--success: 31 107 46;
+		--mint: 134 239 139;
+		--mint-foreground: 28 27 25;
+		--mint-tint: 227 252 229;
+		--mint-ink: 31 107 46;
+		--bar: 72 128 85;
+		--live: 34 90 49;
+		--hit: 232 226 212;
+		--glass: rgb(255 255 255 / 0.6);
+		--glass-floating: rgb(255 255 255 / 0.72);
+		--glass-edge: rgb(255 255 255 / 0.8);
+		--btn: rgb(28 27 25 / 0.055);
+		--line: rgb(28 27 25 / 0.08);
+		--dim: rgb(245 243 238 / 0.94);
+		--glow1: rgb(195 234 201 / 0.45);
+		--glow2: rgb(206 239 211 / 0.35);
+
+		--kind-lec: 201 226 242;
+		--kind-lec-ink: 41 82 105;
+		--kind-asg: 225 217 242;
+		--kind-asg-ink: 82 69 105;
+		--kind-exam: 245 215 199;
+		--kind-exam-ink: 109 64 37;
+		--kind-study: 204 230 208;
+		--kind-study-ink: 50 87 58;
+		--kind-task: 237 220 185;
+		--kind-task-ink: 97 72 27;
+		--kind-dnd: 224 222 215;
+		--kind-dnd-ink: 80 77 68;
+		--kind-hol: 244 213 217;
+		--kind-hol-ink: 108 62 69;
+	}
+
+	.dark:root {
+		--background: 20 20 19;
+		--foreground: 236 235 231;
+		--card: 37 36 34;
+		--card-foreground: 236 235 231;
+		--popover: 37 36 34;
+		--popover-foreground: 236 235 231;
+		--primary: 236 235 231;
+		--primary-foreground: 20 20 19;
+		--secondary: 37 36 34;
+		--secondary-foreground: 236 235 231;
+		--muted: 52 51 48;
+		--muted-foreground: 166 163 156;
+		--accent: 52 51 48;
+		--accent-foreground: 236 235 231;
+		--destructive: 214 156 137;
+		--destructive-foreground: 20 20 19;
+		--kind-danger: 214 156 137;
+		--border: 41 41 40;
+		--input: 41 41 40;
+		--ring: 236 235 231;
+		--success: 165 240 169;
+		--mint: 134 239 139;
+		--mint-foreground: 20 20 19;
+		--mint-tint: 36 51 36;
+		--mint-ink: 165 240 169;
+		--bar: 142 200 153;
+		--live: 160 220 172;
+		--hit: 58 56 51;
+		--glass: rgb(255 255 255 / 0.07);
+		--glass-floating: rgb(32 32 30 / 0.72);
+		--glass-edge: rgb(255 255 255 / 0.12);
+		--btn: rgb(255 255 255 / 0.08);
+		--line: rgb(255 255 255 / 0.09);
+		--dim: rgb(20 20 19 / 0.84);
+		--glow1: rgb(74 109 81 / 0.28);
+		--glow2: rgb(79 108 84 / 0.16);
+
+		--kind-lec: 43 64 77;
+		--kind-lec-ink: 168 213 240;
+		--kind-asg: 64 57 77;
+		--kind-asg-ink: 211 198 240;
+		--kind-exam: 78 55 42;
+		--kind-exam-ink: 247 192 162;
+		--kind-study: 46 67 50;
+		--kind-study-ink: 176 218 184;
+		--kind-task: 72 59 32;
+		--kind-task-ink: 230 202 145;
+		--kind-dnd: 63 61 55;
+		--kind-dnd-ink: 209 205 195;
+		--kind-hol: 78 54 57;
+		--kind-hol-ink: 245 189 196;
+	}
+}

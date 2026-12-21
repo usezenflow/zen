@@ -1,4 +1,4 @@
-// The campus as Zen sees it (src/lib/dlu/client.ts). Paths carry no host, so the same handlers answer the real hosts in jest
+// The campus as Zen sees it (src/zen/lib/dlu/client.ts). Paths carry no host, so the same handlers answer the real hosts in jest
 // and the mock server (serve.ts) in e2e. Every request is also recorded in `calls` so tests can assert what was (not) asked.
 import { http, HttpResponse, type HttpHandler, type JsonBodyType } from "msw";
 import { examRows, feeRows, lectureRows, lmsMonth, marksYears, programs } from "./fixtures.ts";

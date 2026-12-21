@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { noised } from "../../../scripts/embed/noise";
+import { noised } from "../../../../scripts/embed/noise";
 import { embed } from "./embed";
 import { classify } from "./classify";
 
 // Held-out titles, written by hand, never in the training generator. Noised copy: no diacritics plus one typo.
 const held: { text: string; cls: string }[] = readFileSync(
-  new URL("../../../scripts/embed/heldout.jsonl", import.meta.url),
+  new URL("../../../../scripts/embed/heldout.jsonl", import.meta.url),
   "utf-8",
 )
   .split("\n")

@@ -1,6 +1,5 @@
 import { addDays, mondayOf, startOfDay } from "../components/cal";
-import { dueOf } from "../planner/features";
-import { typeOf } from "../planner/policy";
+import { dueOf, typeOf } from "./kinds";
 import { resolveDate, spanOf } from "./nlu/reader/assemble";
 import { fold, osa } from "./nlu/reader/fold";
 import { findMentions, type Found as Mention } from "./nlu/reader/mentions";

@@ -3,12 +3,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
-import { Icon } from "@/components/art";
-import { Tap } from "@/components/tap";
-import { t } from "@/lib/i18n";
-import { ask, onQueue, partStates, partTimes, type Part, type PartState } from "@/lib/sync";
-import { useTheme, font, ff, fd, track } from "@/lib/theme";
-import { when } from "@/lib/when";
+import { Icon } from "@/zen/components/art";
+import { Tap } from "@/zen/components/tap";
+import { t } from "@/zen/lib/i18n";
+import { ask, onQueue, partStates, partTimes, type Part, type PartState } from "@/zen/lib/sync";
+import { useTheme, font, ff, fd, track } from "@/zen/lib/theme";
+import { when } from "@/zen/lib/when";
 
 /** A part's queue state and last fetch, following the queue; `onLand` runs when its job finishes. */
 export function usePart(p: Part, onLand?: () => void) {

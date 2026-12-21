@@ -1,14 +1,47 @@
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
-import { DONE, type WidgetData, type WidgetName } from "@/widgets/data";
-import { USES, instants, slim, widgetData } from "@/widgets/build";
-import { swipeDone } from "./apply";
-import { allTasks } from "./store";
+import { DONE, type WidgetData, type WidgetName } from "@/zen/widgets/data";
+import { USES, instants, slim, widgetData } from "@/zen/widgets/build";
+import { taskKindOf, type TaskKind } from "@/shared";
+import { localServer } from "@/lib/local-api";
+import type { Session } from "@/server/generated/prisma";
+import type { Kind, Task } from "./types";
 
 // A binary built before expo-widgets was added has no native module; importing it would crash the app, so load lazily.
 const has = Platform.OS !== "web" && !!requireOptionalNativeModule("ExpoWidgets");
 const W: typeof import("expo-widgets") | undefined = has ? require("expo-widgets") : undefined; // eslint-disable-line @typescript-eslint/no-require-imports
-const widgets: typeof import("@/widgets").widgets = has ? require("@/widgets").widgets : {}; // eslint-disable-line @typescript-eslint/no-require-imports
+const widgets: typeof import("@/zen/widgets").widgets = has ? require("@/zen/widgets").widgets : {}; // eslint-disable-line @typescript-eslint/no-require-imports
+
+const KIND: Record<TaskKind, Kind> = { STUDY: "study", EXAM_PREP: "study", WORK: "work", SOCIAL: "social", PERSONAL: "self" };
+const FIXED = { LECTURE: "lecture", EXAM: "exam", DND: "busy", HOLIDAY: "busy" } as const;
+
+/** A session in the shape the widget builder reads. Pure, so it is tested. */
+export function taskOf(r: Session, types: Map<string, Session["type"]>): Task {
+  const parent = r.prepForSessionId ? types.get(r.prepForSessionId) : undefined;
+  const synced = r.source === "PORTAL" || r.source === "LMS";
+  const start = r.scheduledStartTime?.getTime();
+  return {
+    id: r.id, title: r.title, kind: KIND[taskKindOf(r.title, r.type, parent)], source: synced ? "dlu" : "user", effort: r.durationMinutes,
+    fixed: r.type in FIXED ? FIXED[r.type as keyof typeof FIXED] : undefined,
+    forId: r.prepForSessionId ? `${parent === "ASSIGNMENT" ? "dlu:lms:" : "dlu:"}${r.prepForSessionId}` : undefined,
+    parentId: r.type === "ASSIGNMENT" && r.planGroupId && start !== undefined ? r.planGroupId : undefined,
+    location: r.location ?? undefined, start, end: start === undefined ? undefined : start + r.durationMinutes * 60_000,
+    deadline: r.deadline?.getTime(), doneAt: r.completedAt?.getTime(), createdAt: r.createdAt.getTime(),
+  };
+}
+
+/** The sessions of the coming week, as tasks. */
+async function allTasks(): Promise<Task[]> {
+  const s = await localServer(), now = Date.now();
+  const rows = await s.prisma.session.findMany({ where: { userId: "local", deleted: false, scheduledStartTime: { gte: new Date(now - 86400_000), lte: new Date(now + 8 * 86400_000) } } });
+  const types = new Map(rows.map((r) => [r.id, r.type]));
+  return rows.map((r) => taskOf(r, types));
+}
+
+const swipeDone = async (id: string) => {
+  const s = await localServer();
+  await s.handle({ method: "POST", path: `/sessions/${encodeURIComponent(id)}/complete` });
+};
 
 let timer: ReturnType<typeof setTimeout> | undefined, onTicked: (() => void) | undefined;
 // Pushes and tick reads run one at a time: two at once would both apply the same tick, or one push would wipe what the other read.

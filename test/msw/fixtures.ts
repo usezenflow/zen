@@ -1,10 +1,10 @@
 // Campus payloads, dated from `now` so the same data lands in the current week/month in jest (fixed clock) and e2e (real clock).
-// Shapes and values follow the captured fixtures in src/lib/dlu/parse/*.spec.ts. Plain TS with no path aliases: test/msw/serve.ts runs it under bare Node.
-import { isoWeek, vnDate } from "../../src/lib/dlu/season.ts";
-import type { PortalExamRow, PortalTimetableRow } from "../../src/lib/dlu/parse/portal.ts";
-import type { MoodleCalendarEvent, MoodleMonthlyView } from "../../src/lib/dlu/parse/lms.ts";
-import type { PortalMarksYear, PortalStudyProgramRow } from "../../src/lib/dlu/parse/student.ts";
-import type { PortalFeeRow } from "../../src/lib/dlu/client.ts";
+// Shapes and values follow the captured fixtures in src/zen/lib/dlu/parse/*.spec.ts. Plain TS with no path aliases: test/msw/serve.ts runs it under bare Node.
+import { isoWeek, vnDate } from "../../src/zen/lib/dlu/season.ts";
+import type { PortalExamRow, PortalTimetableRow } from "../../src/zen/lib/dlu/parse/portal.ts";
+import type { MoodleCalendarEvent, MoodleMonthlyView } from "../../src/zen/lib/dlu/parse/lms.ts";
+import type { PortalMarksYear, PortalStudyProgramRow } from "../../src/zen/lib/dlu/parse/student.ts";
+import type { PortalFeeRow } from "../../src/zen/lib/dlu/client.ts";
 
 const DAY = 86_400_000;
 const VN = 7 * 3_600_000;

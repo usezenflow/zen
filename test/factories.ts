@@ -1,5 +1,5 @@
 // Shared builders for component tests. Times default to around NOW (test/setup.ts: Tue 17 Nov 2026, 10:00 VN).
-import type { Task } from "@/lib/types";
+import type { Task } from "@/zen/lib/types";
 import { NOW } from "./now";
 
 export { NOW };

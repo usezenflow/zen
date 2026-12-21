@@ -2,15 +2,15 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { Current } from "@/components/current";
-import { Mark } from "@/components/animals";
-import { RestCard } from "@/components/day";
-import { fadeIn, EASE } from "@/components/tap";
-import type { ParsedMarks } from "@/lib/dlu/parse/student";
-import { t } from "@/lib/i18n";
-import { getMarks } from "@/lib/sync";
-import { PartHead } from "@/components/parthead";
-import { useTheme, space, ff, fd } from "@/lib/theme";
+import { Current } from "@/zen/components/current";
+import { Mark } from "@/zen/components/animals";
+import { RestCard } from "@/zen/components/restcard";
+import { fadeIn, EASE } from "@/zen/components/tap";
+import type { ParsedMarks } from "@/zen/lib/dlu/parse/student";
+import { t } from "@/zen/lib/i18n";
+import { getMarks } from "@/zen/lib/sync";
+import { PartHead } from "@/zen/components/parthead";
+import { useTheme, space, ff, fd } from "@/zen/lib/theme";
 
 const num = (n: number | null | undefined, d = 2) => (n == null ? "" : n.toFixed(d).replace(".", ","));
 

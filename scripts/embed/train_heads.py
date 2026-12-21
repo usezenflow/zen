@@ -1,6 +1,6 @@
 """Step 6: logistic-regression heads over embed(). Reads build/features.json (from features.ts), picks the confidence
 threshold on out-of-fold predictions (grouped by base phrasing, so augmentations never leak across folds) for >= 0.9
-precision, and writes src/lib/nlu/model/heads.json. Standardisation is folded into the weights: the app uses raw embed().
+precision, and writes src/zen/lib/nlu/model/heads.json. Standardisation is folded into the weights: the app uses raw embed().
 """
 import json
 import re
@@ -13,14 +13,14 @@ from sklearn.model_selection import GroupKFold
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = Path(__file__).parent / "build"
-OUT = Path(__import__("os").environ.get("HEADS_OUT", ROOT / "src/lib/nlu/model/heads.json"))
+OUT = Path(__import__("os").environ.get("HEADS_OUT", ROOT / "src/zen/lib/nlu/model/heads.json"))
 TARGET_PRECISION = 0.90
 NONE = "none"  # the class for titles that name no task class: the head answers nothing for them
 CS = [0.003, 0.01, 0.03, 0.1, 0.3, 1.0]
 
 
 def taskclasses_and_domains():
-    src = (ROOT / "src/lib/nlu/frame.ts").read_text(encoding="utf-8")
+    src = (ROOT / "src/zen/lib/nlu/frame.ts").read_text(encoding="utf-8")
     union = re.search(r"export type TaskClass =(.*?);", src, re.S).group(1)
     classes = re.findall(r'"(\w+)"', union)
     block = re.search(r"const DOMAIN: Record<TaskClass, Domain> = \{(.*?)\n\};", src, re.S).group(1)

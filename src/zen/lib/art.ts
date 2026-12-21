@@ -1,6 +1,6 @@
 import type { TypeName } from "./theme";
 import type { Kind, Task } from "./types";
-import { typeOf } from "../planner/policy";
+import { typeOf } from "./kinds";
 
 // One palette per task type everywhere (NowCard, week, month, day rows): timetable and exam/assignment types keep their own look, prep has its own, and personal tasks follow their kind.
 const hash = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
