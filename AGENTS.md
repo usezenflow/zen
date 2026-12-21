@@ -41,3 +41,36 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## What zen is
+
+zenflow running on the phone, with no server to host. `src/steward` is zenflow's v9 LinUCB steward in TypeScript, `src/server` its backend over an in-memory store saved to SQLite, and the screens are its mobile app. zen adds the DLU fetchers, the rule reader, widgets and local notifications. Anonymous usage goes to the Cloudflare worker in `sink/`.
+
+Invariants:
+- `src/steward` places every recorded plan in `src/steward/fixtures/parity.json` exactly as zenflow's Python. Change it only by porting.
+- No text the student wrote leaves the phone. Telemetry rows pass `sink/src/metrics.ts` → `validateEv`.
+- Every DLU portal request sends `Origin: https://online.dlu.edu.vn`.
+- Route handlers hold `Server.serial`. Never take it again inside one.
+
+## Skills and agents
+
+Skills in `.claude/skills`, agents in `.claude/agents`, the agent contract in `.claude/contract.md`.
+
+| Skill | Does |
+| --- | --- |
+| `implement` | Build or fix to the rubric, tests first, gate green |
+| `review` | Gate, then one `zen-reviewer` per dimension in `review/rubric.md` |
+| `commit` | Focused Conventional Commits from explicit paths |
+| `pr` | Open a PR with `gh`, after asking |
+| `docs` | Write or tighten docs and ADRs |
+| `copy` | App strings in EN and VI, and prose without machine tells |
+| `humanizer` | Rewrite prose that still sounds generated |
+| `port` | Bring a zenflow change into zen |
+
+| Agent | Owns |
+| --- | --- |
+| `steward` | `src/steward`, `src/server/scheduler` |
+| `campus` | DLU and LMS fetchers, sync, prep, background task |
+| `app` | Screens, components, hooks, widgets, reader |
+| `sink` | Telemetry and the Cloudflare worker |
+| `zen-reviewer` | Read-only, one rubric dimension per run |
