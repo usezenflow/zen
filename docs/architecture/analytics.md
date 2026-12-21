@@ -2,67 +2,55 @@
 
 [← Architecture](README.md)
 
-zen measures whether its placements work without learning anything about you. The phone sends one kind of row: which policy placed a task, at which hour, in what numeric context, and whether you kept it. Titles, text and vectors of text never leave the device. You can switch sharing off in Settings (`stats.setOptOut`).
-
-![Analytics](analytics.svg)
+zen measures whether its plans work, the same way zenflow does, without learning anything about you. The phone sends counts and times from its own event log. Titles, notes, places and anything you typed or said never leave it. Settings → Share anonymous usage turns it off (`stats.optOut`).
 
 | # | From → to | What flows |
 | --- | --- | --- |
-| 1 | Apply → Stats client | Every placement outcome: done, moved away from, missed |
-| 2 | Stats client → Local store | Rows queue in the key-value store. Undoing a change drops its rows |
-| 3 | Stats client → Ingest | `POST /e`, a batch, at most once a day, when the app comes to the foreground |
-| 4 | Ingest → rows | `INSERT OR IGNORE`, so a resent batch never double counts |
-| 5 | rows → Stats | Up to 200k recent rows |
-| 6 | Dashboard → Stats | `GET /stats` as JSON |
-| 7 | Author → Dashboard | Reads the experiment |
-| 8 | rows → Export | All rows as NDJSON |
-| 9 | Author → Export | Offline replay to tune the scheduler |
+| 1 | Session events → rows | `src/server/telemetry.ts` `rowsOf`: one `created` per task, then `kept`, `moved`, `system_move`, `done`, `deleted`, `edited` |
+| 2 | Phone → Worker | `POST /v`, batches of 500, at most once a day, from app open and the background task. The cursor `stats.sentUntil` moves only when every batch lands |
+| 3 | Worker → D1 `events` | Each row passes `validateEv`, then `INSERT OR IGNORE`, so a resent batch never double counts |
+| 4 | D1 → `/metrics` | zenflow's v9 measures, cached 5 minutes |
+| 5 | `/metrics` → `/` | The dashboard page |
 
 ## The row
 
-`sink/schema.sql`:
-
-| Column | Meaning |
+| Field | Meaning |
 | --- | --- |
 | `install` | A random id per install, not tied to any account |
-| `at` | When the outcome happened |
-| `policy` | Which policy placed it (`linucb` today) |
-| `arm` | The hour arm chosen |
-| `x` | The numeric context vector |
-| `theta` | The arm's weights, when sent |
-| `reward` | The outcome |
-| `kind` | The task kind (study, errand, …), never its title |
-| `zero_edit` | Kept exactly as placed |
+| `sid` | A random session id |
+| `e` | The event |
+| `at` | When it happened, in seconds |
+| `type`, `src`, `kind` | Task, assignment or exam; who made it; its kind (study, work, …), worked out on the phone |
+| `arrival`, `deadline`, `start`, `oldStart`, `dur` | Times in seconds and length in minutes |
+| `plan`, `reason` | For a steward move: which plan, and moved, shortened, split, deferred or late |
 
-## The sink
+The worker refuses any key, enum value or ID it does not know, so free text has no field to ride in.
 
-- `sink/src/index.ts`: a Cloudflare Worker. `POST /e` rejects bodies over 1 MB and validates every row (`core.ts`). `GET /stats` aggregates with percentile bootstrap confidence intervals and caches the result for 5 minutes per edge.
-- `sink/src/page.ts`: one static dashboard page. Inline SVG drawn with `currentColor`, so it works in light and dark.
-- `sink/export.ts`: `npm run export > rows.ndjson` for offline replay.
+## The measures
 
-Deploy:
+From `services/bandit/evalx/metrics.py` in zenflow. Each is worked out per install, then averaged with a 95% bootstrap CI (`sink/src/metrics.ts`).
+
+| Measure | Meaning |
+| --- | --- |
+| Kept | % of the steward's placements left where it put them. It stands in for fit, which needs the simulator's hidden truth |
+| Late | % of placed work that ends after its deadline |
+| Urgent late, soon late | Late, among work due within 3 days, or within 3 hours, of arriving |
+| Night | % placed outside 07:00 to 23:00 Vietnam time |
+| Last day | % ending in its last 24 hours, among work with more than 3 days of room |
+| Pace | How far into its window work starts: 0% at arrival, 100% at the deadline |
+| Moves per event | Pieces the steward moved per user action |
+| Completion | % of past placements marked done |
+
+The page also shows tasks created per day, kept % per week, and tasks by kind.
+
+## Deploy
+
+The `events` table is `sink/migrations/0002_events.sql`, added next to the older `rows` table.
 
 ```bash
 cd sink
-npx wrangler d1 create zen-sink   # put the id in wrangler.toml
-npx wrangler d1 execute zen-sink --file schema.sql
+npx wrangler d1 migrations apply zen-sink --remote
 npm run deploy
 ```
 
-The app reads the endpoint from `EXPO_PUBLIC_STATS_URL`, falling back to the default worker in `src/lib/sync.ts`.
-
-## Code
-
-![Analytics in code](code-analytics.svg)
-
-| # | Open | Look for |
-| --- | --- | --- |
-| 1 | [apply.ts:29](../../src/lib/apply.ts#L29) `stat` | every outcome becomes a row |
-| 2 | [settings.tsx:473](../../src/app/settings.tsx#L473) | the stats switch → `setOptOut` |
-| 3 | [stats.ts:36](../../src/lib/stats.ts#L36) `record`, [stats.ts:19](../../src/lib/stats.ts#L19) `installId` | queue a row in `kv['stats.queue']`; undo drops it |
-| 4 | [sync.ts:352](../../src/lib/sync.ts#L352) `stats.flush` | at most once a day, on foreground |
-| 5 | [index.ts:19](../../sink/src/index.ts#L19) `fetch` | the Worker: `POST /e`, `GET /stats`, `GET /` |
-| 6 | [core.ts:30](../../sink/src/core.ts#L30) `validateBatch`, [core.ts:76](../../sink/src/core.ts#L76) `aggregate`, [core.ts:56](../../sink/src/core.ts#L56) `bootstrapCI` | pure logic, tested in `core.test.ts` |
-| 7 | D1 `rows` | [schema.sql](../../sink/schema.sql) |
-| 8 | [page.ts:2](../../sink/src/page.ts#L2) `page` | the dashboard |
-| 9 | [export.ts](../../sink/export.ts) | NDJSON for offline replay |
+The app reads the endpoint from `EXPO_PUBLIC_STATS_URL`, falling back to the default worker in `src/hooks/use-campus.ts`.

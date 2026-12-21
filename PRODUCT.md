@@ -31,7 +31,7 @@ zen turns loose intentions into a day that actually happens. You say or type wha
 - Day, week and month views. The home screen is one "now" card: swipe right for done, left for later. Long-press for more.
 - Capture by voice (hold to speak), by typing, by share sheet (text, URL, image, PDF), or by camera and photo OCR of notices and exam schedules.
 - Widgets: Next, Talk, Scan, Exam countdown, Today (mark done from the home screen), and on iOS the lock screen.
-- Mặt hồ (the lake surface, formerly Nhịp): the hours you work best, what zen learned and the rules you set, in plain words such as "Bạn là cú đêm" (you're a night owl).
+- Exam prep: every exam, synced or typed, gets revision sittings sized by its format, credits and your marks in the course.
 - Optional calendar connectors sync in the background on the phone. Today: DLU timetable, exams, LMS assignments, marks, fees.
 
 ## Capabilities and Constraints
@@ -61,6 +61,6 @@ zen turns loose intentions into a day that actually happens. You say or type wha
 
 1. **Zero friction.** Capture comes before everything else. Add no login, no onboarding gate, and no extra step between a thought and a task.
 2. **Honest.** The copy reports what zen actually did and why. No false success and no invented intelligence.
-3. **Private by construction.** Thinking happens on the device. Nothing personal leaves it except anonymous stats rows.
+3. **Private by construction.** Thinking happens on the device. Nothing personal leaves it, only anonymous counts and times.
 4. **One thumb.** Every primary action works with one thumb while walking: bottom sheets and large targets.
 5. **Fast and quiet.** It should feel instant and smooth. Intelligence shows up as good placements, not as chrome.
