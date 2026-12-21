@@ -10,9 +10,9 @@ export const TYPE_SCALE = 1.15;
 
 /** Tailwind's named sizes: [font size, line height] in px. */
 const NAMED: Record<string, [number, number]> = {
-	xs: [12, 16],
-	sm: [14, 20],
-	base: [16, 24],
+	xs: [12, 15],
+	sm: [14, 18],
+	base: [16, 22],
 	lg: [18, 28],
 	xl: [20, 28],
 	"2xl": [24, 32],

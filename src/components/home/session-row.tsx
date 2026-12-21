@@ -154,7 +154,7 @@ export function SessionRow({
 											backgroundColor: token(dark, tone.fill),
 										}}
 									>
-										<T size={15} lh={21} w="semibold" style={{ color: token(dark, tone.ink) }}>
+										<T size={15} lh={19} w="semibold" style={{ color: token(dark, tone.ink) }}>
 											{t(tag.label)}
 										</T>
 									</View>

@@ -114,7 +114,7 @@ export function SittingRow({
 										backgroundColor: token(dark, tag.fill),
 									}}
 								>
-									<T size={15} lh={21} w="semibold" style={{ color: token(dark, tag.ink) }}>
+									<T size={15} lh={19} w="semibold" style={{ color: token(dark, tag.ink) }}>
 										{t("Moved")}
 									</T>
 								</View>
