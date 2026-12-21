@@ -3,7 +3,7 @@
  *  checks clashes, and queues exam prep. Marks and fees stay in zen's key-value store for their screens. */
 import type { IntegrationProvider, IntegrationStatus } from "@/shared";
 import { checkLogin, clearCreds, fetchExams, fetchFees, fetchLms, fetchMarks, fetchWeek, forget, hasLms, hasPortal, loadCreds, owed, payUrl, saveCreds, type Creds, type Sessions } from "@/zen/lib/dlu";
-import { CampusLoginError, CampusSlowError, type Fetched, type Source as CampusSource, type UpstreamItem } from "@/zen/lib/dlu/client";
+import { CampusLoginError, CampusSlowError, fetchName, type Fetched, type Source as CampusSource, type UpstreamItem } from "@/zen/lib/dlu/client";
 import { marksNotice } from "@/zen/lib/dlu/marks-notice";
 import { examMonth, feeMonth, lmsCoverageEnd, marksOpen, resolveTerm, termMondays, vnMidnight } from "@/zen/lib/dlu/season";
 import { plain, t } from "@/zen/lib/i18n";
@@ -233,6 +233,10 @@ async function connect(s: Server, src: CampusSource, username: string, password:
   if (got !== "ok") throw new ServiceUnavailableException("Couldn't reach DLU to verify your account. Please try again in a moment.");
   await saveCreds(typed);
   await setRefused(src, false);
+  // Settings' profile card and the connect sheets read the student from the user.
+  const token = src === "portal" ? r.sessions.portalToken?.t : undefined;
+  const name = token ? await fetchName(typed, token).catch(() => null) : null;
+  await s.prisma.user.update({ where: { id: LOCAL_USER_ID }, data: { email: `${studentId}@dlu.edu.vn`, ...(name ? { name } : {}) } });
   void syncNow(s, src).catch(() => {});
   return status(src);
 }
@@ -249,6 +253,7 @@ async function disconnect(s: Server, src: CampusSource): Promise<IntegrationStat
     const rows = await s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID, source: { in: ["PORTAL", "LMS"] }, deleted: false } });
     const ids = rows.map((r) => r.id);
     await s.prisma.session.updateMany({ where: { OR: [{ id: { in: ids } }, { prepForSessionId: { in: ids } }] }, data: { deleted: true } });
+    await s.prisma.user.update({ where: { id: LOCAL_USER_ID }, data: { email: "me@zen.local", name: "" } });
     for (const k of ["tt.first", "marks", "fees.rows", "sync.last", "sync.last.portal", "sync.last.lms", "sync.tt", "sync.tt.at", "sync.tt.try", "sync.exam.at", "marks.at", "fees.at", "fees.month"]) await kv.kvSet(k, "");
   }
   await kv.kvSet(`sync.last.${src}`, "");

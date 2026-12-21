@@ -10,11 +10,17 @@ import { studentIdOf } from "@/lib/student-id";
 /** The ink card: dark tokens in both modes, the mockups' `.vivid`. */
 const INK = "#262421";
 
-/** Profile card (mockups/views.js `settings`): the real name over the locked student number, or the number over the school. */
+/** Profile card (mockups/views.js `settings`): the real name over the student number, or the number over the school, or a nudge to connect Online. */
 export function ProfileRow({ user }: { user: User }) {
 	useLanguage();
-	const studentNumber = studentIdOf(user.email) ?? user.name;
-	const named = user.name !== DEFAULT_USER_NAME;
+	const studentNumber = studentIdOf(user.email);
+	const name = user.name && user.name !== DEFAULT_USER_NAME ? user.name : null;
+	// Until Online is connected there is neither a name nor a number to show.
+	const [title, sub] = name
+		? [name, studentNumber ?? t("Da Lat University")]
+		: studentNumber
+			? [studentNumber, t("Da Lat University")]
+			: [t("Your profile"), t("Connect Online to show your name")];
 	return (
 		<View
 			style={{
@@ -33,10 +39,10 @@ export function ProfileRow({ user }: { user: User }) {
 			</View>
 			<View className="min-w-0 flex-1">
 				<T v="t2" numberOfLines={1} style={{ color: token(true, "foreground") }}>
-					{named ? user.name : studentNumber}
+					{title}
 				</T>
 				<T v="meta" style={{ color: token(true, "mutedForeground") }}>
-					{named ? studentNumber : t("Da Lat University")}
+					{sub}
 				</T>
 			</View>
 		</View>

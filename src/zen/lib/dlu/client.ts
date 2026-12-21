@@ -1,7 +1,7 @@
 import { parseExams, parseTimetable, type PortalExamRow, type PortalTimetableRow } from "./parse/portal";
 import { parseMonthlyView, type MoodleMonthlyView } from "./parse/lms";
 import type { ParsedBlock, ParsedLmsItem, ParsedPortalItem } from "./parse/types";
-import { parseMarks, type ParsedMarks, type PortalMarksYear, type PortalStudyProgramRow } from "./parse/student";
+import { parseMarks, parseStudentInfo, type ParsedMarks, type PortalMarksYear, type PortalStudentInfo, type PortalStudyProgramRow } from "./parse/student";
 import { isoWeek, LMS_MONTHS, termNow, vnDate, vnMidnight, type Term } from "./season";
 import { hasLms, hasPortal, type Creds, type LmsSession, type PortalToken } from "./creds";
 import { fetch as expoFetch } from "expo/fetch";
@@ -193,6 +193,13 @@ async function lmsMonth(base: string, s: LmsSession, year: number, month: number
   }
   if (!env.data) throw new Error("lms calendar without data"); // as above: not an empty month
   return env.data;
+}
+
+/** The student's full name from the portal profile, or null when it has none. */
+export async function fetchName(c: Creds, token: string): Promise<string | null> {
+  const res = await timed("portal", `${c.portalUrl ?? PORTAL}/api/student/info`, { headers: { authorization: `Bearer ${token}`, clientid: "vhu", apikey: c.portalApiKey } });
+  if (!res.ok) return null;
+  return parseStudentInfo((await res.json().catch(() => ({}))) as PortalStudentInfo)?.fullName ?? null;
 }
 
 /** Parsed marks for every study program of the student. */
