@@ -45,6 +45,18 @@ zen understands you without a language model. A line of speech or text goes thro
 
 More on speech and the roadmap: [mind.md](../mind.md).
 
+## Repeats, said and edited
+
+[`repeat.ts`](../../src/zen/lib/nlu/reader/repeat.ts) reads the parts of a repeat: its days, start, end, count and the days left out. Three places share it, so the same words work everywhere:
+
+- a new line, in the reader ("chạy bộ mỗi ngày trong 2 tuần");
+- the plan on the add screen, in [`edit-item.ts`](../../src/lib/capture/edit-item.ts) ("đến cuối tuần sau", "chỉ 3 buổi");
+- a saved series, in [`series.ts`](../../src/lib/series.ts) ("trừ chủ nhật", "thêm 2 buổi").
+
+A saved series is one row per sitting, because each sitting has its own time and done state. No rule is stored: the weekdays come from the rows (`seriesWeekdays`). So a series that lasts one week and skips a day counts that weekday as off, and one every two weeks grows weekly.
+
+A new title, place or note on a sitting asks how far it goes: this one, or the whole series. Text goes to every sitting, past ones too. A new time or length goes to the sittings still ahead.
+
 ## How it learns from you
 
 Understanding gets more personal with use. Whenever you fix a task by hand, `apply` tells the learner which field you changed. Next time, the reader's guesses for alike tasks lean toward what you did. Everything is kept in one JSON document, `kv['nlu.learn']` ([data.md](data.md)), with a 45-day half-life so old habits fade.

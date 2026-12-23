@@ -9,6 +9,7 @@ import {
 import { fold } from "./fold";
 import { PART, PART_ALIAS, PART_WORD } from "./parts";
 import { hintsOf } from "./hints";
+import { addDaysTo, endRule, repeatEnd, repeatStart, spanEnd } from "./repeat";
 import {
   clauseItems,
   fallbackTask,
@@ -133,6 +134,9 @@ const LIST_MARK = /^([ \t]*)(?:bước|buổi|day)[ \t]+(\d{1,2})[ \t]+/gimu;
 /** "nhắc trước 1 tiếng", "nhắc tôi trước 30 phút và 10 phút", folded. "trước 5h" is a clock, so hours need "tiếng". */
 const REMIND_AMOUNT = "(\\d{1,3}|nua|mot|hai|ba)\\s*(phut|p|tieng|ngay)";
 const REMIND = new RegExp(`[,;]?\\s*(?<![a-z])(?:nhac(?: nho)?|bao)(?: (?:toi|minh|em|tui))? truoc ${REMIND_AMOUNT}(?:\\s*(?:va|,)\\s*${REMIND_AMOUNT})?(?![a-z\\d])(?!\\s*(?:ruoi|\\d))`);
+const stampDay = (r: ReaderWC) => `${r.y}-${String(r.m).padStart(2, "0")}-${String(r.d).padStart(2, "0")}`;
+/** "Cho công việc chạy bộ …", "tạo công việc …", "lên lịch cho việc …": how the line asks, not what it names. */
+const ASK_LEAD = /^\s*(?:(?:hay|giup (?:toi|minh|em|tui)|them|tao|(?:len|xep|dat|lap) lich|cho|ghi|add|create|schedule)\s+)+(?:(?:mot|1|a|an|the|cho)\s+)*(?:(?:cong viec|nhiem vu|dau viec|task)(?: la)?|viec(?! (?:nha|nhom|lam|rieng|vat)))\s+(?!(?:nha|nhom|lam them|rieng)(?![a-z]))(?=[a-z])/;
 const remindMin = (n: string, unit: string) => (n === "nua" ? 0.5 : (["mot", "hai", "ba"].indexOf(n) + 1 || +n)) * (unit === "ngay" ? 1440 : unit === "tieng" ? 60 : 1);
 
 export function read(raw: string, opts: ReadOpts): ReaderResult {
@@ -148,6 +152,31 @@ export function read(raw: string, opts: ReadOpts): ReaderResult {
       const at = (it: ReaderItem) => rest.indexOf(it.evidence);
       const it = own.filter((x) => at(x) >= 0 && at(x) < from).sort((a, b) => at(b) - at(a))[0] ?? own[0];
       if (it) it.reminderMinutes = [...new Set([remindMin(rem[1], rem[2]), ...(rem[3] ? [remindMin(rem[3], rem[4])] : [])])];
+      return res;
+    }
+  }
+  const ask = f && ASK_LEAD.exec(f.text);
+  if (f && ask) return read(" ".repeat(f.map[ask[0].length]) + raw.slice(f.map[ask[0].length]), opts);
+  // where a repeat ends, read apart: blanked like a reminder, then set on the repeat said before it
+  const end = f && repeatEnd(raw, opts.ref);
+  if (end) {
+    const rest = raw.slice(0, end.start) + " ".repeat(end.end - end.start) + raw.slice(end.end);
+    const res = rest.trim() ? read(rest, opts) : undefined;
+    const today = stampDay(opts.ref);
+    const dayOf = (it: ReaderItem) => (it.startsAt ?? it.notBefore ?? today).slice(0, 10);
+    const at = (it: ReaderItem) => rest.indexOf(it.evidence);
+    const own = res?.items.filter((it) => !it.prep && it.title && at(it) < Math.max(1, end.start)) ?? [];
+    // a guessed habit ("học tiếng Anh tới 20/11") has its own rule for a day
+    const near = own.filter((it) => it.rrule && (end.span || !it.inferred.includes("rrule"))).sort((a, b) => at(b) - at(a))[0];
+    const whole = near ? own.filter((it) => it.rrule && it.title === near.title) : [];
+    for (const it of whole) it.rrule = endRule(it.rrule!, end, repeatStart(raw, opts.ref)?.day ?? today);
+    // a task that does not repeat has the length to be done in: "làm đồ án trong vòng 2 tuần"
+    const once = !near && end.span && own.length === 1 && !own[0].startsAt && (!own[0].deadline || own[0].inferred.includes("deadline")) ? own[0] : undefined;
+    // "trong 3 ngày" is three days out, end of day
+    if (once) once.deadline = `${addDaysTo(spanEnd(dayOf(once) > today ? dayOf(once) : today, end.span!), 1)} 23:59`;
+    if (res && (near || once)) {
+      const lead = /^[\s,;]*/.exec(raw.slice(end.start, end.end))![0].length;
+      res.mentions = [...res.mentions, { kind: "date" as const, start: end.start + lead, end: end.end }].sort((a, b) => a.start - b.start);
       return res;
     }
   }
