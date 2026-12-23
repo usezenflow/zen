@@ -20,10 +20,9 @@ export function shortAgo(iso: string): string {
 	return t("{count} days ago", { count: Math.floor(hours / 24) });
 }
 
-/** What the account feeds, or what it is doing now. */
+/** What the account feeds, or what it is doing now. The switch already says whether it is linked. */
 export function rowSub(provider: IntegrationProvider, status: IntegrationStatus | undefined, syncing: boolean): string {
-	if (!status?.connected) return t("Not linked");
-	if (syncing || status.lastSyncStatus === "PROCESSING") return t("Syncing");
+	if (status?.connected && (syncing || status.lastSyncStatus === "PROCESSING")) return t("Syncing");
 	return provider === "LMS" ? t("Assignments and deadlines") : t("Classes and exams");
 }
 

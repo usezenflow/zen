@@ -26,10 +26,8 @@ export function Banner({
 		<Glass radius={28} style={{ padding: 16, gap: 12 }}>
 			<View className="flex-row items-center gap-3">
 				<TypeBadge kind={kind} size="mid" icon={icon} />
-				<View className="min-w-0 flex-1">
-					<T v="t3" numberOfLines={1}>
-						{title}
-					</T>
+				<View className="min-w-0 flex-1" style={{ gap: 2 }}>
+					<T v="t3">{title}</T>
 					{body ? <T v="meta">{body}</T> : null}
 				</View>
 			</View>

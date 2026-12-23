@@ -1,6 +1,7 @@
 import { Tabs } from "expo-router";
 import { UpdatePrompt } from "@/components/update-prompt";
 import { useLanguage } from "@/hooks/use-language";
+import { DURATION } from "@/lib/motion";
 
 export default function AppLayout() {
 	useLanguage();
@@ -8,7 +9,8 @@ export default function AppLayout() {
 		<>
 			<Tabs
 				backBehavior="history"
-				screenOptions={{ headerShown: false, animation: "none", sceneStyle: { backgroundColor: "transparent" } }}
+				// Short: the old screen stays up until the fade ends.
+				screenOptions={{ headerShown: false, animation: "fade", transitionSpec: { animation: "timing", config: { duration: DURATION.fast } }, sceneStyle: { backgroundColor: "transparent" } }}
 				tabBar={() => null}
 			>
 				<Tabs.Screen name="index" />

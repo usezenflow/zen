@@ -35,13 +35,12 @@ export interface DayPageProps {
 export function DayPage({ day, isToday, items, siblings, tz, now, run, moved, onOpen, onDone, onRemove, onContinue }: DayPageProps) {
 	if (!items.length)
 		return <StateBlock testID="home.state" mark={<KoiMark size={44} />} title={t("Nothing on this day")} text={t("Rest, or add a new task")} />;
-	const running =
-		isToday && run.kind === "run" && (["task", "study"].includes(kindOf(run.session)) || (run.session.type === "ASSIGNMENT" && !isDueMark(run.session)))
-			? run.session.id
-			: null;
+	const live = isToday && run.kind === "run" && !isDueMark(run.session) ? run : null;
+	// Work gets the card; a class or an exam stays in its row, marked as on now.
+	const card = live && ["task", "study", "asg"].includes(kindOf(live.session)) ? live : null;
 	const key = dateKey(day);
 	const rows = items
-		.filter((s) => s.id !== running)
+		.filter((s) => s.id !== card?.session.id)
 		.map((s) => {
 			const kind = kindOf(s);
 			const due = isDueMark(s);
@@ -59,51 +58,53 @@ export function DayPage({ day, isToday, items, siblings, tz, now, run, moved, on
 				? "done"
 				: late
 					? "late"
-					: moved.has(s.id) || (!!s.planGroupId && moved.has(s.planGroupId))
+					: moved.has(s.id)
 						? "moved"
-						: isToday && FIXED.includes(kind) && end <= now
-							? "past"
-							: "";
-			return { s, kind, tail, start, end, state, fixedDue };
+						: s.id === live?.session.id
+							? "now"
+							: isToday && FIXED.includes(kind) && end <= now
+								? "past"
+								: "";
+			// Nothing to open (a holiday, a due marker with no target): the row is not a button.
+				const target = fixedDue ? dueSitting(s, siblings) : isDueMark(s) || kind === "hol" ? undefined : s;
+				return { s, kind, tail, start, end, state, fixedDue, target };
 		});
 	const behind = (r: (typeof rows)[number]) => r.state === "done" || r.state === "past";
-	const order = isToday ? [...rows.filter((r) => !behind(r)), ...rows.filter(behind)] : rows;
+	// Today, what is behind is a group of its own: in one list its times ran out of order.
+	const groups = (isToday ? [rows.filter((r) => !behind(r)), rows.filter(behind)] : [rows]).filter((g) => g.length);
 	return (
-		<View>
-			{isToday && run.kind === "run" ? (
+		<View style={{ gap: 12 }}>
+			{card ? (
 				<NowCard
-					state={run}
+					state={card}
 					tz={tz}
-					onOpen={() => onOpen(run.session)}
-					onDone={() => onDone(run.session)}
-					onLater={isUrgent(run.session.deadline, now) ? undefined : () => onContinue(run.session)}
+					onOpen={() => onOpen(card.session)}
+					onDone={() => onDone(card.session)}
+					// The server continues tasks only.
+					onLater={card.session.type !== "TASK" || isUrgent(card.session.deadline, now) ? undefined : () => onContinue(card.session)}
 				/>
 			) : null}
-			{order.length ? (
-				<View style={{ marginTop: isToday && run.kind === "run" ? 20 : 0 }}>
-					<Panel>
-						{order.map(({ s, kind, tail, start, end, state, fixedDue }) => (
-							<SessionRow
-								key={`${s.id}${tail ? ":tail" : ""}`}
-								testID={`day-row.${s.id}`}
-								kind={kind}
-								title={s.title}
-								meta={itemMeta(s, siblings, tz, key)}
-								start={kind === "hol" ? `${start.getDate()}/${start.getMonth() + 1}` : tail ? "00:00" : hhmm(start)}
-								end={kind === "hol" ? "" : isDueMark(s) ? t("Due time") : hhmm(end)}
-								state={state}
-								closed={isClosed(s, zonedWallClockToUtc(now, tz), tz)}
-								onOpen={() => {
-									const target = fixedDue ? dueSitting(s, siblings) : isDueMark(s) || kind === "hol" ? undefined : s;
-									if (target) onOpen(target);
-								}}
-								onDone={fixedDue ? undefined : () => !s.completedAt && onDone(s)}
-								onRemove={!fixedDue && kind !== "hol" && !s.completedAt ? () => onRemove(s) : undefined}
-							/>
-						))}
-					</Panel>
-				</View>
-			) : null}
+			{groups.map((group) => (
+				<Panel key={isToday && behind(group[0]) ? "behind" : "left"}>
+					{group.map(({ s, kind, tail, start, end, state, fixedDue, target }) => (
+						<SessionRow
+							key={`${s.id}${tail ? ":tail" : ""}`}
+							testID={`day-row.${s.id}`}
+							kind={kind}
+							title={s.title}
+							meta={itemMeta(s, siblings, tz, key)}
+							start={kind === "hol" ? `${start.getDate()}/${start.getMonth() + 1}` : tail ? "00:00" : hhmm(start)}
+							end={kind === "hol" ? "" : isDueMark(s) ? t("Due") : hhmm(end)}
+							state={state}
+							pct={state === "now" && live ? live.progress * 100 : 0}
+							closed={isClosed(s, zonedWallClockToUtc(now, tz), tz)}
+							onOpen={target ? () => onOpen(target) : undefined}
+							onDone={fixedDue ? undefined : () => !s.completedAt && onDone(s)}
+							onRemove={!fixedDue && kind !== "hol" && !s.completedAt ? () => onRemove(s) : undefined}
+						/>
+					))}
+				</Panel>
+			))}
 		</View>
 	);
 }

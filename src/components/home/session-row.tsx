@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { T } from "@/components/home/t";
@@ -17,6 +17,9 @@ import { useColorScheme } from "@/lib/useColorScheme";
 const REMOVE_PX = 90;
 /** Width of the "Delete" panel the swipe uncovers (mockups `.behind`). */
 const BEHIND_PX = 96;
+
+/** The drag starts after this many points, so they are taken off or the row would jump. */
+const GRAB_PX = 12;
 
 /** Kinds that can be finished. */
 const DOABLE: Kind[] = ["task", "study", "asg"];
@@ -74,13 +77,17 @@ export function SessionRow({
 	closed?: boolean;
 	/** Title spans the query matched. */
 	marks?: [number, number][];
-	onOpen: () => void;
+	/** Left out for a row with nothing to open: it is not a button. */
+	onOpen?: () => void;
 	onDone?: () => void;
 	onRemove?: () => void;
 	testID?: string;
 }) {
 	const dark = useColorScheme().isDarkColorScheme;
 	const reduce = useReducedMotion();
+	const { fontScale, width } = useWindowDimensions();
+	// Large text or a narrow screen: the time goes on its own line above the title.
+	const stacked = fontScale > 1.3 || width < 360;
 	const done = state === "done";
 	const doable = DOABLE.includes(kind);
 	const x = useSharedValue(0);
@@ -92,27 +99,38 @@ export function SessionRow({
 	};
 	const pan = Gesture.Pan()
 		.enabled(!!onRemove && !done)
-		.activeOffsetX([-12, 12])
+		// Left only: a drag to the right goes to the pager, for the day before.
+		.activeOffsetX(-GRAB_PX)
+		.failOffsetX(GRAB_PX)
 		.failOffsetY([-10, 10])
 		.onUpdate((e) => {
-			x.value = Math.max(-BEHIND_PX, Math.min(0, e.translationX));
+			x.value = Math.max(-BEHIND_PX, Math.min(0, e.translationX + GRAB_PX));
 		})
 		.onEnd((e) => {
 			if (e.translationX < -REMOVE_PX) runOnJS(remove)();
 			x.value = springTo(0, reduce);
 		});
 
+	const behind = done || state === "past";
 	const tag = TAG[state];
+	const said = [meta, tag ? t(tag.label) : done ? t("Done") : state === "now" ? t("Now") : ""].filter(Boolean).join(", ");
 	const tone = tag ? KIND_TOKENS[tag.kind] : null;
-	const titleStyle = done ? { textDecorationLine: "line-through" as const, opacity: 0.6 } : undefined;
+	const titleStyle = done ? { textDecorationLine: "line-through" as const, color: token(dark, "mutedForeground") } : state === "past" ? { color: token(dark, "mutedForeground") } : undefined;
+	const timeColor = state === "late" ? token(dark, "kindExamInk") : behind ? token(dark, "mutedForeground") : undefined;
 
 	return (
 		<GestureDetector gesture={pan}>
-			<Animated.View style={[{ opacity: state === "past" ? 0.5 : 1 }, slide]}>
+			<Animated.View style={slide}>
 				<Pressable
 					testID={testID}
-					accessibilityRole="button"
+					accessibilityRole={onOpen ? "button" : undefined}
+					className={onOpen ? "active:opacity-70" : undefined}
 					accessibilityLabel={`${start} ${title}`}
+					// What the tag, the strike-through and the progress bar show.
+					accessibilityValue={said ? { text: said } : undefined}
+					// The check sits inside this button, where a screen reader cannot reach it.
+					accessibilityActions={onDone && !done ? [{ name: "done", label: t("Done") }] : undefined}
+					onAccessibilityAction={(e) => e.nativeEvent.actionName === "done" && onDone?.()}
 					onPress={onOpen}
 					style={{
 						flexDirection: "row",
@@ -125,43 +143,45 @@ export function SessionRow({
 						backgroundColor: state === "lift" ? token(dark, "glassFloating") : undefined,
 					}}
 				>
-					<View style={{ width: 52, opacity: done ? 0.5 : 1 }}>
-						<Times start={start} end={end} color={state === "late" ? token(dark, "kindExamInk") : undefined} />
-					</View>
-					<View style={{ opacity: done ? 0.5 : 1 }}>
-						<TypeBadge kind={kind} size="row" />
-					</View>
-					<View style={{ flex: 1, minWidth: 0 }}>
+					{stacked ? null : (
+						<View style={{ flexShrink: 0, minWidth: 56 * fontScale }}>
+							<Times start={start} end={end} color={timeColor} />
+						</View>
+					)}
+					<TypeBadge kind={kind} size="row" quiet={behind} />
+					<View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+						{stacked ? <Times line start={start} end={end} color={timeColor} /> : null}
 						{marks.length ? (
-							<T v="t3" numberOfLines={2} style={titleStyle}>
+							<T v="t3" style={titleStyle}>
 								{marked(title, marks, token(dark, "hit"))}
 							</T>
 						) : (
-							<T v="t3" numberOfLines={2} style={titleStyle}>
+							<T v="t3" style={titleStyle}>
 								{title}
 							</T>
 						)}
 						{meta || tag ? (
-							<View style={{ flexDirection: "row", alignItems: "center" }}>
+							<View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 2 }}>
 								{tag && tone ? (
 									<View
 										style={{
-											height: 24,
+											minHeight: 24,
 											paddingHorizontal: 9,
-											marginRight: 8,
 											borderRadius: 12,
 											justifyContent: "center",
 											backgroundColor: token(dark, tone.fill),
 										}}
 									>
-										<T size={15} lh={19} w="semibold" style={{ color: token(dark, tone.ink) }}>
+										<T v="meta" w="semibold" style={{ color: token(dark, tone.ink) }}>
 											{t(tag.label)}
 										</T>
 									</View>
 								) : null}
-								<T v="meta" numberOfLines={1} style={[{ flexShrink: 1 }, state === "now" ? { color: token(dark, "live") } : null]}>
-									{meta}
-								</T>
+								{meta ? (
+									<T v="meta" style={[{ flexShrink: 1 }, state === "now" ? { color: token(dark, "live") } : null]}>
+										{meta}
+									</T>
+								) : null}
 							</View>
 						) : null}
 					</View>
@@ -199,7 +219,8 @@ export function SessionRow({
 							justifyContent: "center",
 						}}
 					>
-						<T size={17} w="semibold" numberOfLines={1} style={{ color: token(dark, "destructive") }}>
+						{/* Capped: the strip behind the row is as wide as the swipe. */}
+						<T w="semibold" numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ color: token(dark, "destructive") }}>
 							{t("Delete")}
 						</T>
 					</View>

@@ -10,7 +10,7 @@ import { usePushStatusStore } from "@/hooks/use-push-status-store";
 import { useUserStore } from "@/hooks/use-user-store";
 import { t } from "@/lib/i18n";
 import { goToCalendar, navigateOnce } from "@/lib/nav";
-import { notificationToastVisual } from "@/lib/notification-visual";
+import { noticeHref, notificationToastVisual } from "@/lib/notification-visual";
 import {
 	claimNotification,
 	configureForegroundHandler,
@@ -88,6 +88,11 @@ export function usePushRegistration(): void {
 				navigateOnce(() => router.push("/notifications" as Href));
 				return;
 			}
+			const href = noticeHref(data?.eventName);
+			if (href) {
+				navigateOnce(() => router.push(href));
+				return;
+			}
 			// The evening check-in names no session: the rows to mark are on home.
 			if ((data as { checkIn?: boolean } | undefined)?.checkIn) {
 				navigateOnce(() => router.push("/" as Href));
@@ -109,7 +114,7 @@ export function usePushRegistration(): void {
 			navigateOnce(() => router.push(hrefFromPushData(data)));
 		};
 
-		void Notifications.getLastNotificationResponseAsync().then(route);
+		void Notifications.getLastNotificationResponseAsync().then(route).catch(() => {});
 		const subResponse = Notifications.addNotificationResponseReceivedListener(route);
 
 		// Foreground push listener: shows in-app tap-to-act toast with deleted-session guard

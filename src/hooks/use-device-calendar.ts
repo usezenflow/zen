@@ -28,6 +28,8 @@ const LIST_MAX_DAYS = 30;
 
 /** Prevents our own imported-event refresh from re-triggering another device sync. */
 let notifyingHome = false;
+/** An edit asked for a sync while one ran: that one read the schedule before the edit, so another follows. */
+let syncAgain = false;
 const refreshHome = () => {
 	notifyingHome = true;
 	try {
@@ -103,8 +105,9 @@ async function pushSchedule(
 	links: DeviceLinks,
 	sessions: Session[],
 	ctx: PlanContext,
+	onCreate: (links: DeviceLinks) => void,
 ): Promise<DeviceCalendarState> {
-	const result = await syncDeviceCalendar(expoCalendarAdapter, { ...before, calendarIds, links }, sessions, ctx);
+	const result = await syncDeviceCalendar(expoCalendarAdapter, { ...before, calendarIds, links }, sessions, ctx, undefined, onCreate);
 	return result.state;
 }
 
@@ -150,7 +153,11 @@ export const useDeviceCalendar = create<Store>((set, get) => {
 		syncNow: async (force = false) => {
 			const { state, syncing } = get();
 			const user = useUserStore.getState().user;
-			if (!state.enabled || syncing || !user) return;
+			if (!state.enabled || !user) return;
+			if (syncing) {
+				if (force) syncAgain = true;
+				return;
+			}
 			if (!force && state.syncedAt && Date.now() - state.syncedAt < MIN_INTERVAL_MS) return;
 			if (!useConnectivity.getState().online) return;
 
@@ -186,14 +193,21 @@ export const useDeviceCalendar = create<Store>((set, get) => {
 					events: mapPhoneEvents(otherEvents, ctx.timeZone),
 				});
 				const resolved = imported.upserted || imported.removed ? await fetchWindow(now) : pulled.sessions;
-				const next = await pushSchedule(before, calendarIds, pulled.links, resolved, ctx);
-				persist(next);
+				const next = await pushSchedule(before, calendarIds, pulled.links, resolved, ctx, (links) => {
+					if (get().state.enabled) deviceCalendarStore.save(user.id, { ...get().state, links });
+				});
+				// Turned off while this ran: take back what it wrote instead of turning it on again.
+				persist(get().state.enabled ? next : await removeDeviceCalendar(expoCalendarAdapter, next));
 				if (imported.upserted || imported.removed) refreshHome();
 			} catch (error) {
 				// Offline or permission revoked: the next trigger tries again.
 				debugLog("device-calendar sync failed", String(error));
 			} finally {
 				set({ syncing: false });
+				if (syncAgain) {
+					syncAgain = false;
+					void get().syncNow(true);
+				}
 			}
 		},
 	};

@@ -42,6 +42,17 @@ export interface MovedLine {
 	to: string;
 }
 
+const at = (iso: string | null | undefined) => (iso ? Date.parse(iso) : null);
+
+/**
+ * Of `sessions`, the ids not at the start they had in `from`: what the "moved" tag marks. An undo puts the start
+ * back, so the tag goes with it wherever the undo came from. A null start is a new row; the rows split off it count too.
+ */
+export function movedIds(sessions: Session[], from: ReadonlyMap<string, string | null>): Set<string> {
+	const moved = (s: Session) => (from.has(s.id) ? at(s.scheduledStartTime) !== at(from.get(s.id)) : !!s.planGroupId && from.get(s.planGroupId) === null);
+	return new Set(sessions.filter(moved).map((s) => s.id));
+}
+
 /** "T2, T4 and T6". */
 const andList = (names: string[]) =>
 	names.length > 1 ? t("{list} and {last}", { list: names.slice(0, -1).join(", "), last: names.at(-1) as string }) : (names[0] ?? "");
@@ -58,6 +69,7 @@ export function useEditState({
 	tz,
 	now,
 	onPreview,
+	onMoved,
 	onClose,
 }: {
 	session: Session;
@@ -65,7 +77,8 @@ export function useEditState({
 	tz: string;
 	now: Date;
 	onPreview: (changed: Session[] | null) => void;
-	onClose: (movedIds?: string[]) => void;
+	onMoved: (from: Map<string, string | null>) => void;
+	onClose: () => void;
 }) {
 	const { toast } = useToast();
 	const remove = useRemoveSessions();
@@ -228,10 +241,11 @@ export function useEditState({
 			delete row.durationMinutes;
 		}
 		const was = undoPatch(session, row);
+		let seriesPlan: string | null | undefined = null;
 		try {
 			const { stop, ...body } = series ?? {};
 			void stop;
-			const seriesPlan =
+			seriesPlan =
 				series && session.seriesId ? (await patchSeries(session.seriesId, { ...body, scope: body.scope ?? "one", fromSessionId: session.id })).planId : null;
 			const saved = Object.keys(row).length ? await updateSession(session.id, row) : null;
 			void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -260,8 +274,16 @@ export function useEditState({
 						})().catch(() => toast({ title: t("Couldn't save"), variant: "destructive" })),
 				},
 			});
-			onClose([session.id, ...(preview?.moved.map((m) => m.id) ?? [])]);
+			// `sessions` carries the preview, so a row the plan moved takes its old start from the plan.
+			const from = new Map<string, string | null>();
+			if (series?.startTime) for (const s of group) from.set(s.id, s.scheduledStartTime ?? null);
+			if (series?.startTime || (saved && at(saved.scheduledStartTime) !== at(session.scheduledStartTime))) from.set(session.id, session.scheduledStartTime ?? null);
+			for (const m of preview?.moved ?? []) if (at(m.from) !== at(m.to)) from.set(m.id, m.from);
+			if (from.size) onMoved(from);
+			onClose();
 		} catch (error) {
+			// The series moved but this row did not: put the series back, so "Couldn't save" is true.
+			if (seriesPlan) await undoPlan(seriesPlan).catch(() => {});
 			showErrorToast(toast, error, "Couldn't save");
 		} finally {
 			busy.current = false;

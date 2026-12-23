@@ -2,6 +2,7 @@ import "@/zen/lib/matchall"; // first: Hermes matchAll loses named groups, fixed
 import { me } from "@/api/auth";
 import { BootScreen } from "@/components/brand/boot-screen";
 import { HintLoader } from "@/components/brand/hint-loader";
+import { DURATION } from "@/lib/motion";
 import { ErrorMark } from "@/components/brand/state-marks";
 import { PortalHost } from "@/components/primitives/portal";
 import { Aurora } from "@/components/ui/glass-kit";
@@ -12,7 +13,7 @@ import { useDevOfflineToggle } from "@/hooks/use-dev-offline-toggle";
 import { useDeviceCalendarSync } from "@/hooks/use-device-calendar";
 import { useCampus } from "@/hooks/use-campus";
 import { useIosWidgetSync } from "@/hooks/use-ios-widget-sync";
-import { IntentSync } from "@/zen/components/intentsync";
+import { useIntentSync } from "@/hooks/use-intent-sync";
 import { useLanguage } from "@/hooks/use-language";
 import { useNotificationsSubscription } from "@/hooks/use-notifications";
 import { useLocalNotifications } from "@/hooks/use-local-notifications";
@@ -32,7 +33,7 @@ import "./global.css";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { isAxiosError } from "axios";
 import { useFonts } from "expo-font";
-import { SplashScreen, Stack, type Theme, ThemeProvider, useSegments } from "expo-router";
+import { type Href, SplashScreen, Stack, type Theme, ThemeProvider, useRouter, useSegments } from "expo-router";
 import * as React from "react";
 import { StatusBar, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -59,7 +60,7 @@ const DARK_THEME: Theme = {
 export function ErrorBoundary({ retry }: { error: Error; retry: () => void }) {
 	return (
 		<View className="flex-1 items-center justify-center bg-background px-6">
-			<StateBlock testID="app.crash" mark={<ErrorMark size={84} />} title={t("Something went wrong")} action={{ label: t("Try again"), onPress: retry }} />
+			<StateBlock testID="app.crash" mark={<ErrorMark size={84} />} title={t("Something went wrong")} text={t("Zenflow is having trouble. Try again shortly.")} action={{ label: t("Try again"), onPress: retry }} />
 		</View>
 	);
 }
@@ -68,7 +69,7 @@ export function ErrorBoundary({ retry }: { error: Error; retry: () => void }) {
 // calendar underneath, so closing it has somewhere to go back to.
 export const unstable_settings = { anchor: "(app)" };
 
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 /**
  * Headless: registers this device for native push while signed in and routes
@@ -79,10 +80,34 @@ function PushRegistrar() {
 	useLanguage();
 	usePushRegistration();
 	useLocalNotifications();
+	useIntentSync();
+	return null;
+}
+
+/**
+ * Headless: the campus sync, the stats flush, the phone calendar and the widgets, then Settings and Search mounted ahead
+ * of their first visit. Mounted once the splash has lifted, so they never compete with the first paint.
+ */
+function AfterBoot() {
+	useCampus();
 	useDeviceCalendarSync();
 	useIosWidgetSync();
-	useCampus();
-	return <IntentSync />;
+	const router = useRouter();
+	const segments = useSegments() as string[];
+	const onHome = segments[0] === "(app)" && segments.length === 1;
+	const warmed = React.useRef(false);
+	React.useEffect(() => {
+		// Only from Home: preloading an open screen would drop its params.
+		if (warmed.current || !onHome) return;
+		const timers = ["/(app)/settings", "/(app)/search"].map((to, i) =>
+			setTimeout(() => {
+				warmed.current = i === 1;
+				router.prefetch(to as Href);
+			}, 1000 * (i + 1)),
+		);
+		return () => timers.forEach(clearTimeout);
+	}, [onHome, router]);
+	return null;
 }
 
 /**
@@ -102,14 +127,10 @@ export default function RootLayout() {
 	// Geist font family loaded from mobile/assets/fonts:
 	const [fontsLoaded, fontError] = useFonts({
 		Geist: require("../../assets/fonts/Geist-Regular.ttf"),
-		"Geist-Thin": require("../../assets/fonts/Geist-Thin.ttf"),
-		"Geist-ExtraLight": require("../../assets/fonts/Geist-ExtraLight.ttf"),
-		"Geist-Light": require("../../assets/fonts/Geist-Light.ttf"),
 		"Geist-Medium": require("../../assets/fonts/Geist-Medium.ttf"),
 		"Geist-SemiBold": require("../../assets/fonts/Geist-SemiBold.ttf"),
 		"Geist-Bold": require("../../assets/fonts/Geist-Bold.ttf"),
 		"Geist-ExtraBold": require("../../assets/fonts/Geist-ExtraBold.ttf"),
-		"Geist-Black": require("../../assets/fonts/Geist-Black.ttf"),
 		"GeistMono-Regular": require("../../assets/fonts/GeistMono-Regular.ttf"),
 		"GeistMono-Medium": require("../../assets/fonts/GeistMono-Medium.ttf"),
 	});
@@ -162,15 +183,15 @@ export default function RootLayout() {
 			try {
 				const fresh = await me();
 				setUser(fresh);
-				if (fresh) await cacheSessionUser(fresh);
-				else await clearCachedSessionUser();
+				// Best effort: a keychain failure must not swap the fresh user for the cached one below.
+				void (fresh ? cacheSessionUser(fresh) : clearCachedSessionUser()).catch(() => {});
 			} catch (err) {
 				const status = isAxiosError(err) ? err.response?.status : undefined;
 				const refused = status === 401 || status === 403;
 				if (sessionIsDead(status, refused && (await serverIsReady()))) {
 					// A healthy server refused the session: it is dead.
 					setUser(null);
-					await clearCachedSessionUser();
+					void clearCachedSessionUser().catch(() => {});
 				} else {
 					// Offline / timeout / 5xx, or a 401/403 from a server that is itself
 					// unwell: fall back to the cached user and keep the saved calendar.
@@ -278,10 +299,11 @@ export default function RootLayout() {
 							{/* Add from text: a pasted message becomes reviewed sessions. */}
 							{/* Spotlight overlay over the calendar: create. */}
 							<Stack.Screen name="create" options={{ presentation: "transparentModal", animation: "fade" }} />
-							{/* The inbox opens at once, as the other top bar screens do. */}
-							<Stack.Screen name="notifications" options={{ animation: "none" }} />
+							{/* The inbox fades in, as the other top bar screens do. */}
+							<Stack.Screen name="notifications" options={{ animation: "fade", animationDuration: DURATION.base }} />
 						</Stack>
 						<PushRegistrar />
+						{bootDone && <AfterBoot />}
 						<NotificationsSubscriber />
 						{/* Visible and themed, not `hidden`: on Android a hidden status
                 bar still reserves its strip, which showed as an empty band

@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/toast";
 import { useAskConflict } from "@/hooks/use-ask-conflict";
 import { useUserStore } from "@/hooks/use-user-store";
 import { placedOf } from "@/lib/capture/result";
+import { hm } from "@/lib/day-label";
 import { selectOffline, useConnectivity } from "@/lib/connectivity";
 import { fallbackItem, nowWC, prepTaskOf, understoodOfItem } from "@/lib/extract/adapt";
 import { deadlineOf, fixedStartOf, notBeforeOf, type Understood } from "@/lib/extract/placement";
@@ -24,13 +25,13 @@ import { paletteDisk } from "@/lib/palette/palette-disk";
 /** How the text came in; voice and screenshot change the reader source and the placement. */
 export type Via = "voice" | "ocr" | "paste";
 /** What the screen is waiting on: the reader, or the photo's text. */
-export type Busy = "reading" | null;
+export type Busy = "reading" | "saving" | null;
 /** The reader's items, listed to pick from. */
 export interface Review {
 	items: ReaderItem[];
 }
 /** Why nothing was added: the words have no task name, or a photo has no schedule. */
-export type Outcome = "unclear" | "none" | null;
+export type Outcome = "unclear" | "none" | "preview" | null;
 /** A sitting the server would place for the read item. */
 export interface Slot {
 	start: Date;
@@ -84,6 +85,9 @@ export interface CaptureSubmit {
 	/** Replaces the confirmed item's list: a sitting sheet's Done or a removed sitting. */
 	setSittings: (item: ReaderItem, slots: Slot[]) => void;
 }
+
+/** Resolves once the state just set is on screen. The reader and planner run on this thread, so work started sooner would freeze the old frame. */
+export const painted = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0)));
 
 /** Trims and collapses whitespace: spaces and blank lines never count as text. */
 export const squash = (text: string): string =>
@@ -218,11 +222,17 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		setFailed(true);
 	};
 
+	const placing = useRef(false);
 	const placeAdds = async (list: Understood[], kept?: (Slot[] | undefined)[], landing?: Landing, at?: Date) => {
-		// Hold the reading screen while placing, so the typing box never flashes back.
+		// Two taps in one frame both get here: the second would save everything twice.
+		if (placing.current) return;
+		placing.current = true;
+		// Hold the saving screen while placing, so the typing box never flashes back.
 		setTyping(false);
-		setBusy("reading");
+		setFailed(false);
+		setBusy("saving");
 		try {
+			await painted();
 			const now = at ?? new Date();
 			// A prep-only exam has no time to pin: only its plan is saved.
 			const prepOnly = list.filter((u) => u.prep && !fixedStartOf(u));
@@ -304,16 +314,16 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 							action,
 						],
 					});
-				else
+				else if (created.length)
 					toast({
 						title:
 							list.length > 1
 								? t("Added {n} tasks", { n: created.length })
 								: created.length > 1
 									? t("Added {n} sessions", { n: created.length })
-									: at
-										? `${weekdayShort(at)} ${format(at, "d/M")}`
-										: "",
+									: t("Added {title}", { title: items[0].title }),
+						// The day and time of the one task; none when it has no start.
+						description: at ? `${weekdayShort(at)} ${format(at, "d/M")} ${hm(at)}` : undefined,
 						action,
 					});
 			}
@@ -330,13 +340,17 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			toast({ title: t("Request failed"), description: reportError("add", e), variant: "destructive" });
 			await landing?.undo().catch(() => {});
 			fail();
+		} finally {
+			placing.current = false;
 		}
 	};
 
 	// The server reads the text. Offline, it waits in the box and goes out when the network is back.
+	const reading = useRef(false);
 	const submit = async (raw: string, via?: Via) => {
 		const body = squash(raw);
-		if (!body || busy) return;
+		// The ref: two taps in one frame both see `busy` unset.
+		if (!body || busy || reading.current) return;
 		if (body.length > AGENT_TEXT_MAX) return toast({ title: t("Too long. Trim to {count} characters.", { count: AGENT_TEXT_MAX }) });
 		setFailed(false);
 		setOutcome(null);
@@ -345,6 +359,17 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		if (offline) return setHeld(true);
 		setHeld(false);
 		setBusy("reading");
+		reading.current = true;
+		try {
+			await painted();
+			return await readAndPlace(body, via);
+		} finally {
+			reading.current = false;
+		}
+	};
+
+	/** The read of `body` and the preview of what it found; ends in the review, the confirm screen or a reason. */
+	const readAndPlace = async (body: string, via?: Via) => {
 		let res: ReaderResult;
 		try {
 			res = await readText({
@@ -371,23 +396,30 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		const items = res.items.length ? res.items : [fallbackItem(body)];
 		if (items.every((it) => !it.title.trim())) {
 			setBusy(null);
+			setConfirm(null); // the reason shows only once the plan it was typed over is gone
 			return setOutcome("unclear");
 		}
 		if (items.length > 1) {
 			setBusy(null);
+			setConfirm(null);
 			return setReview({ items });
 		}
 		// The count needs the preview; a failed preview still confirms, without rows.
 		const previewAt = new Date();
 		const slots = await peek(items[0], [], [], previewAt).catch((e) => {
-			// A refused read stops here; no room or a clash still opens the confirm.
+			// A refused read stops here; any other failure is not "no room", so it asks to retry.
 			if (isAxiosError(e) && (e.response?.status === 400 || e.response?.status === 422)) {
 				toast({ title: t("Request failed"), description: reportError("add", e), variant: "destructive" });
 				return null;
 			}
-			return [];
+			return undefined;
 		});
-		if (!slots) return fail();
+		if (slots === null) return fail();
+		if (slots === undefined) {
+			setBusy(null);
+			setConfirm(null);
+			return setOutcome("preview");
+		}
 		const words = [
 			...new Set(
 				res.mentions

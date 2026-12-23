@@ -1,7 +1,7 @@
 import { CalendarDays } from "@/components/Icons";
 import { shortAgo } from "@/components/settings/dlu-account-status";
-import { ListRow } from "@/components/ui/panel";
-import { Switch } from "@/components/ui/switch";
+import { SwitchRow } from "@/components/settings/switch-row";
+import { useWanted } from "@/components/settings/use-wanted";
 import { useToast } from "@/components/ui/toast";
 import { TypeBadge } from "@/components/ui/type-badge";
 import { useDeviceCalendar } from "@/hooks/use-device-calendar";
@@ -20,6 +20,7 @@ export function DeviceCalendarRow() {
 	const { toast } = useToast();
 	const state = useDeviceCalendar((s) => s.state);
 	const syncing = useDeviceCalendar((s) => s.syncing);
+	const [on, want] = useWanted(state.enabled);
 	const { enable, disable, syncNow } = useDeviceCalendar.getState();
 
 	if (!deviceCalendarSupported()) return null;
@@ -36,19 +37,14 @@ export function DeviceCalendarRow() {
 	}
 
 	return (
-		<ListRow
-			lead={<TypeBadge kind="study" size="mid" icon="later" />}
+		<SwitchRow
+			lead={<TypeBadge kind="study" size="mid" icon="week" />}
 			title={t("Show in my calendar app")}
-			sub={!state.enabled ? t("Zenflow events appear in your phone's calendar.") : syncing ? t("Syncing…") : lastSyncLabel(state.syncedAt)}
-			onPress={state.enabled && !syncing ? () => void syncNow(true) : undefined}
-			right={
-				<Switch
-					accessibilityLabel={t("Show in my calendar app")}
-					testID="device-calendar.toggle"
-					checked={state.enabled}
-					onCheckedChange={(on) => void toggle(on)}
-				/>
-			}
+			sub={!on ? undefined : syncing || !state.enabled ? t("Syncing…") : lastSyncLabel(state.syncedAt)}
+			onPress={on && state.enabled && !syncing ? () => void syncNow(true) : undefined}
+			switchTestID="device-calendar.toggle"
+			checked={on}
+			onCheckedChange={(next) => want(next, () => toggle(next))}
 		/>
 	);
 }

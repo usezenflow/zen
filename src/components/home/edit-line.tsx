@@ -1,14 +1,15 @@
 import { EDIT_TEXT_MAX } from "@/shared";
 import { useEffect, useRef, useState } from "react";
-import { Platform, Pressable, TextInput, useWindowDimensions, View } from "react-native";
+import { Linking, Platform, Pressable, TextInput, useWindowDimensions, View } from "react-native";
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
-import { T } from "@/components/home/t";
+import { T, typeStyle } from "@/components/home/t";
 import { UiIcon } from "@/components/Icons";
 import { Glass } from "@/components/ui/glass";
 import { Spinner } from "@/components/ui/spinner";
+import { useToast } from "@/components/ui/toast";
 import { useDictation } from "@/hooks/use-dictation";
 import { t } from "@/lib/i18n";
-import { useReducedMotion } from "@/lib/motion";
+import { DURATION, useReducedMotion } from "@/lib/motion";
 import { token, toRgba } from "@/lib/palette/theme";
 import { useColorScheme } from "@/lib/useColorScheme";
 
@@ -18,8 +19,23 @@ const HINT_MS = 2400;
 const BARS = [8, 14, 22, 16, 24, 12, 19, 10, 17, 23, 13, 9];
 
 function Bar({ i, h, clock, reduce, color }: { i: number; h: number; clock: { value: number }; reduce: boolean; color: string }) {
-	const style = useAnimatedStyle(() => ({ height: reduce ? h : h * (0.35 + 0.65 * (0.5 - 0.5 * Math.cos(2 * Math.PI * (clock.value + i * 0.072)))) }));
-	return <Animated.View style={[{ width: 3, borderRadius: 2, backgroundColor: color, opacity: i % 2 ? 0.4 : 1 }, style]} />;
+	const style = useAnimatedStyle(() => ({ transform: [{ scaleY: reduce ? 1 : 0.35 + 0.65 * (0.5 - 0.5 * Math.cos(2 * Math.PI * (clock.value + i * 0.072))) }] }));
+	return <Animated.View style={[{ width: 3, height: h, borderRadius: 2, backgroundColor: color, opacity: i % 2 ? 0.4 : 1 }, style]} />;
+}
+
+/** `useDictation` callbacks that say why the mic heard nothing, for lines with no error screen of their own. */
+export function useMicNotices() {
+	const { toast } = useToast();
+	const missed = () => toast({ title: t("Didn't catch that"), description: t("Try again."), variant: "warning" });
+	return {
+		setDenied: (denied: boolean) => {
+			if (denied) toast({ title: t("Allow the microphone"), variant: "warning", action: { label: t("Open settings"), onPress: () => void Linking.openSettings() } });
+		},
+		setFailed: (failed: boolean) => {
+			if (failed) missed();
+		},
+		onNoMatch: missed,
+	};
 }
 
 /** The held mic: a small wave, then the words as they are heard (mockups `.field.on .hint`). */
@@ -30,19 +46,18 @@ function Heard({ words }: { words: string }) {
 	useEffect(() => {
 		if (!reduce) clock.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.linear }), -1);
 	}, [reduce, clock]);
-	const ink = token(dark, "foreground");
 	return (
 		<View
 			testID="edit.heard"
 			pointerEvents="none"
-			style={{ position: "absolute", left: 0, right: 0, height: 56, flexDirection: "row", alignItems: "center", gap: 10 }}
+			style={{ position: "absolute", left: 0, right: 0, minHeight: 56, flexDirection: "row", alignItems: "center", gap: 10 }}
 		>
 			<View style={{ height: 56, flexDirection: "row", alignItems: "center", gap: 3 }}>
 				{BARS.map((h, i) => (
-					<Bar key={i} i={i} h={h} clock={clock} reduce={reduce} color={ink} />
+					<Bar key={i} i={i} h={h} clock={clock} reduce={reduce} color={token(dark, "bar")} />
 				))}
 			</View>
-			<T size={19} lh={26.6} numberOfLines={1} style={{ flex: 1, color: ink }}>
+			<T v="t3" numberOfLines={1} ellipsizeMode="head" style={{ flex: 1 }}>
 				{words}
 			</T>
 		</View>
@@ -85,24 +100,24 @@ export function EditLine({
 			onType(text, "voice");
 		},
 		setTyping: noop,
-		setDenied: noop,
-		setFailed: noop,
+		...useMicNotices(),
 		tz,
 		onSpoken: (text) => onSubmit(text, "voice"),
-		onNoMatch: noop,
 	});
 	const idle = !value && !listening;
 	useEffect(() => {
-		if (!idle || hints.length < 2) return;
+		if (!idle || reduce || hints.length < 2) return;
 		const id = setInterval(() => setN((i) => i + 1), HINT_MS);
 		return () => clearInterval(id);
-	}, [idle, hints.length]);
+	}, [idle, reduce, hints.length]);
 	const bar = token(dark, "bar");
+	// The field's edge, near 3:1 like the option sheet's field.
+	const edge = toRgba([token(dark, "mutedForeground"), dark ? 0.65 : 0.72]);
 	const hint = hints[n % Math.max(1, hints.length)];
 
 	return (
 		<View style={{ marginTop: 12 }}>
-			<Glass radius={32} style={{ flexDirection: "row", alignItems: "flex-end", gap: 12, minHeight: 64, paddingVertical: 4, paddingLeft: 22, paddingRight: 7 }}>
+			<Glass radius={32} style={{ flexDirection: "row", alignItems: "flex-end", gap: 12, minHeight: 64, paddingVertical: 4, paddingLeft: 22, paddingRight: 7, borderColor: edge }}>
 				<View style={{ flex: 1, minWidth: 0 }}>
 					<TextInput
 						testID="edit.line"
@@ -130,9 +145,7 @@ export function EditLine({
 								maxHeight: height * 0.5,
 								paddingTop: 15,
 								paddingBottom: 16,
-								fontFamily: "Geist-Medium",
-								fontSize: 19,
-								lineHeight: 25,
+								...typeStyle("t3"),
 								color: token(dark, "foreground"),
 								opacity: listening ? 0 : 1,
 							},
@@ -143,17 +156,17 @@ export function EditLine({
 						<Animated.Text
 							key={hint}
 							testID="edit.hint"
-							entering={reduce ? undefined : FadeInDown.duration(320)}
+							entering={reduce ? undefined : FadeInDown.duration(DURATION.base)}
 							pointerEvents="none"
+							accessibilityElementsHidden
+							importantForAccessibility="no"
 							numberOfLines={1}
 							style={{
 								position: "absolute",
 								top: 15,
 								left: 0,
 								right: 0,
-								fontFamily: "Geist-Medium",
-								fontSize: 19,
-								lineHeight: 25,
+								...typeStyle("t3"),
 								color: token(dark, "mutedForeground"),
 							}}
 						>
@@ -170,6 +183,7 @@ export function EditLine({
 						onPress={() => onSubmit(value, "typed")}
 						disabled={busy}
 						accessibilityState={{ disabled: busy, busy }}
+						className="active:opacity-70"
 						style={{
 							width: 48,
 							height: 48,
@@ -193,6 +207,14 @@ export function EditLine({
 						accessibilityLabel={t("Speak")}
 						onPressIn={micHold}
 						onPressOut={micRelease}
+						className="active:opacity-70"
+						accessibilityState={{ selected: listening }}
+						// TalkBack sends a click, not a press in and out.
+						accessibilityActions={[{ name: "activate" }]}
+						onAccessibilityAction={() => {
+							micHold();
+							micRelease();
+						}}
 						style={[
 							{
 								width: 48,

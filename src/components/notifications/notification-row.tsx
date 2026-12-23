@@ -8,12 +8,13 @@ import { Pressable, View } from "react-native";
 import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { T } from "@/components/home/t";
 import { RefreshCw, Trash2 } from "@/components/Icons";
-import { Button } from "@/components/ui/button";
+import { Button, DANGER_FILL } from "@/components/ui/button";
 import { Check } from "@/components/ui/panel";
 import { Text } from "@/components/ui/text";
 import { type Kind, TypeBadge } from "@/components/ui/type-badge";
 import { useLanguage } from "@/hooks/use-language";
-import { format, t } from "@/lib/i18n";
+import { format, t, weekdayShort } from "@/lib/i18n";
+import { NOTICE } from "@/lib/notification-visual";
 import { token } from "@/lib/palette/theme";
 import { useColorScheme } from "@/lib/useColorScheme";
 
@@ -26,8 +27,8 @@ function eventTimeLabel(notification: NotificationDto, tz: string): string | nul
 		const category = notificationCategory(notification.eventName);
 		if (category === "ASSIGNMENT") return t("due {date}", { date: format(at, "d/M") });
 		// Lectures repeat weekly, so the weekday reads better than a date.
-		if (category === "LECTURE") return format(at, "EEE, HH:mm");
-		return format(at, "d/M, HH:mm");
+		if (category === "LECTURE") return `${weekdayShort(at)} ${format(at, "HH:mm")}`;
+		return `${format(at, "d/M")} ${format(at, "HH:mm")}`;
 	} catch {
 		return null;
 	}
@@ -40,17 +41,19 @@ const BADGE_KIND: Partial<Record<NotificationCategory, Kind>> = {
 	LECTURE: "lec",
 };
 
-/** Swipe-left action: mint, like "Để sau" on a session row. */
+/** Swipe-left action, on the delete tint of a session row. */
 function RightAction({ onPress, shown }: { onPress: () => void; shown: boolean }) {
 	useLanguage();
 	const dark = useColorScheme().isDarkColorScheme;
 	return (
 		<Pressable
 			onPress={onPress}
-			style={{ width: 84, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: token(dark, "mint"), opacity: shown ? 1 : 0 }}
+			accessibilityRole="button"
+			className={`active:opacity-70 ${DANGER_FILL}`}
+			style={{ minWidth: 84, paddingHorizontal: 8, alignItems: "center", justifyContent: "center", gap: 4, opacity: shown ? 1 : 0 }}
 		>
-			<Trash2 size={24} color={token(dark, "mintForeground")} />
-			<T v="meta" w="semibold" style={{ color: token(dark, "mintForeground") }}>
+			<Trash2 size={24} color={token(dark, "destructive")} />
+			<T v="meta" w="semibold" style={{ color: token(dark, "destructive") }}>
 				{t("Dismiss")}
 			</T>
 		</Pressable>
@@ -95,15 +98,17 @@ export const NotificationRowItem = memo(function NotificationRowItem({
 	const dark = useColorScheme().isDarkColorScheme;
 	const when = eventTimeLabel(notification, tz);
 	const category = notificationCategory(notification.eventName);
-	const steward = notification.eventName === "steward.moved";
-	const badgeKind: Kind = (steward && notification.sessionType === "ASSIGNMENT" ? "asg" : steward ? "study" : category && BADGE_KIND[category]) || "task";
+	const notice = NOTICE.find(([prefix]) => notification.eventName.startsWith(prefix));
+	const categoryKind: Kind = notice?.[1] ?? (category && BADGE_KIND[category]) ?? "task";
 	// Reschedule stamps `actionTakenAt` but keeps `conflictSessionIds`.
 	const planId = notification.planId;
 	const hasConflicts = !notification.actionTakenAt && (notification.conflictSessionIds?.length ?? 0) > 0;
-	// Status leads the meta line: waiting on the user, or handled.
-	const kind = notificationEventKind(notification.eventName);
-	const status = hasConflicts ? "need" : kind === "CONFLICT" && notification.actionTakenAt ? "done" : notification.eventName === "prep.ready" ? "done" : null;
-	const sub = [status ? (status === "need" ? t("Waiting on you") : t("Handled")) : null, notification.content, when].filter(Boolean).join(", ");
+	// The badge says whether a clash waits on the user or is handled; the words are for screen readers.
+	const handled = !hasConflicts && notificationEventKind(notification.eventName) === "CONFLICT" && !!notification.actionTakenAt;
+	const badgeKind: Kind = hasConflicts ? "danger" : handled ? "study" : categoryKind;
+	const badgeIcon = hasConflicts ? "warn" : handled ? "check" : notice?.[2];
+	const status = hasConflicts ? t("Waiting on you") : handled ? t("Handled") : null;
+	const sub = [when ? notification.content.replace(/\.$/, "") : notification.content, when].filter(Boolean).join(", ");
 
 	const renderRightActions = useCallback(
 		() => (
@@ -137,41 +142,59 @@ export const NotificationRowItem = memo(function NotificationRowItem({
 					alignItems: "center",
 					gap: 12,
 					minHeight: 72,
-					paddingVertical: 10,
+					paddingVertical: 14,
 					paddingLeft: isSelecting ? 2 : 14,
 					paddingRight: 12,
-					backgroundColor: token(dark, "glass"),
+					// Solid while it slides, or the action shows through the glass.
+					backgroundColor: token(dark, dragged ? "background" : "glass"),
 				}}
 			>
-				{isSelecting ? <Check on={isSelected} onPress={() => onOpen(notification)} label={t("Select")} /> : null}
+				{isSelecting ? (
+					// The row itself reads as the checkbox.
+					<View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+						<Check on={isSelected} onPress={() => onOpen(notification)} label={notification.title} />
+					</View>
+				) : null}
+				<View style={{ flex: 1, minWidth: 0 }}>
 				<Pressable
 					testID="notification.row"
-					accessibilityRole="button"
+					accessibilityRole={isSelecting ? "checkbox" : "button"}
+					accessibilityLabel={[notification.readAt ? null : t("Unread"), notification.title, status, sub].filter(Boolean).join(", ")}
+					accessibilityState={isSelecting ? { checked: isSelected } : undefined}
+					accessibilityActions={isSelecting ? [] : [{ name: "dismiss", label: t("Dismiss") }]}
+					onAccessibilityAction={() => onDismiss(notification.id)}
+					className="active:opacity-70"
 					onPress={() => onOpen(notification)}
 					onLongPress={() => onHold(notification)}
-					style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12 }}
+					style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 }}
 				>
 					<View style={{ width: 44, alignItems: "center" }}>
-						<TypeBadge kind={badgeKind} size="mid" icon={steward && badgeKind === "study" ? "pencil" : undefined} />
+						<TypeBadge kind={badgeKind} size="mid" icon={badgeIcon} />
 					</View>
-					<View style={{ flex: 1, minWidth: 0 }}>
-						<T v="t3" style={{ flexShrink: 1 }}>
+					<View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+						{/* One weight for both: a read title steps back by colour. */}
+						<T v="t3" w="medium" className={notification.readAt ? "text-muted-foreground" : undefined}>
 							{notification.title}
 						</T>
 						{sub ? <T v="meta">{sub}</T> : null}
 					</View>
 				</Pressable>
-				{planId && !isSelecting && !offline ? (
+				{(planId || hasConflicts) && !isSelecting && !offline ? (
+				<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8, marginLeft: 56 }}>
+				{planId ? (
 					<Button variant="secondary" size="act" onPress={() => onUndo(notification)}>
 						<Text>{t("Undo")}</Text>
 					</Button>
 				) : null}
-				{hasConflicts && !isSelecting && !offline ? (
+				{hasConflicts ? (
 					<Button variant="secondary" size="act" onPress={() => onRescheduleAll(notification)} loading={rescheduling}>
 						<RefreshCw size={24} color={token(dark, "foreground")} />
 						<Text>{t("Reschedule")}</Text>
 					</Button>
 				) : null}
+				</View>
+				) : null}
+				</View>
 			</View>
 		</Swipeable>
 	);

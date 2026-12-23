@@ -1,17 +1,22 @@
 import type { IntegrationProvider, IntegrationStatus } from "@/shared";
 import { isAxiosError } from "axios";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { View } from "react-native";
+import Animated from "react-native-reanimated";
 import { me } from "@/api/auth";
 import { connectIntegration, updateIntegration } from "@/api/integrations";
 import { T } from "@/components/home/t";
+import { UiIcon } from "@/components/Icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { useUserStore } from "@/hooks/use-user-store";
 import { t } from "@/lib/i18n";
 import { loginFailure } from "@/lib/login-error";
-import { OverlaySheet } from "./overlay-sheet";
+import { APPEAR } from "@/lib/motion";
+import { token } from "@/lib/palette/theme";
+import { useColorScheme } from "@/lib/useColorScheme";
+import { OverlaySheet, type OverlaySheetHandle } from "./overlay-sheet";
 
 /** One password field for the LMS or Online, with a student ID field until the first account is connected. `update` replaces the stored password. */
 export function LmsSheet({
@@ -27,11 +32,21 @@ export function LmsSheet({
 	onClose: () => void;
 	onConnected: (status: IntegrationStatus) => void;
 }) {
+	const dark = useColorScheme().isDarkColorScheme;
+	const sheet = useRef<OverlaySheetHandle>(null);
+	// Fixed at opening: connecting fills `studentId` while the sheet slides out.
+	const [asksId] = useState(!studentId);
 	const [id, setId] = useState(studentId);
 	const [password, setPassword] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [wrong, setWrong] = useState(false);
 	const [down, setDown] = useState(false);
+
+	const typed = (set: (text: string) => void) => (text: string) => {
+		set(text);
+		setWrong(false);
+		setDown(false);
+	};
 
 	const add = async () => {
 		if (!password || !id.trim() || busy) return;
@@ -44,27 +59,27 @@ export function LmsSheet({
 			void me()
 				.then((u) => u && useUserStore.getState().updateUser(u))
 				.catch(() => {});
-			onClose();
+			// Still busy, so the keyboard cannot send it again while the sheet slides out.
+			sheet.current?.dismiss();
 		} catch (error) {
 			const kind = isAxiosError(error) ? loginFailure(error) : "upstream";
 			setWrong(kind === "wrong");
 			setDown(kind !== "wrong");
-		} finally {
 			setBusy(false);
 		}
 	};
 
 	return (
-		<OverlaySheet onClose={onClose}>
-			<T v="t2">{t(provider === "LMS" ? "Add LMS password" : "Online password")}</T>
+		<OverlaySheet ref={sheet} onClose={onClose}>
+			<T v="t2">{t(update ? "Change password" : provider === "LMS" ? "Connect LMS" : "Connect Online")}</T>
 			<T v="meta" className="mt-1">
-				{t(provider === "LMS" ? "See assignments and due dates" : "Enter it again to get your schedule")}
+				{t(update ? "Enter it again to get your schedule" : provider === "LMS" ? "See assignments and due dates" : "Connect to see classes and exams")}
 			</T>
-			{studentId ? null : (
+			{asksId ? (
 				<View className="mt-5">
 					<Input
 						value={id}
-						onChangeText={setId}
+						onChangeText={typed(setId)}
 						autoFocus
 						keyboardType="number-pad"
 						autoComplete="username"
@@ -72,31 +87,28 @@ export function LmsSheet({
 						returnKeyType="next"
 					/>
 				</View>
-			)}
-			<View className={studentId ? "mt-5" : "mt-3"}>
+			) : null}
+			<View className={asksId ? "mt-3" : "mt-5"}>
 				<Input
 					value={password}
-					onChangeText={setPassword}
+					onChangeText={typed(setPassword)}
 					secureTextEntry
-					autoFocus={!!studentId}
+					autoComplete="password"
+					autoFocus={!asksId}
 					placeholder={t(provider === "LMS" ? "LMS password" : "Online password")}
 					onSubmitEditing={add}
 					returnKeyType="go"
 					aria-invalid={wrong}
 				/>
 			</View>
-			{wrong ? (
-				<T v="body" className="mt-3 text-destructive">
-					{t("Wrong password, try again")}
-				</T>
-			) : null}
-			{down ? (
-				<T v="body" className="mt-3">
-					{t("Couldn't connect. Try again.")}
-				</T>
+			{wrong || down ? (
+				<Animated.View entering={APPEAR} accessibilityRole="alert" className="mt-3 flex-row items-center gap-2">
+					<UiIcon name={wrong ? "warn" : "offline"} size={24} color={token(dark, "destructive")} />
+					<T className="flex-1 text-destructive">{t(!wrong ? "Couldn't connect. Try again." : asksId ? "Check your student ID and password." : "Wrong password, try again")}</T>
+				</Animated.View>
 			) : null}
 			<Button className="mt-5 w-full" disabled={!password || !id.trim()} loading={busy} onPress={add}>
-				<Text>{t("Add")}</Text>
+				<Text>{t(update ? "Save" : "Add")}</Text>
 			</Button>
 		</OverlaySheet>
 	);

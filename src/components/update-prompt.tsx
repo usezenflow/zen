@@ -1,8 +1,8 @@
 import * as Haptics from "expo-haptics";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppState, ScrollView, View } from "react-native";
 import { KoiMark } from "@/components/brand/koi";
-import { OverlaySheet } from "@/components/home/overlay-sheet";
+import { OverlaySheet, type OverlaySheetHandle } from "@/components/home/overlay-sheet";
 import { T } from "@/components/home/t";
 import { Check, UiIcon } from "@/components/Icons";
 import { Button } from "@/components/ui/button";
@@ -35,11 +35,17 @@ export function UpdatePrompt() {
 	const [update, setUpdate] = useState<AvailableUpdate | null>(null);
 	const [phase, setPhase] = useState<Phase>({ kind: "new" });
 	const dark = useColorScheme().isDarkColorScheme;
+	const sheet = useRef<OverlaySheetHandle>(null);
+	/** While the sheet slides out, an update found waits here for a sheet of its own. */
+	const leaving = useRef(false);
+	const next = useRef<AvailableUpdate | null>(null);
+	const [run, setRun] = useState(0);
 
 	useEffect(() => {
 		const show = (found: AvailableUpdate) => {
 			offered = found.version;
-			setUpdate(found);
+			if (leaving.current) next.current = found;
+			else setUpdate(found);
 		};
 		listeners.add(show);
 		const check = () =>
@@ -62,8 +68,15 @@ export function UpdatePrompt() {
 
 	if (!update) return null;
 
-	const close = () => {
-		setUpdate(null);
+	const dismiss = () => {
+		leaving.current = true;
+		sheet.current?.dismiss();
+	};
+	const closed = () => {
+		setUpdate(next.current);
+		setRun((n) => n + 1);
+		next.current = null;
+		leaving.current = false;
 		setPhase({ kind: "new" });
 	};
 	const install = async () => {
@@ -71,7 +84,9 @@ export function UpdatePrompt() {
 		setPhase({ kind: "loading", pct: 0 });
 		try {
 			await installUpdate(update, (pct) => setPhase({ kind: "loading", pct }));
-			close();
+			// Dragged away during the download: there is no sheet to close.
+			if (sheet.current) dismiss();
+			else setPhase({ kind: "new" });
 		} catch {
 			setPhase({ kind: "failed" });
 		}
@@ -80,7 +95,7 @@ export function UpdatePrompt() {
 	const loading = phase.kind === "loading";
 	const failed = phase.kind === "failed";
 	return (
-		<OverlaySheet onClose={close}>
+		<OverlaySheet key={run} ref={sheet} onClose={closed}>
 			<View className="flex-row items-center gap-4">
 				<KoiMark size={52} />
 				<View className="flex-1">
@@ -88,11 +103,11 @@ export function UpdatePrompt() {
 					<T v="meta">{update.version}</T>
 				</View>
 			</View>
-			{phase.kind === "new" ? (
+			{phase.kind === "new" && update.notes.length ? (
 				<ScrollView className="mt-4 max-h-60" showsVerticalScrollIndicator={false}>
-					<View className="gap-2">
+					<View className="gap-3">
 						{update.notes.map((note) => (
-							<View key={note} className="min-h-10 flex-row items-center gap-3">
+							<View key={note} className="flex-row items-start gap-3">
 								<TypeBadge kind="study" size="mini" icon={<Check size={14} strokeWidth={2} />} />
 								<T v="body" className="flex-1">
 									{note}
@@ -104,7 +119,13 @@ export function UpdatePrompt() {
 			) : null}
 			{loading ? (
 				<View className="mt-6">
-					<View className="h-2.5 overflow-hidden rounded-full bg-line">
+					<View
+						accessible
+						accessibilityRole="progressbar"
+						accessibilityLabel={t("Update")}
+						accessibilityValue={{ min: 0, max: 100, now: phase.pct }}
+						className="h-2.5 overflow-hidden rounded-full bg-line"
+					>
 						<View className="h-full rounded-full bg-bar" style={{ width: `${phase.pct}%` }} />
 					</View>
 					<T v="meta" className="mt-2">
@@ -124,7 +145,7 @@ export function UpdatePrompt() {
 						<Text>{t(failed ? "Retry" : "Update")}</Text>
 					</Button>
 				)}
-				<Button variant="secondary" className="w-full" onPress={close}>
+				<Button variant="secondary" className="w-full" onPress={dismiss}>
 					<Text>{t("Not now")}</Text>
 				</Button>
 			</View>

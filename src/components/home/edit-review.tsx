@@ -4,7 +4,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SaveRow } from "@/components/home/edit-bar";
 import { T } from "@/components/home/t";
 import { UiIcon, type UiIconName } from "@/components/Icons";
-import { Glass } from "@/components/ui/glass";
 import { DayHead, ListRow, Panel } from "@/components/ui/panel";
 import { TypeBadge } from "@/components/ui/type-badge";
 import type { MovedLine } from "@/hooks/use-edit-state";
@@ -67,7 +66,7 @@ export function EditReview({
 					>
 						<UiIcon name="left" size={26} color={token(dark, "foreground")} />
 					</Pressable>
-					<T v="t2">{t("{count} changes", { count: mine.length + moved.length })}</T>
+					<T v="t2" className="min-w-0 flex-1 text-center">{t("{count} changes", { count: mine.length + moved.length })}</T>
 					<View style={{ width: 56 }} />
 				</View>
 				<ScrollView style={{ flex: 1, marginTop: 16 }} showsVerticalScrollIndicator={false}>
@@ -87,9 +86,14 @@ export function EditReview({
 										testID={`edit.moved.${m.id}`}
 										lead={<TypeBadge kind={m.kind} size="mid" />}
 										title={m.title}
-										right={
-											<T>
-												<T style={{ textDecorationLine: "line-through" }}>{m.from}</T> <T w="bold">{m.to}</T>
+										sub={
+											<T v="meta">
+												<T v="meta" style={{ textDecorationLine: "line-through" }}>
+													{m.from}
+												</T>{" "}
+												<T v="meta" w="semibold" className="text-foreground">
+													{m.to}
+												</T>
 											</T>
 										}
 									/>
@@ -98,7 +102,7 @@ export function EditReview({
 						</>
 					) : null}
 				</ScrollView>
-				<SaveRow review onDiscard={onDiscard} onSave={onSave} loading={loading} />
+				<SaveRow onDiscard={onDiscard} onSave={onSave} loading={loading} />
 			</View>
 		</Modal>
 	);

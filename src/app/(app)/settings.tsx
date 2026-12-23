@@ -1,6 +1,7 @@
-import { type Href, useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { type Href, useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { listIntegrations } from "@/api/integrations";
 import { RefreshCw, UiIcon } from "@/components/Icons";
@@ -11,14 +12,12 @@ import { AppSection, ReminderSection } from "@/components/settings/preferences-s
 import { ProfileRow } from "@/components/settings/profile-row";
 import { SettingsSkeleton } from "@/components/settings/settings-skeleton";
 import { ThemeSegment } from "@/components/settings/theme-segment";
-import { DayHead, ListRow } from "@/components/ui/panel";
-import { Text } from "@/components/ui/text";
+import { DayHead, ListRow, Panel } from "@/components/ui/panel";
 import { useToast } from "@/components/ui/toast";
 import { BackHeader } from "@/components/ui/top-bar";
 import { TypeBadge } from "@/components/ui/type-badge";
 import { offerUpdate } from "@/components/update-prompt";
 import { useAfterPaint } from "@/hooks/use-after-paint";
-import { useDelayedLoading } from "@/hooks/use-delayed-loading";
 import { useIntegrationStore } from "@/hooks/use-integration-store";
 import { useLanguage } from "@/hooks/use-language";
 import { useOffline } from "@/hooks/use-offline";
@@ -27,6 +26,7 @@ import { checkUpdate, installedLabel } from "@/lib/app-update";
 import { deviceCalendarSupported } from "@/lib/device-calendar/supported";
 import { t } from "@/lib/i18n";
 import { loadIntegrationCache, saveIntegrationCache } from "@/lib/integration-cache";
+import { APPEAR, LEAVE, REFLOW } from "@/lib/motion";
 import { token } from "@/lib/palette/theme";
 import { useColorScheme } from "@/lib/useColorScheme";
 
@@ -54,7 +54,8 @@ export default function SettingsScreen() {
 		scrollRef.current?.scrollTo({ y: dluY.current, animated: true });
 	}, [focus]);
 
-	useEffect(() => {
+	// On each visit: an account may have been connected from Home, or started failing.
+	useFocusEffect(useCallback(() => {
 		let mounted = true;
 		const userId = user?.id;
 		listIntegrations()
@@ -73,26 +74,28 @@ export default function SettingsScreen() {
 		return () => {
 			mounted = false;
 		};
-	}, [setIntegrations, setLoading, user?.id]);
+	}, [setIntegrations, setLoading, user?.id]));
 
 	async function checkForUpdate() {
 		setChecking(true);
-		const found = await checkUpdate().catch(() => null);
+		const found = await checkUpdate().catch(() => undefined);
 		setChecking(false);
 		if (found) offerUpdate(found);
+		else if (found === undefined) toast({ title: t("Couldn't check for updates"), description: t("Try again."), variant: "destructive" });
 		else toast(t("You're up to date"), "success", { icon: RefreshCw });
 	}
 
 	const insets = useSafeAreaInsets();
-	const dark = useColorScheme().isDarkColorScheme;
+	const muted = token(useColorScheme().isDarkColorScheme, "mutedForeground");
 	// Profile and Appearance paint at once; the heavier sections follow.
 	const painted = useAfterPaint();
-	const showSkeleton = useDelayedLoading(!painted);
 
 	return (
 		<View className="flex-1">
 			<ScrollView
 				ref={scrollRef as never}
+				// The sheets sit inside this one: without it the first tap on their button only closes the keyboard.
+				keyboardShouldPersistTaps="handled"
 				className="flex-1"
 				contentContainerStyle={{ paddingTop: insets.top + 4, paddingHorizontal: 16, paddingBottom: insets.bottom + 24 }}
 			>
@@ -101,45 +104,52 @@ export default function SettingsScreen() {
 
 				<View className="mt-3">{user ? <ProfileRow user={user} /> : null}</View>
 
-				{showSkeleton ? (
+				{!painted ? (
 					<SettingsSkeleton />
 				) : (
-					<>
-						<View
-							onLayout={(e) => {
-								dluY.current = e.nativeEvent.layout.y;
-								if (focus === "dlu") {
-									scrollRef.current?.scrollTo({ y: dluY.current, animated: true });
-								}
-							}}
-						>
-							<DluAccountsSection extra={deviceCalendarSupported() ? <DeviceCalendarRow /> : undefined} />
-						</View>
+					<Animated.View
+						entering={APPEAR}
+						onLayout={(e) => {
+							const first = dluY.current === 0;
+							dluY.current = e.nativeEvent.layout.y;
+							if (first && focus === "dlu") scrollRef.current?.scrollTo({ y: dluY.current, animated: true });
+						}}
+					>
+						<DluAccountsSection extra={deviceCalendarSupported() ? <DeviceCalendarRow /> : undefined} />
 						{portal ? (
-							<>
-								<ListRow lead={<TypeBadge kind="exam" size="mid" />} title={t("Marks")} sub={t("Scores and GPA from the portal")} onPress={() => router.push("/marks" as Href)} />
-								<ListRow lead={<TypeBadge kind="asg" size="mid" />} title={t("Fees")} sub={t("What you owe this term")} onPress={() => router.push("/fees" as Href)} />
-							</>
+							<Animated.View entering={APPEAR} exiting={LEAVE} layout={REFLOW}>
+								<DayHead name={t("Studies")} />
+								<Panel>
+									<ListRow lead={<TypeBadge kind="study" size="mid" icon="chart" />} title={t("Marks")} onPress={() => router.push("/marks" as Href)} right={<UiIcon name="right" size={24} color={muted} />} />
+									<ListRow lead={<TypeBadge kind="task" size="mid" icon="card" />} title={t("Fees")} onPress={() => router.push("/fees" as Href)} right={<UiIcon name="right" size={24} color={muted} />} />
+								</Panel>
+							</Animated.View>
 						) : null}
-						<ReminderSection />
-					</>
+						<Animated.View layout={REFLOW}>
+							<ReminderSection />
+						</Animated.View>
+					</Animated.View>
 				)}
 
-				<DayHead name={t("Appearance")} />
-				<ThemeSegment />
+				<Animated.View layout={REFLOW}>
+					<DayHead name={t("Appearance")} />
+					<ThemeSegment />
+				</Animated.View>
 
-				{showSkeleton ? null : (
-					<AppSection
-						version={
-							<ListRow
-								lead={<TypeBadge kind="task" size="mid" icon="down2" />}
-								title={t("Version")}
-								sub={installedLabel()}
-								onPress={checking ? undefined : () => void checkForUpdate()}
-							/>
-						}
-					/>
-				)}
+				{painted ? (
+					<Animated.View entering={APPEAR} layout={REFLOW}>
+						<AppSection
+							version={
+								<ListRow
+									lead={<TypeBadge kind="task" size="mid" icon="down2" />}
+									title={t("Version")}
+									sub={checking ? t("Checking for updates") : installedLabel()}
+									onPress={checking ? undefined : () => void checkForUpdate()}
+								/>
+							}
+						/>
+					</Animated.View>
+				) : null}
 
 			</ScrollView>
 		</View>

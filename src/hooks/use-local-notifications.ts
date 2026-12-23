@@ -2,7 +2,9 @@ import { pushCategoryFor, pushSoundFile, pushToneFor } from "@/shared";
 import * as Notifications from "expo-notifications";
 import { useEffect } from "react";
 import { AppState } from "react-native";
+import { useUserStore } from "@/hooks/use-user-store";
 import { markNotificationSeen } from "@/lib/background-notify";
+import { noticeIdentifier } from "@/lib/background-notify-core";
 import { NotificationsService } from "@/server/notifications/notifications.service";
 import type { Notification } from "@/server/generated/prisma";
 
@@ -12,8 +14,10 @@ export function useLocalNotifications(): void {
 		const listener = (_event: string, payload: unknown) => {
 			const n = payload as Notification;
 			if (!n || typeof n !== "object" || !("eventName" in n) || AppState.currentState === "active") return;
+			if (useUserStore.getState().user?.allowNotifications === false) return; // turned off: inbox only
 			const tone = pushToneFor(n.eventName);
 			void Notifications.scheduleNotificationAsync({
+				identifier: noticeIdentifier(n.id),
 				content: {
 					title: n.title.replace(/^\[.*?\]\s*/, "").trim() || n.title,
 					body: n.content,

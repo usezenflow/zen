@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { InlineField } from "@/components/home/inline-field";
-import { T } from "@/components/home/t";
+import { T, typeStyle } from "@/components/home/t";
 import { UiIcon, type UiIconName } from "@/components/Icons";
 import { Panel } from "@/components/ui/panel";
 import { type Kind, TypeBadge } from "@/components/ui/type-badge";
@@ -20,15 +20,23 @@ export interface EditInfoData {
 	repeat: { days: string; done: number; total: number } | null;
 }
 
-const ROW_INPUT = { fontFamily: "Geist-Medium", fontSize: 17, lineHeight: 23.8 } as const;
+const ROW_INPUT = typeStyle("body");
+/** The first line of a row text: the icon is centred on it at any size. */
+const FIRST_LINE = typeStyle("body").lineHeight;
 const isUrl = (s: string) => /^https?:\/\//.test(s);
-/** A ring of `done` of `total`, with the count beside it (mockups `.prog`). */
-function Progress({ done, total, label }: { done: number; total: number; label: string }) {
+/** A ring of `done` of `total`; the count is read aloud. Nothing before the first one is done. */
+function Progress({ done, total }: { done: number; total: number }) {
 	const dark = useColorScheme().isDarkColorScheme;
+	if (!done || !total) return null;
 	const bar = token(dark, "bar");
 	const c = 2 * Math.PI * 9;
 	return (
-		<View accessible accessibilityLabel={label} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48 }}>
+		<View
+			accessible
+			accessibilityRole="progressbar"
+			accessibilityLabel={t("{done}/{total} sessions", { done, total })}
+			style={{ minHeight: 48, justifyContent: "center" }}
+		>
 			<Svg width={24} height={24} viewBox="0 0 24 24">
 				<Circle cx={12} cy={12} r={9} fill="none" stroke={bar} strokeOpacity={0.22} strokeWidth={3} />
 				<Circle
@@ -39,13 +47,10 @@ function Progress({ done, total, label }: { done: number; total: number; label: 
 					stroke={bar}
 					strokeWidth={3}
 					strokeLinecap="round"
-					strokeDasharray={`${(c * done) / Math.max(1, total)} ${c}`}
+					strokeDasharray={`${(c * done) / total} ${c}`}
 					transform="rotate(-90 12 12)"
 				/>
 			</Svg>
-			<T size={17} lh={23.8} w="bold" style={{ fontVariant: ["tabular-nums"] }}>
-				{done}/{total}
-			</T>
 		</View>
 	);
 }
@@ -69,7 +74,7 @@ function Line({
 	const dark = useColorScheme().isDarkColorScheme;
 	return (
 		<View testID={testID} style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, paddingHorizontal: 16 }}>
-			<View style={{ marginTop: lead ? 13 : 12, width: 24, alignItems: "center" }}>
+			<View style={{ marginTop: 12, height: FIRST_LINE, width: 24, alignItems: "center", justifyContent: "center" }}>
 				{lead ?? (icon ? <UiIcon name={icon} size={24} color={token(dark, "mutedForeground")} /> : null)}
 				{fresh ? (
 					<View
@@ -98,7 +103,7 @@ function Line({
 function Note({ blocks }: { blocks: NoteBlock[] }) {
 	const runs = (rs: { text: string; bold: boolean }[]) =>
 		rs.map((r, i) => (
-			<T key={i} size={17} lh={23.8} w={r.bold ? "bold" : "medium"}>
+			<T key={i} w={r.bold ? "semibold" : "medium"}>
 				{r.text}
 			</T>
 		));
@@ -106,17 +111,17 @@ function Note({ blocks }: { blocks: NoteBlock[] }) {
 		<ScrollView nestedScrollEnabled style={{ maxHeight: 228, flexGrow: 0 }} showsVerticalScrollIndicator={false}>
 			{blocks.map((b, i) =>
 				b.kind === "p" ? (
-					<T key={i} size={17} lh={23.8} style={{ marginTop: blocks[i - 1]?.kind === "p" ? 4 : 0 }}>
+					<T key={i} style={{ marginTop: blocks[i - 1]?.kind === "p" ? 4 : 0 }}>
 						{runs(b.runs)}
 					</T>
 				) : (
-					<View key={i} style={{ marginTop: 4, paddingLeft: 20 }}>
+					<View key={i} style={{ marginTop: 4 }}>
 						{b.items.map((item, n) => (
-							<View key={n} style={{ flexDirection: "row" }}>
-								<T size={17} lh={23.8} style={{ position: "absolute", left: -20, width: 16, textAlign: "right" }}>
+							<View key={n} style={{ flexDirection: "row", gap: 4 }}>
+								<T style={{ minWidth: b.ordered && b.items.length > 9 ? 26 : 16, textAlign: "right" }}>
 									{b.ordered ? `${n + 1}.` : "•"}
 								</T>
-								<T size={17} lh={23.8} style={{ flex: 1 }}>
+								<T style={{ flex: 1 }}>
 									{runs(item)}
 								</T>
 							</View>
@@ -150,21 +155,26 @@ export function EditInfo({
 	const rows: ReactNode[] = [];
 	// A synced room reads "Room", the student's own place reads as typed.
 	const own = kind === "task" || kind === "study";
-	const text = (s: string, on?: boolean, lines?: number) => (
-		<T size={17} lh={23.8} w={on ? "semibold" : "medium"} numberOfLines={lines}>
+	const text = (s: string, on?: boolean) => (
+		<T w={on ? "semibold" : "medium"}>
 			{s}
+		</T>
+	);
+	const count = (n: number) => (
+		<T v="meta" style={{ marginTop: 2 }}>
+			{t("{count} sessions", { count: n })}
 		</T>
 	);
 	const place = (edit ? edit.values.location : info.place) ?? "";
 	const placeText = place ? (
 		isUrl(place) ? (
-			<Pressable accessibilityRole="link" onPress={() => void Linking.openURL(place)} style={{ minHeight: 24 }}>
-				<T size={17} lh={23.8} w="semibold" numberOfLines={1} style={{ color: token(dark, "kindLecInk"), textDecorationLine: "underline" }}>
+			<Pressable accessibilityRole="link" onPress={() => void Linking.openURL(place)} hitSlop={12} className="active:opacity-70" style={{ minHeight: 24, alignSelf: "flex-start" }}>
+				<T w="semibold" numberOfLines={1} style={{ color: token(dark, "kindLecInk"), textDecorationLine: "underline" }}>
 					{kind === "lec" ? t("Join online class") : new URL(place).host}
 				</T>
 			</Pressable>
 		) : (
-			text(own ? place : t("Room {room}", { room: place }), false, 1)
+			text(own ? place : t("Room {room}", { room: place }))
 		)
 	) : null;
 	if (edit || place)
@@ -191,9 +201,10 @@ export function EditInfo({
 				key="prep"
 				testID="edit.info.prep"
 				lead={<TypeBadge kind="exam" size="mini" />}
-				end={<Progress done={info.prep.done} total={info.prep.total} label={t("{done}/{total} sessions", { done: info.prep.done, total: info.prep.total })} />}
+				end={<Progress done={info.prep.done} total={info.prep.total} />}
 			>
 				{text(info.prep.title)}
+				{count(info.prep.total)}
 			</Line>,
 		);
 	if (info.repeat)
@@ -203,15 +214,10 @@ export function EditInfo({
 				testID="edit.info.repeat"
 				icon="repeat"
 				fresh={fresh.repeat}
-				end={
-					<Progress
-						done={info.repeat.done}
-						total={info.repeat.total}
-						label={t("{done}/{total} sessions", { done: info.repeat.done, total: info.repeat.total })}
-					/>
-				}
+				end={<Progress done={info.repeat.done} total={info.repeat.total} />}
 			>
 				{text(t("Weekly {days}", { days: info.repeat.days }), fresh.repeat)}
+				{count(info.repeat.total)}
 			</Line>,
 		);
 	if (info.due)
@@ -242,12 +248,12 @@ export function EditInfo({
 		);
 	if (kind === "exam" && onExams)
 		rows.push(
-			<Pressable key="exams" accessibilityRole="link" onPress={onExams}>
+			<Pressable key="exams" accessibilityRole="link" onPress={onExams} className="active:opacity-70">
 				<Line
 					testID="edit.info.exams"
 					icon="week"
 					end={
-						<View style={{ minHeight: 48, justifyContent: "center", paddingRight: 16 }}>
+						<View style={{ minHeight: 48, justifyContent: "center" }}>
 							<UiIcon name="right" size={24} color={token(dark, "mutedForeground")} />
 						</View>
 					}

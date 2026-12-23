@@ -5,8 +5,9 @@ import { BlurView } from "expo-blur";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
 import { AppState, Keyboard, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SpinKoi } from "@/components/brand/spin-koi";
 import { EmptyMark } from "@/components/brand/state-marks";
@@ -14,7 +15,7 @@ import { MicSun, OfflineLine, PhotoCard, usePalette, Wave } from "@/components/c
 import { ClashSheet } from "@/components/capture/clash-sheet";
 import { SittingRow, SittingSheet } from "@/components/capture/sitting-sheet";
 import { EditLine } from "@/components/home/edit-line";
-import { T } from "@/components/home/t";
+import { T, typeStyle } from "@/components/home/t";
 import { UiIcon, type UiIconName, X } from "@/components/Icons";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -25,7 +26,7 @@ import { StateBlock } from "@/components/ui/state-block";
 import { Text } from "@/components/ui/text";
 import { useToast } from "@/components/ui/toast";
 import { KIND_TOKENS, type Kind, TypeBadge } from "@/components/ui/type-badge";
-import { type Slot, squash, useCaptureSubmit } from "@/hooks/use-capture-submit";
+import { painted, type Slot, squash, useCaptureSubmit } from "@/hooks/use-capture-submit";
 import { type Found, useClash } from "@/hooks/use-clash";
 import { useDictation } from "@/hooks/use-dictation";
 import { useLanguage } from "@/hooks/use-language";
@@ -33,6 +34,7 @@ import { selectOffline, useConnectivity } from "@/lib/connectivity";
 import { dayLabel } from "@/lib/day-label";
 import { parseStamp } from "@/lib/extract/adapt";
 import { format, getLanguage, t, weekdayShort } from "@/lib/i18n";
+import { APPEAR, LEAVE } from "@/lib/motion";
 import { OcrUnavailable } from "@/lib/ocr-error";
 import { token } from "@/lib/palette/theme";
 import { usePreferences } from "@/lib/preferences";
@@ -58,7 +60,8 @@ function Dim({ dark }: { dark: boolean }) {
 /** Sittings shown before the rest fold into one row. */
 const FOLD = 3;
 const hhmm = (d: Date) => format(d, "HH:mm");
-const dayOf = (d: Date) => `${weekdayShort(d)} ${format(d, "d/M")}`;
+// A no-break space: a wrapped line must not split "T5 24/12".
+const dayOf = (d: Date) => `${weekdayShort(d)}\u00a0${format(d, "d/M")}`;
 /** "T2 28/12, 08:00, B1.04" for a stamp, with the place when there is one. */
 const whenOf = (stamp: string, tz: string, place?: string) => {
 	const s = parseStamp(stamp, tz);
@@ -98,7 +101,7 @@ function dueLabel(deadline: string, tz: string): string {
 	return d.time === 23 * 60 + 59 ? t("Due {day}", { day: dayOf(d.day) }) : t("Due {when}", { when: whenOf(deadline, tz) });
 }
 
-const span = (s: Slot) => `${hhmm(s.start)} – ${hhmm(s.end)}`;
+const span = (s: Slot) => t("{from} to {to}", { from: hhmm(s.start), to: hhmm(s.end) });
 
 function rangeClock(minutes: number): string {
 	const h = Math.floor(minutes / 60) % 24;
@@ -113,81 +116,83 @@ function repeatRangeLabel(it: Pick<ReaderItem, "windows" | "clocks">): string | 
 	return ranges.map(([lo, hi], i) => t(i === 0 ? "from {from} to {to}" : "{from} to {to}", { from: rangeClock(lo), to: rangeClock(hi) })).join(", ");
 }
 
-/** Where a listed task lands, on one line; a split one folds into its count and days, and unfolds on tap. */
+/** Sittings of a split task listed when its row unfolds. */
+const UNFOLD = 7;
+
+/** Where a listed task lands, one fact a line: a split one folds into its count and days behind a chevron. An unticked one is not placed. */
 function PlacedLine({
 	plan,
+	picked,
 	due,
 	dueText,
 	repeat,
 	open,
+	onToggle,
 	dark,
 }: {
 	plan?: Slot[] | string;
+	picked: boolean;
 	due: ReturnType<typeof parseStamp> | null;
 	dueText: string | null;
 	repeat: string | null;
 	open: boolean;
+	onToggle: () => void;
 	dark: boolean;
 }) {
 	const red = { color: token(dark, KIND_TOKENS.exam.ink) };
-	const dueLine = dueText ? (
-		<T v="meta" style={{ fontVariant: ["tabular-nums"], marginTop: 4 }}>
-			{dueText}
-		</T>
-	) : null;
-	if (!plan)
-		return (
-			<>
-				<T v="meta">{t("Placing")}</T>
-				{repeat ? (
-					<T v="meta" style={{ marginTop: 4 }}>
-						{repeat}
-					</T>
-				) : null}
-				{dueLine}
-			</>
-		);
-	if (typeof plan === "string" || !plan.length)
-		return (
-			<>
-				<T v="meta" style={red}>
-					{typeof plan === "string" && plan ? plan : t("No free time")}
-				</T>
-				{repeat ? (
-					<T v="meta" style={{ marginTop: 4 }}>
-						{repeat}
-					</T>
-				) : null}
-				{dueLine}
-			</>
-		);
-	const late = !!due && plan.some((s) => s.end > addMinutes(due.day, due.time));
-	const [first, last] = [plan[0], plan[plan.length - 1]];
+	const slots = picked && Array.isArray(plan) ? plan : [];
+	const late = !!due && slots.some((s) => s.end > addMinutes(due.day, due.time));
+	const failed = picked && plan !== undefined && !slots.length;
+	const line = (text: string | null, style?: { color: string }) =>
+		text ? (
+			<T v="meta" style={[{ fontVariant: ["tabular-nums"] }, style]}>
+				{text}
+			</T>
+		) : null;
+	const [first, last] = [slots[0], slots[slots.length - 1]];
 	const summary =
 		repeat ??
-		(plan.length === 1
-			? `${dayOf(first.start)}, ${span(first)}`
-			: t("{n} sessions, {from} to {to}", { n: plan.length, from: dayOf(first.start), to: dayOf(last.start) }));
-	return (
+		(slots.length > 1
+			? t("{n} sessions, {from} to {to}", { n: slots.length, from: dayOf(first.start), to: dayOf(last.start) })
+			: first
+				? `${dayOf(first.start)}, ${span(first)}`
+				: null);
+	const facts = (
 		<>
-			<T v="meta" style={{ fontVariant: ["tabular-nums"] }}>
-				{late ? <T v="meta" w="semibold" style={red}>{`${t("Past due")} `}</T> : null}
-				{summary}
-			</T>
-			{dueLine}
-			{open ? (
-				<View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: token(dark, "line"), gap: 4 }}>
-					{plan.slice(0, 7).map((s) => (
-						<View key={+s.start} style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-							<T v="meta">{dayOf(s.start)}</T>
-							<T v="meta" style={{ fontVariant: ["tabular-nums"] }}>
-								{span(s)}
-							</T>
-						</View>
-					))}
-				</View>
+			{late ? (
+				<T v="meta" w="semibold" style={red}>
+					{t("Past due")}
+				</T>
 			) : null}
+			{line(dueText)}
 		</>
+	);
+	if (slots.length < 2)
+		return (
+			<View style={{ gap: 4 }}>
+				{failed ? line((typeof plan === "string" && plan) || t("No free time"), red) : picked && !plan ? line(t("Placing")) : null}
+				{line(summary)}
+				{facts}
+			</View>
+		);
+	return (
+		<Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onToggle} hitSlop={13} className="active:opacity-70" style={{ gap: 4 }}>
+			<View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+				<View style={{ flexShrink: 1 }}>{line(summary)}</View>
+				<View style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}>
+					<UiIcon name="down" size={16} color={token(dark, "mutedForeground")} />
+				</View>
+			</View>
+			{facts}
+			{open ? (
+				<Animated.View entering={APPEAR} style={{ marginTop: 8, gap: 4 }}>
+					{slots.slice(0, UNFOLD).map((s) => (
+						<View key={+s.start}>{line(`${dayOf(s.start)}, ${span(s)}`)}</View>
+					))}
+					{slots.length > UNFOLD ? line(t("{n} more sessions", { n: slots.length - UNFOLD })) : null}
+				</Animated.View>
+			) : null}
+		</Pressable>
 	);
 }
 
@@ -221,6 +226,8 @@ export default function CreateScreen() {
 	const [sit, setSit] = useState<number | null>(null);
 	const [live, setLive] = useState<Slot[] | null>(null);
 	const [ask, setAsk] = useState<Found | null>(null);
+	// The other tasks are moving to make room: Add waits.
+	const [moving, setMoving] = useState(false);
 	const {
 		draft,
 		draftRef,
@@ -244,17 +251,35 @@ export default function CreateScreen() {
 		setTyping,
 	});
 	const clash = useClash(tz, !!confirm);
-	const { listening, level, startListening, micHold, micRelease, stop } = useDictation({
+	const spoken = useRef<ComponentRef<typeof ScrollView>>(null);
+	// Preview was pressed and the recogniser has not handed over the words yet.
+	const [stopping, setStopping] = useState(false);
+	const spoke = (text: string) => {
+		setStopping(false);
+		void submit(text, "voice");
+	};
+	const { level, startListening, stop } = useDictation({
 		draftRef,
 		setDraft,
 		// A refused mic shows its own screen, not the keyboard.
 		setTyping: () => {},
 		setDenied,
-		setFailed,
+		setFailed: (on) => (setStopping(false), setFailed(on)),
 		tz,
-		onSpoken: (text) => void submit(text, "voice"),
-		onNoMatch: () => setNohear(true),
+		// Speech events reach every open mic: on the confirm screen the words belong to its edit line.
+		onSpoken: (text) => void (confirm || review || spoke(text)),
+		onNoMatch: () => {
+			if (confirm) return;
+			setStopping(false);
+			setNohear(true);
+		},
 	});
+	// The end event can fail to come: read the words already on screen instead of waiting for good.
+	useEffect(() => {
+		if (!stopping) return;
+		const id = setTimeout(() => spoke(draftRef.current), 3000);
+		return () => clearTimeout(id);
+	}, [stopping]);
 
 	useEffect(() => {
 		const ios = Platform.OS === "ios";
@@ -266,6 +291,8 @@ export default function CreateScreen() {
 		};
 	}, []);
 
+	const wantsVoice = useRef(voiceWanted);
+	wantsVoice.current = voiceWanted;
 	const listenNow = () => {
 		setNohear(false);
 		setVoiceWanted(true);
@@ -282,7 +309,7 @@ export default function CreateScreen() {
 			void ExpoSpeechRecognitionModule.getPermissionsAsync().then(
 				(p) => {
 					setDenied(!p.granted);
-					if (p.granted && voiceWanted) void startListening();
+					if (p.granted && wantsVoice.current) void startListening();
 				},
 				() => {},
 			);
@@ -329,30 +356,35 @@ export default function CreateScreen() {
 		}
 	};
 
-	useEffect(() => setPicked(review ? review.items.map((_, i) => i) : []), [review]);
 	// Where each listed item would land on one shared snapshot; a string says why not.
 	const [planned, setPlanned] = useState<(Slot[] | string)[]>([]);
 	const [previewAt, setPreviewAt] = useState<Date | undefined>(undefined);
+	// The ticks `planned` answers. After a tick the old places stay on screen, and Add waits, until the new ones arrive.
+	const [plannedFor, setPlannedFor] = useState<number[] | null>(null);
 	const [opened, setOpened] = useState<number | null>(null);
 	useEffect(() => {
+		setPicked(review ? review.items.map((_, i) => i) : []);
 		setPlanned([]);
 		setOpened(null);
+	}, [review]);
+	useEffect(() => {
 		if (!review || !picked.length) return;
 		let stale = false;
 		const at = new Date();
 		setPreviewAt(at);
 		const pickedIdx = review.items.map((_, i) => i).filter((i) => picked.includes(i));
-		void peekBatch(
-			pickedIdx.map((i) => review.items[i]),
-			at,
-		).then((results) => {
-			if (stale) return;
-			const next: (Slot[] | string)[] = [];
-			pickedIdx.forEach((origIdx, k) => {
-				next[origIdx] = results[k];
+		// The tick shows first; a later tick skips this plan.
+		void painted()
+			.then(() => (stale ? [] : peekBatch(pickedIdx.map((i) => review.items[i]), at)))
+			.then((results) => {
+				if (stale) return;
+				const next: (Slot[] | string)[] = [];
+				pickedIdx.forEach((origIdx, k) => {
+					next[origIdx] = results[k];
+				});
+				setPlanned(next);
+				setPlannedFor(picked);
 			});
-			setPlanned(next);
-		});
 		return () => {
 			stale = true;
 		};
@@ -392,24 +424,45 @@ export default function CreateScreen() {
 			{text}
 		</T>
 	);
-	const layer = (body: ReactNode, justify?: "flex-end") => (
-		<View style={{ flex: 1 }}>
-			<Dim dark={dark} />
-			<View style={{ flex: 1, paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: kb ? kb + 8 : 30, justifyContent: justify }}>{body}</View>
-		</View>
+	/** One step over the dim. The dim stays put while steps, told apart by `step`, cross over; the first one comes in with the screen's own fade. */
+	const layer = (step: string, body: ReactNode, onBack?: () => void) => (
+		<LayoutAnimationConfig skipEntering skipExiting>
+			<View style={{ flex: 1 }}>
+				<Pressable accessible={!!onBack} accessibilityLabel={t("Cancel")} disabled={!onBack} onPress={onBack} style={StyleSheet.absoluteFill}>
+					<Dim dark={dark} />
+				</Pressable>
+				<Animated.View
+					key={step}
+					entering={APPEAR}
+					exiting={LEAVE}
+					pointerEvents={onBack ? "box-none" : "auto"}
+					style={[
+						StyleSheet.absoluteFill,
+						{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: kb ? kb + 8 : 30, justifyContent: onBack ? "flex-end" : undefined },
+					]}
+				>
+					{body}
+				</Animated.View>
+			</View>
+		</LayoutAnimationConfig>
 	);
 	/** A state: the lead, a title, one line, and the way out. */
-	const say = (head: string, body: string, lead: ReactNode, foot: ReactNode, extra?: ReactNode) =>
+	const say = (head: string, body: string | null, lead: ReactNode, foot: ReactNode, extra?: ReactNode) =>
 		layer(
+			head,
 			<>
 				<View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16 }}>
 					{lead}
-					<T v="t1" className="text-center">
-						{head}
-					</T>
-					<T v="meta" className="text-center">
-						{body}
-					</T>
+					<View style={{ gap: 8 }}>
+						<T v="t1" className="text-center">
+							{head}
+						</T>
+						{body ? (
+							<T v="meta" className="text-center">
+								{body}
+							</T>
+						) : null}
+					</View>
 					{extra}
 				</View>
 				{foot}
@@ -419,8 +472,9 @@ export default function CreateScreen() {
 
 	if (review) {
 		return layer(
+			"review",
 			<>
-				<T v="t1">{t("Found {n} tasks", { n: review.items.length })}</T>
+				<T v="t2">{t("Found {n} tasks", { n: review.items.length })}</T>
 				<ScrollView style={{ flex: 1, marginTop: 16 }} showsVerticalScrollIndicator={false}>
 					<Panel>
 						{review.items.map((it, i) => {
@@ -432,28 +486,25 @@ export default function CreateScreen() {
 									title={it.title}
 									sub={
 										it.startsAt ? (
-											<>
+											<View style={{ gap: 4 }}>
 												<T v="meta" style={{ fontVariant: ["tabular-nums"] }}>
 													{subOf(it, tz)}
 												</T>
-												{repeat ? (
-													<T v="meta" style={{ marginTop: 4 }}>
-														{repeat}
-													</T>
-												) : null}
-											</>
+												{repeat ? <T v="meta">{repeat}</T> : null}
+											</View>
 										) : (
 											<PlacedLine
 												plan={planned[i]}
+												picked={picked.includes(i)}
 												due={it.deadline ? parseStamp(it.deadline, tz) : null}
 												dueText={it.deadline ? dueLabel(it.deadline, tz) : null}
 												repeat={repeat ? [repeat, repeatRangeLabel(it)].filter(Boolean).join(", ") : null}
 												open={opened === i}
+												onToggle={() => setOpened((o) => (o === i ? null : i))}
 												dark={dark}
 											/>
 										)
 									}
-									onPress={Array.isArray(planned[i]) && planned[i].length > 1 ? () => setOpened((o) => (o === i ? null : i)) : undefined}
 									right={
 										<Check on={picked.includes(i)} label={it.title} onPress={() => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]))} />
 									}
@@ -479,7 +530,7 @@ export default function CreateScreen() {
 							icon: "check",
 							primary: true,
 							testID: "capture-confirm-all",
-							disabled: !picked.length || picked.some((i) => !planned[i]) || picked.every((i) => typeof planned[i] === "string"),
+							disabled: !picked.length || plannedFor !== picked || picked.some((i) => !planned[i]) || picked.every((i) => typeof planned[i] === "string"),
 						},
 					)}
 					{cancel()}
@@ -500,8 +551,9 @@ export default function CreateScreen() {
 		const kind = KIND[confirm.item.type];
 		const lateInk = token(dark, KIND_TOKENS.exam.ink);
 		return layer(
+			"confirm",
 			<>
-				<T v="t1" numberOfLines={2} style={{ paddingHorizontal: 4 }}>
+				<T v="t2" style={{ paddingHorizontal: 4 }}>
 					{confirm.item.title}
 				</T>
 				{confirm.words.length ? (
@@ -512,36 +564,42 @@ export default function CreateScreen() {
 					</View>
 				) : null}
 				<ScrollView style={{ flex: 1, marginTop: 16 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-					{n ? (
-						<Panel>
-							{shown.map((s, i) => (
-								<SittingRow key={i} testID={`capture-sit-${i}`} slot={s} kind={kind} now={now} late={isLate(s)} onPress={() => setSit(i)} />
-							))}
-							{shown.length < n ? (
-								<ListRow
-									testID="capture-more"
-									lead={
-										<View
-											style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: token(dark, "btn") }}
-										>
-											<UiIcon name="week" size={22} color={ink} />
-										</View>
-									}
-									title={t("{n} more sessions", { n: n - FOLD })}
-									sub={t("Until {day}", { day: dayLabel(slots[n - 1].start, now) })}
-									right={<UiIcon name="plus" size={24} color={ink} />}
-									onPress={() => setUnfolded(true)}
-								/>
-							) : null}
-						</Panel>
-					) : gone ? (
-						<StateBlock testID="capture-gone" mark={<EmptyMark size={64} />} title={t("All sessions removed")} text={t("Type a count to plan again")} />
-					) : null}
+					<Animated.View key={n ? "list" : gone ? "gone" : "full"} entering={APPEAR} exiting={LEAVE}>
+						{n ? (
+							<Panel>
+								{shown.map((s, i) => (
+									<Animated.View key={+s.start} entering={unfolded && i >= FOLD ? APPEAR : undefined}>
+										<SittingRow testID={`capture-sit-${i}`} slot={s} kind={kind} now={now} late={isLate(s)} onPress={() => setSit(i)} />
+									</Animated.View>
+								))}
+								{shown.length < n ? (
+									<ListRow
+										testID="capture-more"
+										lead={
+											<View
+												style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: token(dark, "btn") }}
+											>
+												<UiIcon name="week" size={22} color={ink} />
+											</View>
+										}
+										title={t("{n} more sessions", { n: n - FOLD })}
+										sub={t("Until {day}", { day: dayLabel(slots[n - 1].start, now) })}
+										right={<UiIcon name="down" size={24} color={muted} />}
+										onPress={() => setUnfolded(true)}
+									/>
+								) : null}
+							</Panel>
+						) : gone ? (
+							<StateBlock testID="capture-gone" mark={<EmptyMark size={64} />} title={t("All sessions removed")} text={t("Type a count to plan again")} />
+						) : (
+							<StateBlock testID="capture-no-room" mark={<EmptyMark size={64} />} title={t("No free time")} text={t("Try another day or a shorter task")} />
+						)}
+					</Animated.View>
 					{late && dueAt ? (
-						<View style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 4 }} accessibilityRole="alert">
+						<Animated.View entering={APPEAR} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 4 }} accessibilityRole="alert">
 							<UiIcon name="warn" size={24} color={lateInk} />
 							<T style={{ flex: 1, color: lateInk }}>{t("{n} sessions after the {day} deadline", { n: late, day: dayOf(dueAt) })}</T>
-						</View>
+						</Animated.View>
 					) : null}
 				</ScrollView>
 				<EditLine
@@ -557,13 +615,15 @@ export default function CreateScreen() {
 						t("name study chapter 2"),
 					]}
 					tz={tz}
+					busy={!!busy}
 					onType={(x) => setFix(x)}
 					onSubmit={(x) => x.trim() && void submit(`${sent.current.text}, ${x.trim()}`, sent.current.via)}
 				/>
 				<View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12 }}>
 					<GlassButton testID="capture-close" accessibilityLabel={t("Cancel")} icon={X} onPress={close} />
 					<View style={{ flex: 1 }}>
-						{action(
+						{/* No free time and no clash to move out of: nothing to add, so the line above is the way on. */}
+						{!n && !gone && clash.ready && !clash.find(confirm.item, confirm.slots.length, kind) ? null : action(
 							n > 1 ? t("Add {n} sessions", { n }) : gone ? t("Add") : t("Add 1 task"),
 							() => {
 								const found = clash.find(confirm.item, confirm.slots.length, kind);
@@ -574,7 +634,7 @@ export default function CreateScreen() {
 								icon: "check",
 								primary: true,
 								testID: "capture-confirm",
-								disabled: gone,
+								disabled: gone || moving || !!busy || !clash.ready,
 							},
 						)}
 					</View>
@@ -585,7 +645,8 @@ export default function CreateScreen() {
 						onClose={() => setAsk(null)}
 						onPick={(pick) => {
 							setAsk(null);
-							void clash.apply(ask, pick, confirmOne);
+							setMoving(true);
+							void clash.apply(ask, pick, confirmOne).finally(() => setMoving(false));
 						}}
 					/>
 				) : null}
@@ -610,8 +671,8 @@ export default function CreateScreen() {
 	if (failed) {
 		return say(
 			t("Something went wrong"),
-			t("Try again"),
-			badge("exam", "offline"),
+			t("Your text is saved"),
+			badge("danger", "warn"),
 			two(
 				cancel(),
 				action(t("Try again"), () => void submit(sent.current.text, sent.current.via), { icon: "retry", primary: true, testID: "capture-retry" }),
@@ -622,10 +683,21 @@ export default function CreateScreen() {
 		return say(
 			t("What task?"),
 			t("Add a task name, like study maths"),
-			badge("asg", "warn"),
+			badge("task", "warn"),
 			two(
 				cancel(),
 				action(t("Edit"), () => (setOutcome(null), setTyping(true)), { icon: "pencil", primary: true }),
+			),
+		);
+	}
+	if (outcome === "preview") {
+		return say(
+			t("Couldn't preview"),
+			null,
+			badge("danger", "warn"),
+			two(
+				cancel(),
+				action(t("Try again"), () => void submit(sent.current.text, sent.current.via), { icon: "retry", primary: true, testID: "capture-retry" }),
 			),
 		);
 	}
@@ -633,7 +705,7 @@ export default function CreateScreen() {
 		return say(
 			t("Couldn't read the photo"),
 			t("Retake the whole page clearly"),
-			badge("asg", "page"),
+			badge("task", "page"),
 			two(
 				cancel(),
 				action(t("Retake"), () => void scan(false), { icon: "camera", primary: true }),
@@ -651,9 +723,10 @@ export default function CreateScreen() {
 			),
 		);
 	}
-	if (scanning && !photo) return layer(null);
+	if (scanning && !photo) return layer("camera", null);
 	if (scanning) {
 		return layer(
+			"photo",
 			<>
 				{title(t("Reading the photo"))}
 				<PhotoCard uri={photo ?? undefined} />
@@ -661,17 +734,18 @@ export default function CreateScreen() {
 			</>,
 		);
 	}
-	if (busy) {
+	if (busy || stopping) {
 		return layer(
+			"busy",
 			<>
-				{title(t("Reading"))}
+				{title(t(busy === "saving" ? "Saving" : "Reading"))}
 				<View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16 }}>
 					<SpinKoi size={64} />
-					<T v="t3" className="text-center" style={{ opacity: 0.45 }}>
+					<T v="t3" numberOfLines={3} className="text-center text-muted-foreground">
 						{draft}
 					</T>
 				</View>
-				{cancel()}
+				{busy === "saving" ? null : cancel()}
 			</>,
 		);
 	}
@@ -700,18 +774,29 @@ export default function CreateScreen() {
 	if (!typing) {
 		// Voice, also the moment before the first word.
 		return layer(
+			"voice",
 			<>
 				{title(t("Listening"))}
 				<View style={{ flex: 1, justifyContent: "center", gap: 16 }}>
 					<Wave level={level} />
-					<Text style={{ fontFamily: "Geist-SemiBold", fontSize: 30, lineHeight: 42, letterSpacing: -0.3, color: ink, textAlign: "center" }}>{draft}</Text>
+					<ScrollView
+						ref={spoken}
+						style={{ flexGrow: 0, maxHeight: height * 0.4 }}
+						showsVerticalScrollIndicator={false}
+						onContentSizeChange={() => spoken.current?.scrollToEnd({ animated: false })}
+					>
+						{/* Past about three lines, centred text is hard to read. */}
+						<T v="t2" className={draft.length > 80 ? undefined : "text-center"}>
+							{draft}
+						</T>
+					</ScrollView>
 					{offlineRow}
 				</View>
 				<View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
 					<GlassButton testID="capture-close" accessibilityLabel={t("Cancel")} icon={X} onPress={() => (stop(), close())} />
 					<View style={{ flex: 1 }}>
 						{/* Stopping ends the session; its end event reads the words once (useDictation `onSpoken`). */}
-						{action(t("Preview"), stop, { icon: "check", primary: true, testID: "capture-voice-done", disabled: !draft.trim() })}
+						{action(t("Preview"), () => (setStopping(true), stop()), { icon: "check", primary: true, testID: "capture-voice-done", disabled: !draft.trim() })}
 					</View>
 				</View>
 			</>,
@@ -722,84 +807,76 @@ export default function CreateScreen() {
 		void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 		void submit(draft);
 	};
-	return (
-		<View style={{ flex: 1 }}>
-			<Pressable accessibilityLabel={t("Cancel")} onPress={close} style={StyleSheet.absoluteFill}>
-				<Dim dark={dark} />
-			</Pressable>
-			<View
-				pointerEvents="box-none"
-				style={{ flex: 1, paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: kb ? kb + 8 : 30, justifyContent: "flex-end" }}
-			>
-				<View style={{ marginTop: 12, gap: 12 }}>
-					{offlineRow}
-					<Glass radius={34} clear style={{ minHeight: 68, flexDirection: "row", alignItems: "flex-end", paddingVertical: 6, paddingLeft: 8, paddingRight: 6 }}>
-						<Pressable
-							testID="capture-scan"
-							accessibilityRole="button"
-							accessibilityLabel={t("Snap a schedule")}
-							onPress={() => void scan(false)}
-							onLongPress={() => void scan(true)}
-							style={{ width: 48, height: 48, marginBottom: 4, alignItems: "center", justifyContent: "center" }}
-						>
-							<UiIcon name="camera" size={26} color={ink} />
-						</Pressable>
-						<TextInput
-							testID="capture-input"
-							autoFocus
-							multiline
-							textAlignVertical="top"
-							onKeyPress={(e) => {
-								const k = e.nativeEvent as unknown as KeyboardEvent;
-								if (Platform.OS !== "web" || k.key !== "Enter" || k.shiftKey) return;
-								e.preventDefault();
-								if (draft.trim()) send();
-							}}
-							value={draft}
-							maxLength={AGENT_TEXT_MAX}
-							editable={!busy}
-							onChangeText={setDraft}
-							placeholder={t("Add a task")}
-							placeholderTextColor={muted}
-							cursorColor={ink}
-							accessibilityLabel={t("Add a task")}
-							style={{
-								flex: 1,
-								minWidth: 0,
-								minHeight: 56,
-								maxHeight: Math.max(81, (height - insets.top - kb) * 0.6),
-								zIndex: 1,
-								paddingLeft: 4,
-								paddingTop: 15,
-								paddingBottom: 16,
-								fontFamily: "Geist-Medium",
-								fontSize: 19,
-								lineHeight: 25,
-								color: ink,
-								...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null),
-							}}
-						/>
-						<Pressable
-							testID="capture-send"
-							accessibilityRole="button"
-							accessibilityLabel={t("Preview")}
-							disabled={!draft.trim()}
-							onPress={send}
-							style={{
-								width: 56,
-								height: 56,
-								borderRadius: 28,
-								alignItems: "center",
-								justifyContent: "center",
-								backgroundColor: token(dark, "primary"),
-								opacity: draft.trim() ? 1 : 0.4,
-							}}
-						>
-							<UiIcon name="up" size={28} strokeWidth={2} color={token(dark, "primaryForeground")} />
-						</Pressable>
-					</Glass>
-				</View>
-			</View>
-		</View>
+	return layer(
+		"typing",
+		<View style={{ marginTop: 12, gap: 12 }}>
+			{offlineRow}
+			<Glass radius={34} clear style={{ minHeight: 68, flexDirection: "row", alignItems: "flex-end", paddingVertical: 6, paddingLeft: 8, paddingRight: 6 }}>
+				<Pressable
+					testID="capture-scan"
+					accessibilityRole="button"
+					accessibilityLabel={t("Snap a schedule")}
+					onPress={() => void scan(false)}
+					onLongPress={() => void scan(true)}
+					accessibilityActions={[{ name: "library", label: t("Choose from library") }]}
+					onAccessibilityAction={(e) => e.nativeEvent.actionName === "library" && void scan(true)}
+					style={{ width: 48, height: 48, marginBottom: 4, alignItems: "center", justifyContent: "center" }}
+				>
+					<UiIcon name="camera" size={26} color={ink} />
+				</Pressable>
+				<TextInput
+					testID="capture-input"
+					autoFocus
+					multiline
+					textAlignVertical="top"
+					onKeyPress={(e) => {
+						const k = e.nativeEvent as unknown as KeyboardEvent;
+						if (Platform.OS !== "web" || k.key !== "Enter" || k.shiftKey) return;
+						e.preventDefault();
+						if (draft.trim()) send();
+					}}
+					value={draft}
+					maxLength={AGENT_TEXT_MAX}
+					editable={!busy}
+					onChangeText={setDraft}
+					placeholder={t("Add a task")}
+					placeholderTextColor={muted}
+					cursorColor={ink}
+					accessibilityLabel={t("Add a task")}
+					style={{
+						flex: 1,
+						minWidth: 0,
+						minHeight: 56,
+						maxHeight: Math.max(81, (height - insets.top - kb) * 0.6),
+						zIndex: 1,
+						paddingLeft: 4,
+						paddingTop: 15,
+						paddingBottom: 16,
+						...typeStyle("t3"),
+						color: ink,
+						...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null),
+					}}
+				/>
+				<Pressable
+					testID="capture-send"
+					accessibilityRole="button"
+					accessibilityLabel={t("Preview")}
+					disabled={!draft.trim()}
+					accessibilityState={{ disabled: !draft.trim() }}
+					onPress={send}
+					style={{
+						width: 56,
+						height: 56,
+						borderRadius: 28,
+						alignItems: "center",
+						justifyContent: "center",
+						backgroundColor: token(dark, draft.trim() ? "primary" : "btn"),
+					}}
+				>
+					<UiIcon name="up" size={28} strokeWidth={2} color={token(dark, draft.trim() ? "primaryForeground" : "mutedForeground")} />
+				</Pressable>
+			</Glass>
+		</View>,
+		() => (kb && draft.trim() ? Keyboard.dismiss() : close()),
 	);
 }

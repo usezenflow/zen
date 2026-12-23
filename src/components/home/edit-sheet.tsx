@@ -2,15 +2,15 @@ import { zonedDate } from "@/core";
 import type { Session } from "@/shared";
 import { format } from "date-fns";
 import { useRouter } from "expo-router";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { View } from "react-native";
 import { EditMessage, EditPending, ScopeAsk } from "@/components/home/edit-bar";
 import { EditInfo } from "@/components/home/edit-info";
 import { EditLine } from "@/components/home/edit-line";
 import { EditReview } from "@/components/home/edit-review";
 import { InlineField } from "@/components/home/inline-field";
-import { OverlaySheet } from "@/components/home/overlay-sheet";
-import { T } from "@/components/home/t";
+import { OverlaySheet, type OverlaySheetHandle } from "@/components/home/overlay-sheet";
+import { T, typeStyle } from "@/components/home/t";
 import { UiIcon } from "@/components/Icons";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
@@ -30,8 +30,10 @@ export interface EditSheetProps {
 	now: Date;
 	/** Every session the open sheet previews, at its new values, so the day behind redraws live. Null puts them back. */
 	onPreview: (changed: Session[] | null) => void;
-	/** `movedIds` are the sessions a save moved, for the "moved" tag on home. */
-	onClose: (movedIds?: string[]) => void;
+	/** The rows a save moved, each with the start it had, for the "moved" tag on home. Called at the save, before the sheet is out. */
+	onMoved: (from: Map<string, string | null>) => void;
+	/** Once, when the sheet is out. */
+	onClose: () => void;
 }
 
 /** A dot before a line the waiting change touches. */
@@ -49,7 +51,7 @@ function Fresh() {
 				borderRadius: 4,
 				backgroundColor: token(dark, "bar"),
 				borderWidth: 2,
-				borderColor: token(dark, "background"),
+				borderColor: token(dark, "sheet"),
 			}}
 		/>
 	);
@@ -63,14 +65,24 @@ export function EditSheet(props: EditSheetProps) {
 	const dark = useColorScheme().isDarkColorScheme;
 	const router = useRouter();
 	const fields = useFieldSave(props.session);
+	const sheet = useRef<OverlaySheetHandle>(null);
+	const closed = useRef(false);
+	const toExams = useRef(false);
+	const finish = () => {
+		if (closed.current) return;
+		closed.current = true;
+		props.onClose();
+		if (toExams.current) router.navigate("/(app)/exams" as never);
+	};
+	// No sheet is up behind the review, or once a drag closed it during a save.
+	const close = () => (sheet.current ? sheet.current.dismiss() : finish());
 	// The line builds on what was typed by hand, so it never reports or overwrites that.
-	const s = useEditState({ ...props, session: fields.session });
+	const s = useEditState({ ...props, session: fields.session, onClose: close });
 	const ink = token(dark, "foreground");
 	const hints = useMemo(
 		() => editHints({ series: s.hintCtx.series, prep: s.hintCtx.prep, place: s.hintCtx.place, upcoming: s.hintCtx.upcoming, deadline: !!s.session.deadline }),
 		[s.hintCtx.series, s.hintCtx.prep, s.hintCtx.place, s.hintCtx.upcoming, !!s.session.deadline],
 	);
-	const close = () => props.onClose();
 	const today = format(zonedDate(props.now.toISOString(), props.tz), "yyyy-MM-dd");
 
 	if (s.review)
@@ -88,7 +100,7 @@ export function EditSheet(props: EditSheetProps) {
 		);
 
 	return (
-		<OverlaySheet onClose={close} soft>
+		<OverlaySheet ref={sheet} onClose={finish} soft>
 			<InlineField
 				value={fields.values.title}
 				onChange={(v) => fields.set("title", v)}
@@ -99,9 +111,10 @@ export function EditSheet(props: EditSheetProps) {
 				placeholder={t("Title")}
 				maxLength={60}
 				multiline
-				style={{ fontFamily: "Geist-SemiBold", fontSize: 24, lineHeight: 28.8, letterSpacing: -0.24, paddingHorizontal: 4 }}
+				style={{ ...typeStyle("t2"), paddingHorizontal: 4, paddingBottom: 16, marginBottom: -16 }}
 			/>
-			<View testID="edit.when" style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, paddingHorizontal: 4 }}>
+			{/* The title's 44pt tap area runs under this line. */}
+			<View testID="edit.when" pointerEvents="none" style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, paddingHorizontal: 4 }}>
 				<TypeBadge kind={s.kind} size="mini" />
 				<T v="meta" w={s.fresh.when ? "semibold" : "medium"} style={[{ fontVariant: ["tabular-nums"], flex: 1 }, s.fresh.when ? { color: ink } : null]}>
 					{whenText(s.session, props.tz, today)}
@@ -114,8 +127,8 @@ export function EditSheet(props: EditSheetProps) {
 				kind={s.kind}
 				fresh={s.fresh}
 				onExams={() => {
-					props.onClose();
-					router.navigate("/(app)/exams" as never);
+					toExams.current = true;
+					close();
 				}}
 				edit={fields}
 			/>
@@ -138,7 +151,7 @@ export function EditSheet(props: EditSheetProps) {
 			) : s.pending ? (
 				<EditPending sentence={s.pending.sentence} count={s.pending.count} onReview={s.openReview} onDiscard={s.discard} onSave={s.save} loading={s.loading} />
 			) : (
-				<View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12 }}>
+				<View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12 }}>
 					{s.kind === "lec" || s.kind === "exam" ? null : (
 						<Button
 							testID="edit.delete"

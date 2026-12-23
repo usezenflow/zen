@@ -3,20 +3,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { SpinKoi } from "@/components/brand/spin-koi";
+import { T } from "@/components/home/t";
 import { Glass } from "@/components/ui/glass";
 import { Aurora } from "@/components/ui/glass-kit";
-import { Text } from "@/components/ui/text";
 import { useLanguage } from "@/hooks/use-language";
 import { type Hint, nextHint } from "@/lib/hints";
 import { t } from "@/lib/i18n";
-import { useReducedMotion } from "@/lib/motion";
+import { LEAVE, useReducedMotion } from "@/lib/motion";
 import { token } from "@/lib/palette/theme";
 import { useColorScheme } from "@/lib/useColorScheme";
 
-/** One tip per bar: each bar fills over this long, and the screen holds for at least one. */
-export const HINT_MS = 4000;
-/** Shortest time the loader stays up: half of the first bar. */
-const MIN_SHOW_MS = HINT_MS / 2;
+/** One tip per bar: each bar fills over this long. */
+const HINT_MS = 4000;
 const BARS = 3;
 /** Bar fill under Reduce Motion, where the bar holds still. */
 const REST_FILL = 0.55;
@@ -37,10 +35,7 @@ function readSeen(raw: string | null): string[] {
 	}
 }
 
-/**
- * Full-screen wait with rotating tips. `onDone` fires once `ready` is true and
- * `MIN_SHOW_MS` has passed, so a fast load still shows the start of a tip.
- */
+/** Full-screen wait with rotating tips. `onDone` fires as soon as `ready` is true. */
 export function HintLoader({
 	ready,
 	stage,
@@ -57,7 +52,6 @@ export function HintLoader({
 	const seen = useRef<string[]>([]);
 	const [tip, setTip] = useState<Hint | null>(null);
 	const [step, setStep] = useState(0);
-	const [firstBarDone, setFirstBarDone] = useState(false);
 
 	const pick = useCallback(() => {
 		const next = nextHint(seen.current);
@@ -90,41 +84,26 @@ export function HintLoader({
 		return () => clearTimeout(id);
 	}, [tip, pick]);
 
-	// The loader may close once half of the first bar has shown.
-	const hasTip = tip !== null;
 	useEffect(() => {
-		if (!hasTip) return;
-		const id = setTimeout(() => setFirstBarDone(true), MIN_SHOW_MS);
-		return () => clearTimeout(id);
-	}, [hasTip]);
-
-	useEffect(() => {
-		if (ready && firstBarDone) onDone();
-	}, [ready, firstBarDone, onDone]);
+		if (ready) onDone();
+	}, [ready, onDone]);
 
 	const current = step % BARS;
 	const track = token(isDarkColorScheme, "line");
 	const bar = token(isDarkColorScheme, "bar");
 
 	return (
-		<View style={StyleSheet.absoluteFill} className="bg-background">
+		<Animated.View exiting={LEAVE} style={[StyleSheet.absoluteFill, { backgroundColor: token(isDarkColorScheme, "background") }]}>
 			<Aurora />
 			<View className="flex-1 items-center justify-center gap-6 px-8">
 				<SpinKoi size={72} />
-				<Text className="text-center font-semibold" style={styles.title}>
+				<T v="t2" className="text-center">
 					{t(TITLE[stage])}
-				</Text>
-				<Glass radius={26} style={styles.card}>
-					<View className="flex-row items-center gap-2">
-						<View style={[styles.dot, { backgroundColor: bar }]} />
-						<Text className="font-semibold" style={styles.label}>
-							{t("Tip")}
-						</Text>
-					</View>
-					<Text className="font-semibold" style={styles.tip}>
-						{tip ? t(tip.text) : ""}
-					</Text>
-					<View className="flex-row gap-1.5">
+				</T>
+				<Glass radius={28} style={styles.card}>
+					<T v="meta">{t("Tip")}</T>
+					<T style={styles.tip}>{tip ? t(tip.text) : ""}</T>
+					<View className="mt-3 flex-row gap-1.5">
 						{Array.from({ length: BARS }, (_, k) => {
 							const done = k < current;
 							const now = k === current;
@@ -138,7 +117,7 @@ export function HintLoader({
 					</View>
 				</Glass>
 			</View>
-		</View>
+		</Animated.View>
 	);
 }
 
@@ -149,25 +128,14 @@ function BarFill({ reduceMotion, color }: { reduceMotion: boolean; color: string
 		if (!reduceMotion) fill.value = withTiming(1, { duration: HINT_MS, easing: Easing.linear });
 	}, [reduceMotion, fill]);
 	const style = useAnimatedStyle(() => ({
-		width: `${(reduceMotion ? REST_FILL : fill.value) * 100}%`,
+		transform: [{ scaleX: reduceMotion ? REST_FILL : fill.value }],
 	}));
-	return <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: color }, style]} />;
-}
-
-/** Covers a screen with the hint loader while `busy`; a wait that ends keeps it up until half of its first bar has shown. */
-export function HintWait({ busy, stage }: { busy: boolean; stage: 3 | 4 }) {
-	const [up, setUp] = useState(false);
-	useEffect(() => {
-		if (busy) setUp(true);
-	}, [busy]);
-	return busy || up ? <HintLoader ready={!busy} stage={stage} onDone={() => setUp(false)} /> : null;
+	return <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: color, transformOrigin: "left" }, style]} />;
 }
 
 const styles = StyleSheet.create({
-	title: { fontSize: 24, lineHeight: 29, letterSpacing: -0.24 },
-	card: { width: "100%", maxWidth: 300, padding: 18, gap: 8 },
-	dot: { width: 8, height: 8, borderRadius: 4 },
-	label: { fontSize: 15, letterSpacing: -0.07 },
-	tip: { fontSize: 17, lineHeight: 23, letterSpacing: -0.17, marginVertical: 8 },
+	card: { width: "100%", maxWidth: 300, padding: 20, gap: 4 },
+	/** Two lines, so the card holds its height from tip to tip. */
+	tip: { minHeight: 48 },
 	bar: { flex: 1, height: 4, borderRadius: 3, overflow: "hidden" },
 });

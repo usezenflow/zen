@@ -2,23 +2,25 @@ import { zonedDate } from "@/core";
 import type { IntegrationProvider } from "@/shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
+import Animated from "react-native-reanimated";
 import { disconnectIntegration, syncIntegration } from "@/api/integrations";
 import { LmsSheet } from "@/components/home/lms-sheet";
-import { OverlaySheet } from "@/components/home/overlay-sheet";
+import { OverlaySheet, type OverlaySheetHandle } from "@/components/home/overlay-sheet";
 import { T } from "@/components/home/t";
 import { RefreshCw, Unlink } from "@/components/Icons";
 import { PROVIDER_LABEL, rowSub, settleStatus, syncErrorToast } from "@/components/settings/dlu-account-status";
+import { SwitchRow } from "@/components/settings/switch-row";
 import { Banner } from "@/components/ui/banner";
 import { DayHead, ListRow, Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
 import { TypeBadge } from "@/components/ui/type-badge";
 import { useIntegrationStore } from "@/hooks/use-integration-store";
 import { useLanguage } from "@/hooks/use-language";
 import { useUserStore } from "@/hooks/use-user-store";
 import { t, weekdayShort } from "@/lib/i18n";
-import { usePreferences } from "@/lib/preferences";
+import { APPEAR, LEAVE, REFLOW } from "@/lib/motion";
+import { deviceTimezone } from "@/lib/preferences";
 import { studentIdOf } from "@/lib/student-id";
 
 const PROVIDERS: IntegrationProvider[] = ["PORTAL", "LMS"];
@@ -28,13 +30,16 @@ const KIND = { PORTAL: "lec", LMS: "asg" } as const;
 /** Connections group: one switch per account, a banner when its sync keeps failing, the phone calendar row after them. */
 export function DluAccountsSection({ extra }: { extra?: ReactNode }) {
 	useLanguage();
-	const { toast } = useToast();
-	const tz = usePreferences().prefs.timezone;
+	const { toast, confirm } = useToast();
+	const tz = useUserStore((s) => s.user?.timezone) ?? deviceTimezone();
 	const { integrations, updateIntegration, loading } = useIntegrationStore();
 	// The server only accepts the student's own ID.
 	const ownId = studentIdOf(useUserStore((s) => s.user?.email)) ?? "";
 	const [password, setPassword] = useState<{ provider: IntegrationProvider; update: boolean } | null>(null);
 	const [managing, setManaging] = useState<IntegrationProvider | null>(null);
+	const manageSheet = useRef<OverlaySheetHandle>(null);
+	/** The manage sheet hands over to the password sheet once it is out. */
+	const toPassword = useRef(false);
 	const [syncing, setSyncing] = useState<IntegrationProvider[]>([]);
 	// Stops the status poll once the section unmounts.
 	const mounted = useRef(true);
@@ -55,6 +60,7 @@ export function DluAccountsSection({ extra }: { extra?: ReactNode }) {
 			const outcome = status.syncPending ? await settleStatus(provider, updateIntegration, () => mounted.current) : "done";
 			if (!mounted.current) return;
 			if (outcome === "done") toast(t("{provider} synced", { provider: PROVIDER_LABEL[provider] }), "success", { icon: RefreshCw });
+			else if (outcome === "timeout") toast({ title: t("Sync in progress"), description: t("It will finish soon."), variant: "warning", icon: RefreshCw });
 			else toast({ title: t("Sync failed"), description: t("Try again in a moment."), variant: "destructive", icon: RefreshCw });
 		} catch (err) {
 			if (mounted.current) toast({ ...syncErrorToast(err, provider), variant: "destructive", icon: RefreshCw });
@@ -64,16 +70,31 @@ export function DluAccountsSection({ extra }: { extra?: ReactNode }) {
 	};
 
 	const disconnect = async (provider: IntegrationProvider) => {
+		const before = useIntegrationStore.getState().integrations.find((i) => i.provider === provider);
+		updateIntegration(provider, { connected: false, failing: false });
 		try {
 			updateIntegration(provider, await disconnectIntegration(provider));
 			toast(t("Disconnected"), "success", { icon: Unlink });
 		} catch {
+			if (before) updateIntegration(provider, before);
 			toast(t("Couldn't disconnect"), "destructive", { icon: Unlink });
 		}
 	};
 
+	const askDisconnect = (provider: IntegrationProvider) => {
+		// The server drops the synced schedule with the last account.
+		const last = !integrations.some((i) => i.provider !== provider && i.connected);
+		confirm(t("Disconnect {provider}?", { provider: PROVIDER_LABEL[provider] }), {
+			description: t(last ? "Your classes, exams and assignments from school will be removed." : "You'll need your password to connect again."),
+			confirmLabel: t("Disconnect"),
+			variant: "destructive",
+			onConfirm: () => void disconnect(provider),
+		});
+	};
+
 	const failing = PROVIDERS.filter((p) => statusOf(p)?.failing);
-	const rows = PROVIDERS.filter((p) => !failing.includes(p));
+	// A failing account keeps its row under the banner, so it can still be disconnected.
+	const rows = PROVIDERS;
 
 	return (
 		<>
@@ -81,56 +102,47 @@ export function DluAccountsSection({ extra }: { extra?: ReactNode }) {
 			{failing.map((provider) => {
 				const since = statusOf(provider)?.lastSuccessAt;
 				return (
-					<View key={provider} className="mb-3">
+					<Animated.View key={provider} entering={APPEAR} exiting={LEAVE} layout={REFLOW} className="mb-3">
 						<Banner
 							icon="warn"
-							kind="exam"
+							kind="danger"
 							title={t("{provider} needs a new password", { provider: PROVIDER_LABEL[provider] })}
 							body={since ? t("Updates stopped on {day}", { day: weekdayShort(zonedDate(since, tz)) }) : undefined}
 							action={t("Enter again")}
 							onAction={() => setPassword({ provider, update: true })}
 						/>
-					</View>
+					</Animated.View>
 				);
 			})}
-			<Panel testID="settings.connections">
-				{[
-					...rows.map((provider) => {
-						if (loading) {
+			{rows.length || extra ? (
+				<Animated.View layout={REFLOW}>
+				<Panel testID="settings.connections">
+					{[
+						...rows.map((provider) => {
+							const label = PROVIDER_LABEL[provider];
+							const lead = <TypeBadge kind={KIND[provider]} size="mid" icon={ICON[provider]} />;
+							// The name is known before the status is, so only the second line waits.
+							if (loading) return <ListRow key={provider} lead={lead} title={label} sub={<Skeleton className="h-[19px] w-1/2" />} />;
+							const status = statusOf(provider);
+							const connected = !!status?.connected;
 							return (
-								<View key={provider} className="h-[72px] flex-row items-center gap-3 px-3.5">
-									<Skeleton className="size-11 rounded-full" />
-									<View className="flex-1 gap-2">
-										<Skeleton className="h-4 w-1/3" />
-										<Skeleton className="h-3 w-1/2" />
-									</View>
-								</View>
+								<SwitchRow
+									key={provider}
+									testID={`dlu.row.${provider}`}
+									lead={lead}
+									title={label}
+									sub={rowSub(provider, status, syncing.includes(provider))}
+									onPress={() => (connected ? setManaging(provider) : setPassword({ provider, update: false }))}
+									checked={connected}
+									onCheckedChange={(on) => (on ? setPassword({ provider, update: false }) : askDisconnect(provider))}
+								/>
 							);
-						}
-						const status = statusOf(provider);
-						const connected = !!status?.connected;
-						const label = PROVIDER_LABEL[provider];
-						return (
-							<ListRow
-								key={provider}
-								testID={`dlu.row.${provider}`}
-								lead={<TypeBadge kind={KIND[provider]} size="mid" icon={ICON[provider]} />}
-								title={label}
-								sub={rowSub(provider, status, syncing.includes(provider))}
-								onPress={connected ? () => setManaging(provider) : undefined}
-								right={
-									<Switch
-										accessibilityLabel={label}
-										checked={connected}
-										onCheckedChange={(on) => (on ? setPassword({ provider, update: false }) : void disconnect(provider))}
-									/>
-								}
-							/>
-						);
-					}),
-					extra,
-				]}
-			</Panel>
+						}),
+						extra,
+					]}
+				</Panel>
+				</Animated.View>
+			) : null}
 
 			{password ? (
 				<LmsSheet
@@ -146,24 +158,41 @@ export function DluAccountsSection({ extra }: { extra?: ReactNode }) {
 			) : null}
 
 			{managing ? (
-				<OverlaySheet onClose={() => setManaging(null)}>
-					<T v="t2">{PROVIDER_LABEL[managing]}</T>
-					<View className="mt-4">
+				<OverlaySheet
+					ref={manageSheet}
+					onClose={() => {
+						setManaging(null);
+						if (toPassword.current) setPassword({ provider: managing, update: true });
+						toPassword.current = false;
+					}}
+				>
+					<T v="t2" className="p-1">
+						{PROVIDER_LABEL[managing]}
+					</T>
+					<View className="mt-3">
 						<Panel>
 							<ListRow
-								lead={<TypeBadge kind="task" size="mid" icon="retry" />}
+								lead={<TypeBadge kind="plain" size="mid" icon="retry" />}
 								title={t("Sync now")}
 								onPress={() => {
 									void sync(managing);
-									setManaging(null);
+									manageSheet.current?.dismiss();
 								}}
 							/>
 							<ListRow
-								lead={<TypeBadge kind="task" size="mid" icon="pencil" />}
+								lead={<TypeBadge kind="plain" size="mid" icon="key" />}
 								title={t("Change password")}
 								onPress={() => {
-									setPassword({ provider: managing, update: true });
-									setManaging(null);
+									toPassword.current = true;
+									manageSheet.current?.dismiss();
+								}}
+							/>
+							<ListRow
+								lead={<TypeBadge kind="plain" size="mid" icon={<Unlink />} />}
+								title={t("Disconnect")}
+								onPress={() => {
+									askDisconnect(managing);
+									manageSheet.current?.dismiss();
 								}}
 							/>
 						</Panel>

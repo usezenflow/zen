@@ -40,7 +40,8 @@ export function TopBar({
 	const go = (to: string) => navigateOnce(() => router.navigate(to as Href));
 
 	const titleText = (
-		<T v="t1" numberOfLines={1}>
+		// A long weekday on a narrow phone may step down to t2, never below it.
+		<T v="t1" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={24 / 34} maxFontSizeMultiplier={1.4}>
 			{title}
 		</T>
 	);
@@ -54,7 +55,7 @@ export function TopBar({
 		<View className="min-h-[60px] flex-row items-center justify-between gap-3">
 			<View className="min-w-0 flex-1 justify-center" style={{ minHeight: 48 }}>
 				{onTitle ? (
-					<Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onTitle} style={{ minHeight: 48, justifyContent: "center" }}>
+					<Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onTitle} className="active:opacity-70" style={{ minHeight: 48, justifyContent: "center" }}>
 						{titleText}
 					</Pressable>
 				) : (
@@ -123,7 +124,7 @@ export function BackHeader({
 	return (
 		<View className="min-h-[60px] flex-row items-center justify-between gap-3">
 			<GlassButton accessibilityLabel={backLabel} icon={ChevronLeft} onPress={onBack} />
-			<T v="t2" numberOfLines={1} className="min-w-0 flex-1 text-center">
+			<T v="t2" accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={1.4} className="min-w-0 flex-1 text-center">
 				{title}
 			</T>
 			{end ?? <View style={{ width: ROUND, height: ROUND }} />}

@@ -24,20 +24,30 @@ export interface Found {
 	sheet: Sheet;
 }
 
-const span = ([a, b]: [number, number]) => `${clock(a)} – ${clock(b)}`;
+const span = ([a, b]: [number, number]) => t("{from} to {to}", { from: clock(a), to: clock(b) });
 
 /** Today's sessions, loaded while the confirm screen is open, to spot an urgent clash and to settle the pick. */
 export function useClash(tz: string, open: boolean) {
 	const { toast } = useToast();
 	const [sessions, setSessions] = useState<Session[]>([]);
+	const [ready, setReady] = useState(false);
 	const today = () => startOfDay(zonedNow(tz));
 
 	useEffect(() => {
+		setReady(false);
 		if (!open) return;
+		let alive = true;
 		const day = today();
 		listSessionsSpan(zonedWallClockToUtc(day, tz), zonedWallClockToUtc(addDays(day, 1), tz))
-			.then(setSessions)
-			.catch(() => setSessions([]));
+			.catch(() => [])
+			.then((list) => {
+				if (!alive) return; // closed or reopened since: only the latest load answers
+				setSessions(list);
+				setReady(true);
+			});
+		return () => {
+			alive = false;
+		};
 	}, [open, tz]);
 
 	/** The clash `item` makes, with the sheet's props; null when it fits. */
@@ -104,5 +114,5 @@ export function useClash(tz: string, open: boolean) {
 		place({ ...mine, undo });
 	};
 
-	return { find, apply };
+	return { find, apply, ready };
 }

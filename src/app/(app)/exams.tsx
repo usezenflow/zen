@@ -2,8 +2,9 @@ import { zonedDate, zonedNow } from "@/core";
 import type { Session } from "@/shared";
 import { addDays, differenceInCalendarDays, startOfDay } from "date-fns";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { listIntegrations } from "@/api/integrations";
 import { listSessionsSpan } from "@/api/tasks";
@@ -11,18 +12,18 @@ import { KoiMark } from "@/components/brand/koi";
 import { SpinKoi } from "@/components/brand/spin-koi";
 import { ErrorMark } from "@/components/brand/state-marks";
 import { ExamLine } from "@/components/home/exam-strip";
-import { T } from "@/components/home/t";
-import { Button } from "@/components/ui/button";
+import { Banner } from "@/components/ui/banner";
 import { DayHead } from "@/components/ui/panel";
 import { StateBlock } from "@/components/ui/state-block";
-import { Text } from "@/components/ui/text";
 import { BackHeader } from "@/components/ui/top-bar";
 import { useLanguage } from "@/hooks/use-language";
 import { useNow } from "@/hooks/use-now";
 import { filterHidden, useHidden } from "@/lib/hidden-sessions";
-import { t } from "@/lib/i18n";
+import { hhmm } from "@/lib/home/now";
+import { t, wdm } from "@/lib/i18n";
+import { APPEAR, LEAVE } from "@/lib/motion";
 import { usePreferences } from "@/lib/preferences";
-import { subscribeToSessionMutations } from "@/lib/session-cache";
+import { latestOnly, subscribeToSessionMutations } from "@/lib/session-cache";
 
 /** Exams of the term: coming ones soonest first, then the taken ones latest first, each with its prep sittings. Each is one line, as on home. */
 export default function ExamsScreen() {
@@ -38,23 +39,32 @@ export default function ExamsScreen() {
 	const [failed, setFailed] = useState(false);
 	// Exams come only from Online: without it the empty state says how to get them.
 	const [portal, setPortal] = useState(true);
-	useEffect(() => {
-		listIntegrations()
-			.then((list) => setPortal(list.some((i) => i.provider === "PORTAL" && i.connected)))
-			.catch(() => {});
-	}, []);
+	// Tabs stay mounted: read it again on the way back from connecting.
+	useFocusEffect(
+		useCallback(() => {
+			listIntegrations()
+				.then((list) => setPortal(list.some((i) => i.provider === "PORTAL" && i.connected)))
+				.catch(() => {});
+		}, []),
+	);
 
 	const load = useCallback(() => {
 		const day = new Date(todayMs);
-		listSessionsSpan(addDays(day, -120), addDays(day, 120))
+		return listSessionsSpan(addDays(day, -120), addDays(day, 120))
 			.then((list) => {
 				setSessions(list);
 				setFailed(false);
 			})
 			.catch(() => setFailed(true));
 	}, [todayMs]);
-	useFocusEffect(load);
-	useEffect(() => subscribeToSessionMutations(load), [load]);
+	// Subscribed only while shown: focus reloads anyway.
+	useFocusEffect(
+		useCallback(() => {
+			const run = latestOnly(load);
+			run();
+			return subscribeToSessionMutations(run);
+		}, [load]),
+	);
 
 	const hidden = useHidden();
 	const [exams, taken] = useMemo(() => {
@@ -66,12 +76,14 @@ export default function ExamsScreen() {
 		const start = zonedDate(exam.scheduledStartTime as string, tz);
 		const prep = (sessions ?? []).filter((s) => s.prepForSessionId === exam.id);
 		return (
-			<View key={exam.id} style={past ? { opacity: 0.55 } : undefined}>
+			<View key={exam.id}>
 				<ExamLine
 					title={exam.title}
+					when={`${wdm(start)}, ${hhmm(start)}`}
 					daysLeft={past ? undefined : differenceInCalendarDays(start, today)}
 					done={prep.filter((s) => s.completedAt).length}
 					total={prep.length}
+					onPress={() => router.navigate({ pathname: "/(app)", params: { date: exam.scheduledStartTime as string, edit: exam.id } } as never)}
 				/>
 			</View>
 		);
@@ -85,36 +97,36 @@ export default function ExamsScreen() {
 				<BackHeader title={t("Exams")} backLabel={t("Back")} onBack={back} />
 			</View>
 			{sessions === null || exams.length + taken.length === 0 ? (
-				<View pointerEvents="box-none" className="absolute inset-0 items-center justify-center gap-4 px-6" style={{ paddingBottom: 20 }}>
+				<Animated.View key={sessions === null && !failed ? "wait" : "state"} entering={APPEAR} pointerEvents="box-none" className="absolute inset-0 items-center justify-center px-6" style={{ paddingBottom: 20 }}>
 					{sessions === null ? (
 						failed ? (
-							<StateBlock testID="exams.state" mark={<ErrorMark size={64} />} title={t("Couldn't load")} action={{ label: t("Try again"), onPress: load }} />
+							<StateBlock testID="exams.state" mark={<ErrorMark size={64} />} title={t("Couldn't load")} text={t("Zenflow is having trouble. Try again shortly.")} action={{ label: t("Try again"), onPress: load }} />
 						) : (
 							<SpinKoi size={72} />
 						)
 					) : (
-						<>
-							<KoiMark size={72} />
-							<T v="t2" className="text-center" testID="exams.state">
-								{t("No exams yet")}
-							</T>
-							<T v="meta" className="text-center">
-								{t(portal ? "Exams show up here once synced" : "Connect Online to see your exams")}
-							</T>
-							{portal ? null : (
-								<Button onPress={() => router.push("/settings?focus=dlu" as never)}>
-									<Text>{t("Connect Online")}</Text>
-								</Button>
-							)}
-						</>
+						<StateBlock
+							testID="exams.state"
+							mark={<KoiMark size={64} />}
+							title={t("No exams yet")}
+							text={t(portal ? "Exams show up here once synced" : "Connect Online to see your exams")}
+							action={portal ? undefined : { label: t("Connect Online"), onPress: () => router.push("/settings?focus=dlu" as never) }}
+						/>
 					)}
-				</View>
+				</Animated.View>
 			) : (
-				<ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 24 }}>
-					{exams.map((e) => strip(e))}
-					{taken.length ? <DayHead name={t("Exams taken")} /> : null}
-					{taken.map((e) => strip(e, true))}
-				</ScrollView>
+				<Animated.View entering={APPEAR} style={{ flex: 1 }}>
+					<ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 24 }}>
+						{failed ? (
+							<Animated.View entering={APPEAR} exiting={LEAVE} className="mt-3">
+								<Banner icon="warn" kind="danger" title={t("Couldn't refresh your calendar")} action={t("Try again")} onAction={load} />
+							</Animated.View>
+						) : null}
+						<View className="mt-3 gap-3">{exams.map((e) => strip(e))}</View>
+						{taken.length ? <DayHead name={t("Exams taken")} /> : null}
+						<View className="gap-3">{taken.map((e) => strip(e, true))}</View>
+					</ScrollView>
+				</Animated.View>
 			)}
 		</View>
 	);

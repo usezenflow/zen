@@ -48,12 +48,15 @@ const Input = React.forwardRef<React.ElementRef<typeof TextInput>, InputProps>((
 	const { isDarkColorScheme } = useColorScheme();
 	const [focused, setFocused] = React.useState(false);
 	const caret = token(isDarkColorScheme, "bar");
-	// Mockups' `.field`: a 64pt glass pill. The thicker focus and error border takes its width from the padding.
+	// Mockups' `.field`: a 64pt glass pill, its edge near 3:1 on the page. The thicker focus and error border takes its width from the padding.
 	const inputClassName = cn(
-		"web:flex min-h-16 web:w-full rounded-[32px] border border-glass-edge bg-glass px-[22px] web:py-2 text-foreground placeholder:text-muted-foreground web:focus-visible:outline-none",
+		"web:flex min-h-16 web:w-full rounded-[32px] bg-glass web:py-2 text-foreground placeholder:text-muted-foreground web:focus-visible:outline-none",
 		props.editable === false && "opacity-50 web:cursor-not-allowed",
-		focused && "border-2 border-bar px-[21px]",
-		props["aria-invalid"] && "border-2 border-destructive px-[21px]",
+		props["aria-invalid"]
+			? "border-2 border-destructive px-[21px]"
+			: focused
+				? "border-2 border-bar px-[21px]"
+				: "border border-muted-foreground/[0.72] px-[22px] dark:border-muted-foreground/65",
 		rightElement && "pr-16",
 		className,
 	);
@@ -65,6 +68,8 @@ const Input = React.forwardRef<React.ElementRef<typeof TextInput>, InputProps>((
 			style={{ fontFamily: "Geist-Medium", fontSize: 19, fontVariant: ["tabular-nums"] }}
 			selectionColor={caret}
 			cursorColor={caret}
+			// A placeholder is not read once the field has text.
+			accessibilityLabel={props.placeholder}
 			{...props}
 			onFocus={(e: any) => {
 				setFocused(true);

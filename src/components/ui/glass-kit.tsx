@@ -1,7 +1,7 @@
 import MaskedViewNative from "@react-native-masked-view/masked-view";
 import { UI } from "@/core";
 import { LinearGradient } from "expo-linear-gradient";
-import { type ComponentType, type ReactElement, type ReactNode, useEffect } from "react";
+import { type ComponentType, type ReactElement, type ReactNode, memo, useEffect } from "react";
 import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
@@ -21,7 +21,7 @@ const glowStop = (rgba: string) => {
 };
 
 /** The mockups' page background: a glow of radius 420 at the top left, one of 300 at 100% 45%, both gone at 68%. Never animated. */
-export function Aurora() {
+export const Aurora = memo(function Aurora() {
 	const dark = useColorScheme().isDarkColorScheme;
 	const orb = (r: number, key: "glow1" | "glow2", place: ViewStyle) => {
 		const { stopColor, alpha } = glowStop(token(dark, key));
@@ -43,7 +43,7 @@ export function Aurora() {
 			{orb(300, "glow2", { right: -300, top: "45%", marginTop: -300 })}
 		</View>
 	);
-}
+});
 
 /** The orange gradient pill or disc: primary buttons, send, count badges. Style overrides the shadow. */
 export function HeroFill({ radius, children, style, flat = false }: { radius: number; children?: ReactNode; style?: StyleProp<ViewStyle>; flat?: boolean }) {

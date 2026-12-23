@@ -8,7 +8,7 @@ import { token } from "@/lib/palette/theme";
 import { studentIdOf } from "@/lib/student-id";
 
 /** The ink card: dark tokens in both modes, the mockups' `.vivid`. */
-const INK = "#262421";
+const INK = token(true, "card");
 
 /** Profile card (mockups/views.js `settings`): the real name over the student number, or the number over the school, or a nudge to connect Online. */
 export function ProfileRow({ user }: { user: User }) {
@@ -38,7 +38,7 @@ export function ProfileRow({ user }: { user: User }) {
 				<KoiMark size={34} color={token(true, "kindDndInk")} eye={INK} />
 			</View>
 			<View className="min-w-0 flex-1">
-				<T v="t2" numberOfLines={1} style={{ color: token(true, "foreground") }}>
+				<T v="t2" style={{ color: token(true, "foreground") }}>
 					{title}
 				</T>
 				<T v="meta" style={{ color: token(true, "mutedForeground") }}>

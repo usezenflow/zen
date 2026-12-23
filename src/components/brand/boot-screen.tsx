@@ -9,8 +9,6 @@ import { useLanguage } from "@/hooks/use-language";
 import { DURATION, useReducedMotion } from "@/lib/motion";
 import { useColorScheme } from "@/lib/useColorScheme";
 
-/** Shown for at least this long, so a fast launch doesn't flash and vanish. */
-const MIN_VISIBLE_MS = 1800;
 /** Mark size in points. */
 const MARK = 132;
 const RISE = Easing.bezier(0.2, 0.8, 0.2, 1);
@@ -18,8 +16,8 @@ const RISE = Easing.bezier(0.2, 0.8, 0.2, 1);
 /**
  * Our own splash, laid over the app while it starts (session check, route
  * redirect): the ink koi and wordmark on paper with the
- * aurora. The native splash is flat paper with no mark, so the koi rises in as the app starts. Lifts once `ready`
- * and the minimum time has passed.
+ * aurora. The native splash is flat paper with no mark, so the koi rises in as the app starts. Lifts once painted
+ * and `ready`: never held longer than the app needs.
  */
 export function BootScreen({
 	ready,
@@ -36,22 +34,12 @@ export function BootScreen({
 	const { background: paper, foreground: ink } = UI[isDarkColorScheme ? "dark" : "light"];
 	const reduceMotion = useReducedMotion();
 	const [shown, setShown] = useState(false);
-	const [minElapsed, setMinElapsed] = useState(false);
 	const intro = useSharedValue(0);
 	const exit = useSharedValue(0);
 
 	useEffect(() => {
-		intro.value = withTiming(1, { duration: reduceMotion ? 0 : 700, easing: RISE });
+		intro.value = withTiming(1, { duration: reduceMotion ? 0 : DURATION.slow, easing: RISE });
 	}, [intro, reduceMotion]);
-
-	// Timers run from the first painted frame, not from mount: the native splash
-	// is still covering us until then, so counting earlier would shorten what the
-	// user actually sees and let a fast launch flash straight past.
-	useEffect(() => {
-		if (!shown) return;
-		const min = setTimeout(() => setMinElapsed(true), MIN_VISIBLE_MS);
-		return () => clearTimeout(min);
-	}, [shown]);
 
 	// Painted = laid out, then two frames for the backdrop's SVG to rasterise.
 	const shownOnce = useRef(false);
@@ -69,7 +57,7 @@ export function BootScreen({
 	// Lift only once the app underneath has had two frames to paint, so the
 	// fade reveals a drawn screen instead of a blank one.
 	useEffect(() => {
-		if (!(ready && minElapsed)) return;
+		if (!(ready && shown)) return;
 		let cancelled = false;
 		let raf2 = 0;
 		const lift = () => {
@@ -77,7 +65,7 @@ export function BootScreen({
 			exit.value = withTiming(
 				1,
 				{
-					duration: reduceMotion ? 150 : DURATION.slow,
+					duration: reduceMotion ? DURATION.fast : DURATION.base,
 					easing: Easing.out(Easing.cubic),
 				},
 				(finished) => {
@@ -93,7 +81,7 @@ export function BootScreen({
 			cancelAnimationFrame(raf1);
 			cancelAnimationFrame(raf2);
 		};
-	}, [ready, minElapsed, reduceMotion, exit, onDone]);
+	}, [ready, shown, reduceMotion, exit, onDone]);
 
 	const rootStyle = useAnimatedStyle(() => ({
 		opacity: 1 - exit.value,

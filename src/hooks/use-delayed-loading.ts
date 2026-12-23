@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
 /** Wait this long before a skeleton appears, so a quick load never flashes it. */
-export const SKELETON_DELAY_MS = 200;
-/** Once shown, a skeleton stays at least this long, so it doesn't blink off. */
-export const SKELETON_MIN_MS = 400;
+export const SKELETON_DELAY_MS = 100;
+/** Loaded content never waits for its skeleton. */
+export const SKELETON_MIN_MS = 0;
 
 /**
  * `true` only when `pending` has lasted past `delayMs`, and then for at least

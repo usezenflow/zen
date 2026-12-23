@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {
 	cancelAnimation,
@@ -23,7 +23,19 @@ import { t } from "@/lib/i18n";
 import { useReducedMotion } from "@/lib/motion";
 import { token } from "@/lib/palette/theme";
 import { useColorScheme } from "@/lib/useColorScheme";
-import type { IconComponent } from "../Icons";
+import {
+	AlertTriangle,
+	Bell,
+	CalendarCheck,
+	CalendarClock,
+	CalendarPlus,
+	CalendarX,
+	Check,
+	type IconComponent,
+	Lightbulb,
+	Sparkles,
+	Trash2,
+} from "../Icons";
 import { Button } from "./button";
 import { Glass } from "./glass";
 import { Text } from "./text";
@@ -47,8 +59,18 @@ export interface ToastAsk {
 	onOpen: () => void;
 }
 
-/** What a toast is about, for callers that must stay free of React Native imports. Drawn as the koi. */
+/** What a toast is about, for callers that must stay free of React Native imports. Each name is its glyph from Icons. */
 export type ToastIconName = "calendar-check" | "calendar-clock" | "calendar-plus" | "calendar-x" | "bell" | "lightbulb" | "sparkles" | "trash";
+const TOAST_GLYPH: Record<ToastIconName, IconComponent> = {
+	"calendar-check": CalendarCheck,
+	"calendar-clock": CalendarClock,
+	"calendar-plus": CalendarPlus,
+	"calendar-x": CalendarX,
+	bell: Bell,
+	lightbulb: Lightbulb,
+	sparkles: Sparkles,
+	trash: Trash2,
+};
 /** `"empty"` draws the brand no-results mark instead of a glyph. */
 export type ToastIcon = IconComponent | ToastIconName | "empty";
 
@@ -116,7 +138,7 @@ interface ToastProps {
 	confirm?: ToastConfirm;
 	times?: ToastTimes;
 	ask?: ToastAsk;
-	/** Second line, shown on error and confirm toasts only. */
+	/** Second line under the message. */
 	description?: string;
 	/** Stop the auto-dismiss clock (the stack is expanded); it resumes where
 	 * it left off. */
@@ -130,7 +152,11 @@ interface ToastProps {
 	 * (down for bottom, up for top), sideways swipes always do. */
 	stackPosition?: "top" | "bottom";
 }
+/** The mark's colour; the words still say what happened. */
+const MARK_TOKEN = { default: "foreground", info: "foreground", tip: "foreground", destructive: "destructive", warning: "kindTaskInk", success: "success" } as const;
 const ASK_VARIANT = { move: "mint", keep: "secondary", late: "destructive" } as const;
+/** With no icon: a success is ticked, a destructive or warning is flagged. Only a plain message draws the koi. */
+const VARIANT_GLYPH: Partial<Record<ToastVariant, IconComponent>> = { success: Check, destructive: AlertTriangle, warning: AlertTriangle };
 
 function Toast({
 	id,
@@ -161,13 +187,14 @@ function Toast({
 	useLanguage();
 	const { isDarkColorScheme } = useColorScheme();
 	const isEmpty = icon === "empty";
-	const Custom = typeof icon === "function" ? icon : undefined;
-	const ink = token(isDarkColorScheme, variant === "destructive" ? "destructive" : "foreground");
+	const named = typeof icon === "string" && !isEmpty ? TOAST_GLYPH[icon] : undefined;
+	const Custom = typeof icon === "function" ? icon : (named ?? VARIANT_GLYPH[variant]);
+	const ink = token(isDarkColorScheme, MARK_TOKEN[variant]);
 
 	const autoDismiss = !confirm && !persistent && duration > 0;
 	const buttons = confirm ? [] : (actions ?? (action ? [action] : []));
 	const stacked = Boolean(confirm) || buttons.length > 1;
-	const subtext = description ?? confirm?.description;
+	const subtext = description || confirm?.description;
 	const primaryVariant = variant === "destructive" ? "destructive" : "default";
 	const primaryAction = buttons[0];
 	const mark = <View>{isEmpty ? <EmptyMark size={28} /> : Custom ? <Custom size={28} color={ink} /> : <KoiMark size={28} color={ink} />}</View>;
@@ -201,6 +228,7 @@ function Toast({
 
 	useEffect(() => {
 		opacity.value = withTiming(1, { duration: ENTRANCE_DURATION });
+		AccessibilityInfo.announceForAccessibility([message, subtext].filter(Boolean).join(". "));
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
@@ -315,11 +343,9 @@ function Toast({
 							{/* a View, so the mark is positioned and paints above the glass blur on web */}
 							{mark}
 							<View style={{ flex: 1, minWidth: 0 }}>
-								<T w="medium" numberOfLines={2}>
-									{message}
-								</T>
+								<T w="medium">{message}</T>
 								{subtext ? (
-									<T v="meta" numberOfLines={2} style={{ marginTop: 2 }}>
+									<T v="meta" style={{ marginTop: 2 }}>
 										{subtext}
 									</T>
 								) : null}
@@ -333,7 +359,7 @@ function Toast({
 										variant="secondary"
 										size="act"
 										accessibilityLabel={confirm.cancelLabel ?? t("Cancel")}
-										style={{ height: 48, minHeight: 48, paddingHorizontal: 18 }}
+										style={{ minHeight: 48, paddingHorizontal: 18 }}
 										onPress={() => {
 											confirm.onCancel?.();
 											dismiss(0);
@@ -342,10 +368,10 @@ function Toast({
 										<Text>{confirm.cancelLabel ?? t("Cancel")}</Text>
 									</Button>
 									<Button
-										variant={primaryVariant}
+										variant={variant === "destructive" ? "destructiveSolid" : "default"}
 										size="act"
 										accessibilityLabel={confirm.confirmLabel ?? t("Confirm")}
-										style={{ height: 48, minHeight: 48, flex: 1 }}
+										style={{ minHeight: 48, flex: 1 }}
 										onPress={() => {
 											confirm.onConfirm();
 											dismiss(0);
@@ -362,7 +388,7 @@ function Toast({
 											variant="secondary"
 											size="act"
 											accessibilityLabel={b.label}
-											style={{ height: 48, minHeight: 48, paddingHorizontal: 18 }}
+											style={{ minHeight: 48, paddingHorizontal: 18 }}
 											onPress={() => {
 												b.onPress();
 												dismiss(0);
@@ -376,7 +402,7 @@ function Toast({
 											variant={primaryVariant}
 											size="act"
 											accessibilityLabel={primaryAction.label}
-											style={{ height: 48, minHeight: 48, flex: 1 }}
+											style={{ minHeight: 48, flex: 1 }}
 											onPress={() => {
 												primaryAction.onPress();
 												dismiss(0);
@@ -394,7 +420,9 @@ function Toast({
 						radius={31}
 						clear
 						style={{
+							// The button drops under the words when both do not fit on one line.
 							flexDirection: "row",
+							flexWrap: "wrap",
 							alignItems: "center",
 							gap: 8,
 							paddingLeft: 12,
@@ -403,43 +431,62 @@ function Toast({
 							minHeight: 62,
 						}}
 					>
-						{/* a View, so the mark is positioned and paints above the glass blur on web */}
-						{mark}
-
-						<Pressable
-							style={{ flex: 1, minWidth: 0 }}
-							disabled={!ask && (!action || Boolean(actions))}
-							onPress={() => {
-								if (ask) ask.onOpen();
-								else if (action && !actions) {
-									action.onPress();
-									dismiss(0);
-								}
-							}}
-						>
-							<T numberOfLines={variant === "destructive" || variant === "warning" ? 2 : 1}>{message}</T>
-							{(variant === "destructive" || variant === "warning") && subtext ? (
-								<T v="meta" numberOfLines={2}>
-									{subtext}
-								</T>
+						<View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexGrow: 1, flexShrink: 1, minHeight: 48 }}>
+							{/* a View, so the mark is positioned and paints above the glass blur on web */}
+							{mark}
+							<Pressable
+								accessibilityRole={ask || (action && !actions) ? "button" : undefined}
+								className="active:opacity-70"
+								style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}
+								disabled={!ask && (!action || Boolean(actions))}
+								onPress={() => {
+									if (ask) ask.onOpen();
+									else if (action && !actions) {
+										action.onPress();
+										dismiss(0);
+									}
+								}}
+							>
+								<T>{message}</T>
+								{subtext ? <T v="meta">{subtext}</T> : null}
+								{times ? (
+									<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+										<T v="meta" style={{ textDecorationLine: "line-through" }}>
+											{times.from}
+										</T>
+										<T v="meta" w="semibold" className="text-foreground">
+											{times.to}
+										</T>
+									</View>
+								) : null}
+							</Pressable>
+							{persistent ? (
+								// Offline and other persistent toasts: a spinning arc, no timer.
+								<Animated.View style={[{ width: 22, height: 22 }, spinStyle]}>
+									<Svg width={22} height={22} viewBox="0 0 22 22">
+										<Circle cx={11} cy={11} r={9.5} stroke={ink} strokeOpacity={0.22} strokeWidth={1.8} fill="none" />
+										<Circle
+											cx={11}
+											cy={11}
+											r={9.5}
+											stroke={ink}
+											strokeWidth={1.8}
+											strokeLinecap="round"
+											fill="none"
+											strokeDasharray="16 65"
+											transform="rotate(-90 11 11)"
+										/>
+									</Svg>
+								</Animated.View>
 							) : null}
-						</Pressable>
-
-						{times ? (
-							<View style={{ flexDirection: "row", gap: 8, marginRight: 4 }}>
-								<T w="semibold" className="text-muted-foreground" style={{ textDecorationLine: "line-through" }}>
-									{times.from}
-								</T>
-								<T w="semibold">{times.to}</T>
-							</View>
-						) : null}
+						</View>
 
 						{ask ? (
 							<Button
 								variant={ASK_VARIANT[ask.look ?? "keep"]}
 								size="act"
 								accessibilityLabel={ask.label}
-								style={{ height: 48, paddingHorizontal: 18 }}
+								style={{ minHeight: 48, paddingHorizontal: 18, marginLeft: "auto" }}
 								onPress={() => {
 									ask.onPress();
 									dismiss(0);
@@ -450,40 +497,18 @@ function Toast({
 						) : null}
 
 						{primaryAction ? (
-							<View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-								<Button
-									variant="secondary"
-									size="act"
-									accessibilityLabel={primaryAction.label}
-									style={{ height: 48, paddingHorizontal: 18 }}
-									onPress={() => {
-										primaryAction.onPress();
-										dismiss(0);
-									}}
-								>
-									<Text>{primaryAction.label}</Text>
-								</Button>
-							</View>
-						) : null}
-
-						{persistent ? (
-							// Offline and other persistent toasts: a spinning arc, no timer.
-							<Animated.View style={[{ width: 22, height: 22 }, spinStyle]}>
-								<Svg width={22} height={22} viewBox="0 0 22 22">
-									<Circle cx={11} cy={11} r={9.5} stroke={ink} strokeOpacity={0.22} strokeWidth={1.8} fill="none" />
-									<Circle
-										cx={11}
-										cy={11}
-										r={9.5}
-										stroke={ink}
-										strokeWidth={1.8}
-										strokeLinecap="round"
-										fill="none"
-										strokeDasharray="16 65"
-										transform="rotate(-90 11 11)"
-									/>
-								</Svg>
-							</Animated.View>
+							<Button
+								variant="secondary"
+								size="act"
+								accessibilityLabel={primaryAction.label}
+								style={{ minHeight: 48, paddingHorizontal: 18, marginLeft: "auto" }}
+								onPress={() => {
+									primaryAction.onPress();
+									dismiss(0);
+								}}
+							>
+								<Text>{primaryAction.label}</Text>
+							</Button>
 						) : null}
 					</Glass>
 				)}
@@ -505,11 +530,10 @@ function StackLayer({
 	onPress: () => void;
 }) {
 	useLanguage();
-	const { isDarkColorScheme } = useColorScheme();
-	const isDark = isDarkColorScheme;
 	return (
 		<Pressable
 			onPress={onPress}
+			accessibilityRole="button"
 			accessibilityLabel={t("Show all notifications")}
 			style={{
 				position: "absolute",
@@ -520,12 +544,6 @@ function StackLayer({
 				bottom: STACK_PEEK_PX * (layers - depth),
 				borderRadius: 27,
 				opacity: depth === 2 ? 0.75 : 1,
-				// Below the front card's elevation (8) so Android paints it behind.
-				elevation: 8 - 2 * depth,
-				shadowColor: "#000",
-				shadowOpacity: isDark ? 0.3 : 0.1,
-				shadowRadius: 10,
-				shadowOffset: { width: 0, height: 4 },
 			}}
 		>
 			<Glass radius={27} clear intensity={45} style={StyleSheet.absoluteFill} />

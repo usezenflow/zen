@@ -1,10 +1,12 @@
 import { useEffect } from "react";
 import { Pressable } from "react-native";
+import Animated from "react-native-reanimated";
 import { CloudOffIcon, SyncedIcon } from "@/components/brand/icons";
 import { type ToastIcon, useToast } from "@/components/ui/toast";
 import { useScreenFocusedRef } from "@/hooks/use-screen-focused-ref";
 import { selectOffline, useConnectivity } from "@/lib/connectivity";
 import { format, t } from "@/lib/i18n";
+import { APPEAR } from "@/lib/motion";
 import { token } from "@/lib/palette/theme";
 import { getCachedSavedAt } from "@/lib/session-cache";
 import { useColorScheme } from "@/lib/useColorScheme";
@@ -47,7 +49,8 @@ export function OfflineIndicator({
 			title: t("Offline"),
 			description: savedAt ? t("Schedule saved at {time}", { time: format(new Date(savedAt), "HH:mm") }) : t("Showing saved days"),
 			icon: OfflineToastIcon,
-			variant: "info",
+			// `info` toasts drop the second line.
+			variant: "warning",
 		});
 	};
 
@@ -57,8 +60,11 @@ export function OfflineIndicator({
 			announcedOffline = true;
 			say();
 		} else if (announcedOffline) {
+			// Every mounted indicator runs this in one pass: clear after it, so the spell ends even with none in focus.
+			setTimeout(() => {
+				announcedOffline = false;
+			});
 			if (!focused.current) return;
-			announcedOffline = false;
 			toast({
 				title: t("Back online"),
 				description: t("Refreshing your calendar."),
@@ -71,16 +77,18 @@ export function OfflineIndicator({
 	if (!offline || !glyph) return null;
 
 	return (
-		// A plain button inside the top bar's capsule, before search (mockups/ui.js `top`). No layout animation:
+		// A plain button inside the top bar's capsule, before search (mockups/ui.js `top`). Fades in, but no exiting or layout animation:
 		// it runs inside headers that unmount with the whole tab group on logout, and Fabric asserts on that.
-		<Pressable
-			accessibilityRole="button"
-			accessibilityLabel={t("Offline")}
-			onPress={say}
-			className="active:opacity-70"
-			style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" }}
-		>
-			<CloudOffIcon size={24} color={token(dark, "foreground")} />
-		</Pressable>
+		<Animated.View entering={APPEAR}>
+			<Pressable
+				accessibilityRole="button"
+				accessibilityLabel={t("Offline")}
+				onPress={say}
+				className="active:opacity-70"
+				style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" }}
+			>
+				<CloudOffIcon size={24} color={token(dark, "foreground")} />
+			</Pressable>
+		</Animated.View>
 	);
 }

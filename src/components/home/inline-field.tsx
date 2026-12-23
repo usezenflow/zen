@@ -35,11 +35,19 @@ export function InlineField({
 	const [editing, setEditing] = useState(false);
 	if (display !== undefined && !editing)
 		return (
-			<Pressable accessibilityRole="button" accessibilityLabel={label} testID={testID} onPress={() => setEditing(true)} style={{ minHeight: 24 }}>
+			<Pressable
+				accessibilityRole="button"
+				accessibilityLabel={label}
+				accessibilityValue={value ? { text: value } : undefined}
+				testID={testID}
+				onPress={() => setEditing(true)}
+				// A 48pt target over the 12pt padding of the row around it; the text stays where it was.
+				style={{ minHeight: 48, paddingVertical: 12, marginVertical: -12 }}
+			>
 				{value ? (
 					display
 				) : (
-					<T size={17} lh={23.8} className="text-muted-foreground">
+					<T className="text-muted-foreground">
 						{placeholder}
 					</T>
 				)}

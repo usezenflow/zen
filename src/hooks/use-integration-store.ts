@@ -20,7 +20,10 @@ export const useIntegrationStore = create<State & Action>((set) => ({
 	setLoading: (loading) => set({ loading }),
 	updateIntegration: (provider, status) =>
 		set((state) => ({
-			integrations: state.integrations.map((i) => (i.provider === provider ? { ...i, ...status } : i)),
+			// Added when the list never loaded, or an account just connected would keep reading "Not connected".
+			integrations: state.integrations.some((i) => i.provider === provider)
+				? state.integrations.map((i) => (i.provider === provider ? { ...i, ...status } : i))
+				: [...state.integrations, { provider, connected: false, lastSyncedAt: null, lastSyncStatus: null, lastSuccessAt: null, failing: false, ...status }],
 		})),
 }));
 

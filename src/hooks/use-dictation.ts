@@ -1,6 +1,6 @@
 import { addDays } from "date-fns";
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-speech-recognition";
-import { type RefObject, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { type SharedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import { releaseStops } from "@/lib/capture/dictation";
 import { getCachedWindowSessions } from "@/lib/session-cache";
@@ -9,6 +9,9 @@ import { useSpeechLang } from "@/lib/speech-lang";
 
 /** Dictation appends to the text that was there when the mic started. */
 const joinText = (base: string, said: string) => (base.trim() ? `${base.trimEnd()} ${said}` : said);
+
+/** The mic that started the session: speech events reach every mounted mic, and only this one may act on them. */
+let speaker: object | null = null;
 
 /** What the dictation hook needs from its screen: the draft, the flags it sets, and what a finished session does. */
 export interface DictationOptions {
@@ -83,20 +86,28 @@ export function useDictation(options: DictationOptions): Dictation {
 			options.setTyping(true);
 			return;
 		}
-		if (code === "aborted" || code === "no-speech" || code === "speech-timeout") return idle();
+		if (code === "aborted") return idle();
+		// Silence: nothing heard opens the "Didn't catch that" screen; words heard stay and reach the end handler.
+		if (code === "no-speech" || code === "speech-timeout") {
+			const spoke = spokenRef.current;
+			idle();
+			if (!spoke) options.onNoMatch();
+			return;
+		}
 		idle();
 		options.setFailed(true);
 	};
 	// Speech listeners keep one reference; they call the latest render's handlers.
 	const live = useRef({ onResult, onEnd, onNoMatch, onSpeechError });
 	live.current = { onResult, onEnd, onNoMatch, onSpeechError };
-	useSpeechRecognitionEvent("result", (e) => live.current.onResult(e.results[0]?.transcript ?? "", e.isFinal));
-	useSpeechRecognitionEvent("end", () => live.current.onEnd());
-	useSpeechRecognitionEvent("nomatch", () => live.current.onNoMatch());
-	useSpeechRecognitionEvent("error", (e) => live.current.onSpeechError(e.error));
+	useSpeechRecognitionEvent("result", (e) => speaker === live && live.current.onResult(e.results[0]?.transcript ?? "", e.isFinal));
+	useSpeechRecognitionEvent("end", () => speaker === live && live.current.onEnd());
+	useSpeechRecognitionEvent("nomatch", () => speaker === live && live.current.onNoMatch());
+	useSpeechRecognitionEvent("error", (e) => speaker === live && live.current.onSpeechError(e.error));
 	// -2 to 10 from the recognizer, under 0 is silence
 	const level = useSharedValue(0);
 	useSpeechRecognitionEvent("volumechange", (e) => {
+		if (speaker !== live) return;
 		level.value = withTiming(Math.min(1, Math.max(0, e.value / 8)), { duration: 120 });
 	});
 
@@ -122,6 +133,7 @@ export function useDictation(options: DictationOptions): Dictation {
 		baseRef.current = options.draftRef.current;
 		committedRef.current = "";
 		spokenRef.current = false;
+		speaker = live;
 		listeningRef.current = true;
 		setListening(true);
 		try {
@@ -167,6 +179,19 @@ export function useDictation(options: DictationOptions): Dictation {
 		holding.current = false;
 		if (releaseStops(Date.now() - pressedAt.current)) stopListening();
 	};
+
+	// Leaving the screen turns the mic off, however it was left.
+	useEffect(
+		() => () => {
+			pendingStop.current = true;
+			if (!listeningRef.current) return;
+			listeningRef.current = false;
+			try {
+				ExpoSpeechRecognitionModule.abort();
+			} catch {}
+		},
+		[],
+	);
 
 	return { listening, level, startListening, micHold, micRelease, stop: stopListening };
 }

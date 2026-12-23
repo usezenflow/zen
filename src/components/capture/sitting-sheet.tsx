@@ -3,17 +3,17 @@ import type { ReaderItem, ReaderWindow, Session } from "@/shared";
 import { SLOT_MINUTES } from "@/shared";
 import { isAxiosError } from "axios";
 import { addMinutes, format } from "date-fns";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { editText } from "@/api/nlu";
 import { EditMessage } from "@/components/home/edit-bar";
 import { EditInfo } from "@/components/home/edit-info";
 import { EditLine } from "@/components/home/edit-line";
-import { OverlaySheet } from "@/components/home/overlay-sheet";
+import { type OverlaySheetHandle, OverlaySheet } from "@/components/home/overlay-sheet";
 import { T } from "@/components/home/t";
 import { UiIcon, type UiIconName } from "@/components/Icons";
 import { Button } from "@/components/ui/button";
-import { ListRow, Times } from "@/components/ui/panel";
+import { ListRow } from "@/components/ui/panel";
 import { Text } from "@/components/ui/text";
 import { useToast } from "@/components/ui/toast";
 import { KIND_TOKENS, type Kind, TypeBadge } from "@/components/ui/type-badge";
@@ -94,40 +94,38 @@ export function SittingRow({
 		<Pressable
 			testID={testID}
 			accessibilityRole="button"
-			accessibilityLabel={t("Edit the {day} session at {time}", { day, time: hhmm(slot.start) })}
+			accessibilityLabel={[
+				t("Edit the {day} session at {time}", { day, time: hhmm(slot.start) }),
+				slot.moved ? t("Moved") : null,
+				late ? t("After the deadline") : null,
+			]
+				.filter(Boolean)
+				.join(", ")}
 			onPress={onPress}
 		>
 			<ListRow
 				lead={<TypeBadge kind={kind} size="mid" />}
 				title={day}
+				right={<UiIcon name="right" size={24} color={token(dark, "mutedForeground")} />}
 				sub={
-					slot.moved || late ? (
-						<View style={{ flexDirection: "row", alignItems: "center" }}>
-							{slot.moved ? (
-								<View
-									style={{
-										height: 24,
-										paddingHorizontal: 9,
-										marginRight: 8,
-										borderRadius: 12,
-										justifyContent: "center",
-										backgroundColor: token(dark, tag.fill),
-									}}
-								>
-									<T size={15} lh={19} w="semibold" style={{ color: token(dark, tag.ink) }}>
-										{t("Moved")}
-									</T>
-								</View>
-							) : null}
-							{late ? (
-								<T v="meta" style={{ color: lateInk }}>
-									{t("After the deadline")}
+					<View style={{ gap: 4 }}>
+						<T v="meta" style={{ fontVariant: ["tabular-nums"] }}>
+							{t("{from} to {to}", { from: hhmm(slot.start), to: hhmm(slot.end) })}
+						</T>
+						{slot.moved ? (
+							<View style={{ alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 12, backgroundColor: token(dark, tag.fill) }}>
+								<T v="meta" w="semibold" style={{ color: token(dark, tag.ink) }}>
+									{t("Moved")}
 								</T>
-							) : null}
-						</View>
-					) : undefined
+							</View>
+						) : null}
+						{late ? (
+							<T v="meta" style={{ color: lateInk }}>
+								{t("After the deadline")}
+							</T>
+						) : null}
+					</View>
 				}
-				right={<Times line start={hhmm(slot.start)} end={hhmm(slot.end)} />}
 			/>
 		</Pressable>
 	);
@@ -141,30 +139,6 @@ function Note({ icon, color, testID, children }: { icon: UiIconName; color?: str
 		<View testID={testID} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, marginTop: 12, paddingHorizontal: 4 }}>
 			<UiIcon name={icon} size={24} color={ink} />
 			<T style={{ flex: 1, color: ink }}>{children}</T>
-		</View>
-	);
-}
-
-/** The line while offline: a flat disc and a muted mic, not the glass line. */
-function OfflineLine() {
-	const dark = useColorScheme().isDarkColorScheme;
-	return (
-		<View
-			testID="sit.line.off"
-			accessibilityState={{ disabled: true }}
-			style={{
-				marginTop: 12,
-				minHeight: 64,
-				borderRadius: 32,
-				paddingRight: 7,
-				alignItems: "flex-end",
-				justifyContent: "center",
-				backgroundColor: token(dark, "btn"),
-			}}
-		>
-			<View style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: token(dark, "btn") }}>
-				<UiIcon name="mic" size={26} color={token(dark, "mutedForeground")} />
-			</View>
 		</View>
 	);
 }
@@ -211,6 +185,10 @@ export function SittingSheet({
 	const [msg, setMsg] = useState<EditMsg>("");
 	const [said, setSaid] = useState<string[]>([]);
 	const busy = useRef(false);
+	const [working, setWorking] = useState(false);
+	const closed = useRef(false);
+	const sheet = useRef<OverlaySheetHandle>(null);
+	useEffect(() => () => void (closed.current = true), []);
 	const source = useRef<"typed" | "voice">("typed");
 	const was = useRef(slots);
 	const own = list[i];
@@ -228,6 +206,7 @@ export function SittingSheet({
 		if (!words || busy.current || offline) return;
 		setText(line);
 		busy.current = true;
+		setWorking(true);
 		setMsg("");
 		try {
 			const now = zonedNow(tz);
@@ -260,6 +239,8 @@ export function SittingSheet({
 			if (target.start < now || kept.some((k) => k.start < target.end && target.start < k.end)) return setMsg("full");
 
 			const next = await peek(withTotal(item, total(list) - lengthOf(own) + len), [...kept, target]);
+			// Closed while the preview ran: the list behind keeps the times Add will save.
+			if (closed.current) return;
 			const follow = next.filter((s) => !sameStart(s, target) && !list.some((o) => sameStart(o, s))).length;
 			const says = [...saidOf(session, pseudoOf(item, target, due, tz), tz), ...(follow ? [t("{n} other sessions follow", { n: follow })] : [])];
 			if (!says.length) return setMsg("same");
@@ -282,6 +263,7 @@ export function SittingSheet({
 			else showErrorToast(toast, error, "Couldn't preview");
 		} finally {
 			busy.current = false;
+			setWorking(false);
 		}
 	};
 
@@ -304,8 +286,8 @@ export function SittingSheet({
 	) : null;
 
 	return (
-		<OverlaySheet onClose={close} soft>
-			<T v="t2" numberOfLines={2} accessibilityRole="header" style={{ paddingHorizontal: 4 }}>
+		<OverlaySheet ref={sheet} onClose={close} soft>
+			<T v="t2" accessibilityRole="header" style={{ paddingHorizontal: 4 }}>
 				{item.title}
 			</T>
 			<View testID="sit.when" style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, paddingHorizontal: 4 }}>
@@ -320,11 +302,10 @@ export function SittingSheet({
 			</View>
 			<EditInfo info={{ place: null, note: null, due: dueText(session, tz), prep: null, repeat: null }} kind={kind} fresh={{}} />
 			{note}
-			{offline ? (
-				<OfflineLine />
-			) : (
+			{offline ? null : (
 				<EditLine
 					value={text}
+					busy={working}
 					hints={hints}
 					tz={tz}
 					onType={(words, from) => {
@@ -338,10 +319,10 @@ export function SittingSheet({
 			{said.length ? (
 				<View style={{ marginTop: 12 }}>
 					<View testID="sit.said" style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 4 }}>
-						<UiIcon name="check" size={24} color={token(dark, "foreground")} />
+						<UiIcon name="check" size={24} color={token(dark, "mintInk")} />
 						<T style={{ flex: 1 }}>{sentence(said)}</T>
 					</View>
-					<View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 }}>
+					<View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12 }}>
 						<Button
 							testID="sit.cancel"
 							variant="secondary"
@@ -358,7 +339,7 @@ export function SittingSheet({
 					</View>
 				</View>
 			) : (
-				<View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12 }}>
+				<View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12 }}>
 					<Button
 						testID="sit.remove"
 						variant="destructive"
@@ -368,7 +349,7 @@ export function SittingSheet({
 					>
 						<UiIcon name="trash" size={26} color={token(dark, "destructive")} />
 					</Button>
-					<Button testID="sit.done" variant="secondary" style={{ flex: 1 }} onPress={close}>
+					<Button testID="sit.done" variant="secondary" style={{ flex: 1 }} onPress={() => sheet.current?.dismiss()}>
 						<Text>{t("Done")}</Text>
 					</Button>
 				</View>

@@ -1,9 +1,9 @@
 import type { Outcomes } from "@/core";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { cancelAnimation, Easing, interpolate, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
-import { OverlaySheet } from "@/components/home/overlay-sheet";
+import { type OverlaySheetHandle, OverlaySheet } from "@/components/home/overlay-sheet";
 import { T } from "@/components/home/t";
 import { X } from "@/components/Icons";
 import { GlassButton } from "@/components/ui/glass-button";
@@ -22,13 +22,13 @@ const LOOP_MS = 3200;
 const REST = 0.6;
 const BAR = { height: 8, borderRadius: 4, position: "absolute", top: 20 } as const;
 
-/** A translated sentence with `{key}` drawn bold. */
+/** A translated sentence with `{key}` drawn semibold. */
 function Rich({ text, name, value, ink }: { text: string; name: string; value: string | number; ink?: string }) {
 	const [head, tail = ""] = t(text, { [name]: "\u0001" }).split("\u0001");
 	return (
 		<>
 			{head}
-			<T v="meta" w="bold" style={ink ? { color: ink } : undefined}>
+			<T v="meta" w="semibold" style={ink ? { color: ink } : undefined}>
 				{value}
 			</T>
 			{tail}
@@ -159,34 +159,35 @@ export function ClashSheet({
 }) {
 	const dark = useColorScheme().isDarkColorScheme;
 	const still = useReducedMotion();
+	const sheet = useRef<OverlaySheetHandle>(null);
 	const [a, b] = tasks;
 	const lateKind = tasks.find((x) => x.id === out.late.id)?.kind ?? a.kind;
 	const pic = (kind: ClashPick, disabled = false) => (
 		<Pic kind={kind} a={kind === "late" ? lateKind : a.kind} b={kind === "late" ? lateKind : b.kind} still={still || disabled} dark={dark} />
 	);
 	const line = (text: string, ink: string) => (
-		<T v="meta" numberOfLines={1} style={{ color: ink }}>
+		<T v="meta" style={{ color: ink }}>
 			{text}
 		</T>
 	);
 	const late = (
 		<Choice key="late" pick="late" label={t("Accept late")} look="late" pic={pic("late")} onPick={onPick}>
 			{(ink) => (
-				<View style={{ flexDirection: "row", gap: 4 }}>
-					<T v="meta" numberOfLines={1} style={{ color: ink, flexShrink: 1 }}>
+				<>
+					<T v="meta" style={{ color: ink }}>
 						{lateTitle}
 					</T>
-					<T v="meta" style={{ color: ink, flexShrink: 0 }}>
+					<T v="meta" style={{ color: ink }}>
 						<Rich text="{when} late" name="when" value={lateBy} ink={ink} />
 					</T>
-				</View>
+				</>
 			)}
 		</Choice>
 	);
 	const par = (
 		<Choice key="par" pick="par" label={t("Overlap them")} look={out.cut ? "soft" : "go"} pic={pic("par")} onPick={onPick}>
 			{(ink) => (
-				<T v="meta" numberOfLines={1} style={{ color: ink }}>
+				<T v="meta" style={{ color: ink }}>
 					<Rich text="{n} min overlap, each keeps its time" name="n" value={out.short} ink={ink} />
 				</T>
 			)}
@@ -199,27 +200,27 @@ export function ClashSheet({
 	);
 	const order = fixed ? [late, par] : out.cut ? [late, par, split] : [late, split, par];
 	return (
-		<OverlaySheet soft onClose={onClose}>
+		<OverlaySheet ref={sheet} soft onClose={onClose}>
 			<View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
 				<View style={{ flex: 1, minWidth: 0 }}>
 					<T v="t2">{fixed ? t("Clashes with an urgent task") : t("{count} urgent tasks clash", { count: tasks.length })}</T>
 					<T v="meta" style={{ marginTop: 8 }}>
-						<Rich text="{n} min short. How to fit them?" name="n" value={out.short} />
+						<Rich text="{n} min short. How to fit them?" name="n" value={out.short} ink={token(dark, "foreground")} />
 					</T>
 				</View>
-				<GlassButton small icon={X} iconSize={22} accessibilityLabel={t("Back")} onPress={onClose} />
+				<GlassButton small icon={X} iconSize={22} accessibilityLabel={t("Back")} onPress={() => sheet.current?.dismiss()} />
 			</View>
 			<View style={{ marginTop: 12 }}>
 				<Panel>
 					{tasks.map((x) => (
-						<View key={x.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44, paddingHorizontal: 16 }}>
+						<View key={x.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44, paddingVertical: 10, paddingHorizontal: 16 }}>
 							<TypeBadge kind={x.kind} size="mini" />
-							<T numberOfLines={1} style={{ flex: 1 }}>
-								{x.title}
-							</T>
-							<T v="meta" style={{ fontVariant: ["tabular-nums"] }}>
-								{x.right}
-							</T>
+							<View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+								<T>{x.title}</T>
+								<T v="meta" style={{ fontVariant: ["tabular-nums"] }}>
+									{x.right}
+								</T>
+							</View>
 						</View>
 					))}
 				</Panel>

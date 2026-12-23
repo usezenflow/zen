@@ -41,7 +41,7 @@ export function StateBlock({
 			) : null}
 			{footer}
 			{action ? (
-				<Button onPress={action.onPress} testID={`${testID ?? "state"}.action`}>
+				<Button className={compact ? "mt-4" : "mt-4 self-stretch"} onPress={action.onPress} testID={`${testID ?? "state"}.action`}>
 					<Text>{action.label}</Text>
 				</Button>
 			) : null}
@@ -59,7 +59,8 @@ export function StateBlock({
 			</View>
 		);
 	return (
-		<Glass radius={28} style={{ alignItems: "center", paddingVertical: 20, paddingHorizontal: 20, gap: 8 }}>
+		// Full width even in a parent that centres its children, where it would shrink to its text.
+		<Glass radius={28} style={{ alignSelf: "center", width: "100%", maxWidth: 480, paddingVertical: 24, paddingHorizontal: 20 }}>
 			<View testID={testID} className="items-center gap-2">
 				{body}
 			</View>

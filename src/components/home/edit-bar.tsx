@@ -1,4 +1,5 @@
 import { Pressable, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { T } from "@/components/home/t";
 import { UiIcon } from "@/components/Icons";
 import { Banner } from "@/components/ui/banner";
@@ -8,6 +9,7 @@ import { Text } from "@/components/ui/text";
 import type { Kind } from "@/components/ui/type-badge";
 import type { EditMsg } from "@/hooks/use-edit-state";
 import { t } from "@/lib/i18n";
+import { APPEAR } from "@/lib/motion";
 import { token } from "@/lib/palette/theme";
 import { useColorScheme } from "@/lib/useColorScheme";
 
@@ -18,17 +20,17 @@ type Loading = "preview" | "save" | null;
 function lines(msg: Exclude<EditMsg, "">): { kind: Kind; icon: "warn" | "offline"; title: string; body: string } {
 	switch (msg) {
 		case "unclear":
-			return { kind: "asg", icon: "warn", title: t("Didn't get that"), body: t("Try tomorrow evening") };
+			return { kind: "task", icon: "warn", title: t("Didn't get that"), body: t("Try tomorrow evening") };
 		case "full":
 			return { kind: "exam", icon: "warn", title: t("That time doesn't fit"), body: t("Try another day") };
 		case "same":
-			return { kind: "asg", icon: "warn", title: t("Nothing changes"), body: t("Try something else") };
+			return { kind: "task", icon: "warn", title: t("Nothing changes"), body: t("Try something else") };
 		case "last":
-			return { kind: "asg", icon: "warn", title: t("Only 1 session left"), body: t("Keep the last one") };
+			return { kind: "task", icon: "warn", title: t("Only 1 session left"), body: t("Keep the last one") };
 		case "offline":
-			return { kind: "asg", icon: "offline", title: t("You're offline"), body: t("Your text is saved") };
+			return { kind: "task", icon: "offline", title: t("You're offline"), body: t("Your text is saved") };
 		case "quota":
-			return { kind: "asg", icon: "warn", title: t("Limit reached"), body: t("Try again later") };
+			return { kind: "task", icon: "warn", title: t("Limit reached"), body: t("Try again later") };
 	}
 }
 
@@ -36,7 +38,7 @@ function lines(msg: Exclude<EditMsg, "">): { kind: Kind; icon: "warn" | "offline
 export function EditMessage({ msg, onKeepLate, disabled }: { msg: Exclude<EditMsg, "">; onKeepLate?: () => void; disabled?: boolean }) {
 	const m = lines(msg);
 	return (
-		<View testID={`edit.msg.${msg}`} style={{ marginTop: 12 }}>
+		<Animated.View entering={APPEAR} testID={`edit.msg.${msg}`} style={{ marginTop: 12 }}>
 			<Banner
 				icon={m.icon}
 				kind={m.kind}
@@ -45,7 +47,7 @@ export function EditMessage({ msg, onKeepLate, disabled }: { msg: Exclude<EditMs
 				action={msg === "full" && onKeepLate ? t("Keep it late") : undefined}
 				onAction={disabled ? undefined : onKeepLate}
 			/>
-		</View>
+		</Animated.View>
 	);
 }
 
@@ -66,52 +68,48 @@ export function EditPending({
 	loading?: Loading;
 }) {
 	const dark = useColorScheme().isDarkColorScheme;
-	const ink = token(dark, "foreground");
 	const row = { flexDirection: "row" as const, alignItems: "center" as const, gap: 10, minHeight: 48, paddingHorizontal: 4 };
 	return (
-		<View accessibilityLabel={t("Preview of the change")} style={{ marginTop: 12 }}>
+		<Animated.View entering={APPEAR} accessibilityLabel={t("Preview of the change")} style={{ marginTop: 12 }}>
 			{count > 1 ? (
-				<Pressable testID="edit.review" accessibilityRole="button" onPress={onReview} style={row}>
-					<UiIcon name="check" size={24} color={ink} />
-					<T size={17} lh={22.1} style={{ flex: 1 }}>
+				<Pressable testID="edit.review" accessibilityRole="button" onPress={onReview} className="active:opacity-70" style={row}>
+					<UiIcon name="check" size={24} color={token(dark, "mintInk")} />
+					<T style={{ flex: 1 }}>
 						{t("{count} changes", { count })}
 					</T>
-					<UiIcon name="plus" size={24} color={ink} />
+					<UiIcon name="right" size={24} color={token(dark, "mutedForeground")} />
 				</Pressable>
 			) : (
 				<View testID="edit.said" style={row}>
-					<UiIcon name="check" size={24} color={ink} />
-					<T size={17} lh={22.1} style={{ flex: 1 }}>
+					<UiIcon name="check" size={24} color={token(dark, "mintInk")} />
+					<T style={{ flex: 1 }}>
 						{sentence}
 					</T>
 				</View>
 			)}
 			<SaveRow onDiscard={onDiscard} onSave={onSave} loading={loading} />
-		</View>
+		</Animated.View>
 	);
 }
 
-/** Cancel as a round cross, Save as the wide pill (mockups `round x big` and `btn go full`). The review screen's cross is 56 wide with a 12 gap. */
+/** Cancel as a round cross, Save as the wide pill (mockups `round x big` and `btn go full`). */
 export function SaveRow({
 	onDiscard,
 	onSave,
-	review = false,
 	loading = null,
 }: {
 	onDiscard: () => void;
 	onSave: () => void;
-	review?: boolean;
 	loading?: Loading;
 }) {
 	const dark = useColorScheme().isDarkColorScheme;
-	const size = review ? 56 : 64;
 	return (
-		<View style={{ flexDirection: "row", alignItems: "center", gap: review ? 12 : 8, marginTop: review ? 12 : 8 }}>
+		<View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12 }}>
 			<Button
 				testID="edit.discard"
 				variant="secondary"
 				accessibilityLabel={t("Cancel")}
-				style={{ width: size, height: size, paddingHorizontal: 0 }}
+				style={{ width: 64, height: 64, paddingHorizontal: 0 }}
 				disabled={!!loading}
 				onPress={onDiscard}
 			>
@@ -129,15 +127,15 @@ export function SaveRow({
 export function ScopeAsk({ picks, onPick, onKeep }: { picks: { key: "one" | "later"; ids: string[] }[]; onPick: (ids: string[]) => void; onKeep: () => void }) {
 	const dark = useColorScheme().isDarkColorScheme;
 	return (
-		<View accessibilityLabel={t("Delete which ones?")} style={{ marginTop: 12 }}>
+		<Animated.View entering={APPEAR} accessibilityLabel={t("Delete which ones?")} style={{ marginTop: 12 }}>
 			<View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
 				<View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 4 }}>
 					<UiIcon name="trash" size={24} color={token(dark, "foreground")} />
-					<T size={17} lh={22.1} style={{ flex: 1 }}>
+					<T style={{ flex: 1 }}>
 						{t("Delete which ones?")}
 					</T>
 				</View>
-				<Pressable testID="edit.keep" accessibilityRole="button" accessibilityLabel={t("Keep all")} onPress={onKeep}>
+				<Pressable testID="edit.keep" accessibilityRole="button" accessibilityLabel={t("Keep all")} onPress={onKeep} className="active:opacity-70">
 					<Glass radius={24} style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}>
 						<UiIcon name="x" size={26} color={token(dark, "foreground")} />
 					</Glass>
@@ -150,6 +148,6 @@ export function ScopeAsk({ picks, onPick, onKeep }: { picks: { key: "one" | "lat
 					</Button>
 				))}
 			</View>
-		</View>
+		</Animated.View>
 	);
 }

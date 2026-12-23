@@ -67,7 +67,7 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
 			});
 		} catch (err) {
 			console.warn("[notifications] Failed to fetch:", err);
-			set({ failed: true });
+			if (version === inboxRequestVersion) set({ failed: true }); // a newer fetch may have landed already
 		} finally {
 			if (version === inboxRequestVersion) {
 				set({ loading: false, refreshing: false });
@@ -99,8 +99,8 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
 		try {
 			await dismissNotification(id);
 		} catch {
-			// Rollback on failure
-			set({ items: prevItems });
+			// The inbox itself says what is left: the old list would undo a dismissal that worked and drop newer rows.
+			await get().fetchNotifications("refresh");
 			throw new Error(t("Couldn't dismiss notification"));
 		}
 	},
@@ -119,8 +119,8 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
 		try {
 			await Promise.all(ids.map((id) => dismissNotification(id)));
 		} catch {
-			// Rollback on any failure
-			set({ items: prevItems });
+			// The inbox itself says what is left: the old list would undo a dismissal that worked and drop newer rows.
+			await get().fetchNotifications("refresh");
 			throw new Error(t("Couldn't dismiss notifications"));
 		}
 	},
@@ -135,8 +135,8 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
 		try {
 			await Promise.all(allIds.map((id) => dismissNotification(id)));
 		} catch {
-			// Rollback on any failure
-			set({ items: prevItems });
+			// The inbox itself says what is left: the old list would undo a dismissal that worked and drop newer rows.
+			await get().fetchNotifications("refresh");
 			throw new Error(t("Couldn't clear notifications"));
 		}
 	},
@@ -183,7 +183,7 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
  */
 
 /**
- * Jump directly to the calendar Week view and flash/highlight this session block.
+ * Jump directly to the calendar Week view and open this session for editing.
  */
 export async function viewSessionOnCalendar(
 	sessionId: string,
@@ -197,20 +197,20 @@ export async function viewSessionOnCalendar(
 		markNotificationActionTaken(notificationId).catch(() => {});
 	}
 	if (date) {
-		goToCalendar(router, { date, flash: sessionId });
+		goToCalendar(router, { date, edit: sessionId });
 		return;
 	}
 	try {
 		const session = await getSessionDetails(sessionId);
 		const targetDate = session.scheduledStartTime ?? session.createdAt;
-		goToCalendar(router, { date: targetDate, flash: session.id });
+		goToCalendar(router, { date: targetDate, edit: session.id });
 	} catch {
 		// Rows stored before their day was kept have no date; the day they
 		// arrived on is the closest place to land.
 		if (notificationId) {
 			const row = useNotificationsStore.getState().items.find((i) => i.id === notificationId);
 			if (row) {
-				goToCalendar(router, { date: row.sentAt, flash: sessionId });
+				goToCalendar(router, { date: row.sentAt, edit: sessionId });
 				return;
 			}
 		}
@@ -348,7 +348,7 @@ export function useNotificationsSubscription(): void {
 							sound: pushSoundFile(tone),
 						},
 						trigger: Platform.OS === "android" ? { channelId: pushChannelId(tone) } : null,
-					});
+					}).catch(() => {});
 				}
 			},
 			onError: (err) => {

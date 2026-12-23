@@ -2,14 +2,17 @@ import type { Session } from "@/shared";
 import { isSameMonth } from "date-fns";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listSessions } from "@/api/tasks";
-import { selectOffline, useConnectivity } from "@/lib/connectivity";
+import { useConnectivity } from "@/lib/connectivity";
 import { scheduleDailyLoop } from "@/lib/daily-loop";
 import { format } from "@/lib/i18n";
 import { addMonths, getMonthGridDays, sessionWindows } from "@/lib/month-date-math";
-import { getCachedSavedAt, getCachedWindowSessions, setCachedDaySessions, subscribeToSessionMutations } from "@/lib/session-cache";
+import { getCachedSavedAt, getCachedWindowSessions, latestOnly, setCachedDaySessions, subscribeToSessionMutations } from "@/lib/session-cache";
 
 /** Least time the month skeleton stays up, so a fast load never flashes it. */
-const SKELETON_MS = 500;
+const SKELETON_MS = 200;
+
+/** Notification rewrites, one after another: two at once could bring back the reminder of a task just deleted. */
+let loop: Promise<unknown> = Promise.resolve();
 
 /** Saved sessions for a month's grid, or undefined when this month was never saved (error, not empty). */
 function savedGrid(monthDate: Date, from: Date, to: Date, tz: string): Session[] | undefined {
@@ -35,7 +38,7 @@ export interface CalendarSessions {
 
 /**
  * Loads the sessions of the shown window: saved data at once, a skeleton only for an unsaved month, a
- * quiet refresh, and a retry every 15 s while offline or failed.
+ * quiet refresh, and a retry every 15 s after a failed load.
  */
 export function useCalendarSessions({
 	monthDate,
@@ -58,8 +61,7 @@ export function useCalendarSessions({
 		return { key: `month:${format(monthDate, "yyyy-MM")}`, list: savedGrid(monthDate, grid[0], grid[grid.length - 1], tz) ?? null };
 	});
 	const [failed, setFailed] = useState(false);
-	// Offline with a saved month: open on it, never on the skeleton.
-	const [loading, setLoading] = useState(() => !(data.list !== null && selectOffline(useConnectivity.getState())));
+	const [loading, setLoading] = useState(data.list === null);
 	const loadedRef = useRef<string | null>(null);
 	/** The last fetch failed: the next success is a recovery and shows the skeleton. */
 	const downBeforeRef = useRef(false);
@@ -105,6 +107,8 @@ export function useCalendarSessions({
 		const cached = savedGrid(monthDate, from, to, tz);
 		// A saved month shows at once and refreshes quietly; an unsaved one shows the skeleton.
 		if (loadedRef.current !== monthKey) {
+			// Forget the last month, so going back to it before this one loads ends the skeleton.
+			loadedRef.current = null;
 			if (cached) endSkeleton();
 			else startSkeleton();
 		}
@@ -112,8 +116,9 @@ export function useCalendarSessions({
 			loadedRef.current = monthKey;
 			endSkeleton();
 		};
-		const load = () =>
-			Promise.all(sessionWindows(from, to).map(([a, b]) => listSessions(a, b)))
+		const load = latestOnly(() => {
+			if (!alive) return Promise.resolve();
+			return Promise.all(sessionWindows(from, to).map(([a, b]) => listSessions(a, b)))
 				.then((parts) => {
 					if (!alive) return;
 					// Unscheduled tasks match every window, so dedupe by id.
@@ -123,7 +128,7 @@ export function useCalendarSessions({
 					setCachedDaySessions(monthKey, list);
 					useConnectivity.getState().setStale(monthKey, false);
 					setData({ key: monthKey, list });
-					if (isSameMonth(monthDate, today)) void Promise.resolve(scheduleDailyLoop(list, new Date(), to)).catch(() => {});
+					if (isSameMonth(monthDate, today)) loop = loop.then(() => scheduleDailyLoop(list, new Date(), to)).catch(() => {});
 					setFailed(false);
 					// Back online: a brief skeleton marks the refresh instead of a silent swap.
 					if (downBeforeRef.current) startSkeleton();
@@ -156,6 +161,7 @@ export function useCalendarSessions({
 					downBeforeRef.current = true;
 					settle();
 				});
+		});
 		load();
 		const off = subscribeToSessionMutations(load);
 		return () => {
@@ -174,12 +180,13 @@ export function useCalendarSessions({
 		wasOffline.current = offline;
 	}, [offline, startSkeleton]);
 
-	// Offline or failed: retry every 15 s, so the screen recovers without a tap.
+	// Failed: retry every 15 s, so the screen recovers without a tap. No network alone is no reason: the data is on the phone.
+	const stale = useConnectivity((s) => s.staleKeys.has(monthKey));
 	useEffect(() => {
-		if (!failed && !offline) return;
+		if (!failed && !stale) return;
 		const id = setInterval(() => setRetry((n) => n + 1), 15_000);
 		return () => clearInterval(id);
-	}, [failed, offline]);
+	}, [failed, stale]);
 
 	return { sessions, busy, failed, monthKey, reload: () => setRetry((n) => n + 1), startSkeleton, endSkeleton };
 }

@@ -25,6 +25,12 @@ export function MicSun({ size = 80, label, onPressIn, onPressOut }: { size?: num
 				accessibilityLabel={label}
 				onPressIn={onPressIn}
 				onPressOut={onPressOut}
+				// A screen reader sends a click, not a press in and out.
+				accessibilityActions={[{ name: "activate" }]}
+				onAccessibilityAction={() => {
+					onPressIn();
+					onPressOut();
+				}}
 				style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
 			>
 				<UiIcon name="mic" size={Math.round(size * 0.45)} color={token(dark, "mintForeground")} strokeWidth={1.6} />
@@ -43,7 +49,7 @@ const STEP = 0.072;
 export function Wave({ level }: { level: SharedValue<number> }) {
 	const reduce = useReducedMotion();
 	const clock = useSharedValue(0);
-	const { ink } = usePalette();
+	const { dark } = usePalette();
 	useEffect(() => {
 		if (reduce) return;
 		clock.value = withRepeat(withTiming(1, { duration: CYCLE_MS, easing: Easing.linear }), -1);
@@ -51,7 +57,7 @@ export function Wave({ level }: { level: SharedValue<number> }) {
 	return (
 		<View style={{ height: 120, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}>
 			{WAVE.map((h, i) => (
-				<WaveBar key={i} i={i} h={h} clock={clock} level={level} color={ink} reduce={!!reduce} />
+				<WaveBar key={i} i={i} h={h} clock={clock} level={level} color={token(dark, "bar")} reduce={!!reduce} />
 			))}
 		</View>
 	);
@@ -75,9 +81,9 @@ function WaveBar({
 	const style = useAnimatedStyle(() => {
 		const idle = 0.35 + 0.65 * (0.5 - 0.5 * Math.cos(2 * Math.PI * (clock.value + i * STEP)));
 		const scale = level.value > 0.05 ? 0.35 + 0.65 * Math.min(1, level.value) : reduce ? 1 : idle;
-		return { height: h * scale };
+		return { transform: [{ scaleY: scale }] };
 	});
-	return <Animated.View style={[{ width: 6, borderRadius: 3, backgroundColor: color, opacity: i % 2 ? 0.4 : 1 }, style]} />;
+	return <Animated.View style={[{ width: 6, height: h, borderRadius: 3, backgroundColor: color, opacity: i % 2 ? 0.4 : 1 }, style]} />;
 }
 
 const BAND_H = 130;
@@ -128,10 +134,10 @@ export function PhotoCard({ uri }: { uri?: string }) {
 
 /** Offline: an icon and one short line, not an error. */
 export function OfflineLine({ text, testID }: { text: string; testID?: string }) {
-	const { ink } = usePalette();
+	const { muted } = usePalette();
 	return (
 		<View testID={testID} className="flex-row items-center gap-3 px-1">
-			<UiIcon name="offline" size={22} color={ink} />
+			<UiIcon name="offline" size={22} color={muted} />
 			<T v="meta" className="flex-1">
 				{text}
 			</T>

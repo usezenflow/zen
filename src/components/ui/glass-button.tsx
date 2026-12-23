@@ -7,6 +7,7 @@ import { Glass } from "@/components/ui/glass";
 import { Text } from "@/components/ui/text";
 import { tint, token } from "@/lib/palette/theme";
 import { useColorScheme } from "@/lib/useColorScheme";
+import { cn } from "@/lib/utils";
 
 /** Visible round control: 56px, the mockups' `.round`. */
 export const GLASS_SIZE = 56;
@@ -56,7 +57,7 @@ export function GlassButton({
 	small?: boolean;
 }) {
 	const { isDarkColorScheme } = useColorScheme();
-	const ink = destructive ? token(isDarkColorScheme, "destructive") : token(isDarkColorScheme, "foreground");
+	const ink = token(isDarkColorScheme, disabled ? "mutedForeground" : destructive ? "destructive" : "foreground");
 	const iconOnly = children == null;
 	const size = small ? GLASS_SMALL_SIZE : GLASS_SIZE;
 
@@ -74,25 +75,26 @@ export function GlassButton({
 				}}
 				hitSlop={(GLASS_HIT_SIZE - size) / 2}
 				className="active:scale-[0.96] active:opacity-70"
-				style={{ minWidth: size, minHeight: size, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.4 : undefined }}
+				style={{ minWidth: size, minHeight: size, alignItems: "center", justifyContent: "center" }}
 			>
 				<Glass
 					radius={size / 2}
+					tint={disabled ? token(isDarkColorScheme, "btn") : undefined}
 					style={[
-						destructive ? { borderColor: tint(UI[isDarkColorScheme ? "dark" : "light"].destructive, 0.4) } : null,
+						destructive && !disabled ? { borderColor: tint(UI[isDarkColorScheme ? "dark" : "light"].destructive, 0.4) } : null,
 						iconOnly
 							? { width: size, height: size, alignItems: "center", justifyContent: "center" }
-							: { height: size, minWidth: size, paddingHorizontal: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
+							: { minHeight: size, minWidth: size, paddingVertical: 8, paddingHorizontal: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
 					]}
 				>
-					{destructive ? (
+					{destructive && !disabled ? (
 						<View
 							pointerEvents="none"
 							style={[StyleSheet.absoluteFill, { borderRadius: size / 2, backgroundColor: token(isDarkColorScheme, "destructive"), opacity: 0.14 }]}
 						/>
 					) : null}
 					{Icon ? <Icon size={iconSize} color={ink} /> : null}
-					{iconOnly ? null : typeof children === "string" ? <Text className="text-[15px] font-semibold">{children}</Text> : children}
+					{iconOnly ? null : typeof children === "string" ? <Text className={cn("text-[15px] font-semibold", disabled && "text-muted-foreground")}>{children}</Text> : children}
 				</Glass>
 				{badge ? (
 					<View pointerEvents="none" style={{ position: "absolute", right: 15, top: 14 }}>
@@ -144,7 +146,8 @@ export function GlassSegmented<T extends string>({
 						}}
 						style={{
 							flex: 1,
-							height: 48,
+							minHeight: 48,
+							paddingVertical: 8,
 							borderRadius: 999,
 							alignItems: "center",
 							justifyContent: "center",

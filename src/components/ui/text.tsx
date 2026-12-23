@@ -65,35 +65,36 @@ function defined(style: StyleProp<TextStyle>) {
 	return Object.fromEntries(Object.entries(flat).filter(([, v]) => v !== undefined)) as TextStyle;
 }
 
+// Class strings are a small fixed set, so each is parsed once for the whole app, not once per text.
+const resolved = new Map<string, { merged: string; font: TextStyle }>();
+function resolveClasses(className?: string, textClass?: string) {
+	const key = `${className ?? ""}\n${textClass ?? ""}`;
+	let hit = resolved.get(key);
+	if (!hit) {
+		const merged = cn("text-base text-foreground web:select-text", stripFontWeightClass(textClass), stripFontWeightClass(className));
+		// The element's own weight wins over the one a button sets for its label.
+		const fontFamily = resolveGeistFontFamily(`${className ?? ""} ${textClass ?? ""}`);
+		// Readability scale (lib/type-scale.ts), applied as inline style because
+		// NativeWind can't compile a runtime-built class.
+		const { fontSize, lineHeight } = scaleType(merged);
+		hit = { merged, font: { fontFamily, fontSize, lineHeight, letterSpacing: trackingFor(fontSize, fontFamily, merged), fontVariant: ["tabular-nums"] } };
+		resolved.set(key, hit);
+	}
+	return hit;
+}
+
 const Text = React.forwardRef<TextRef, SlottableTextProps>(({ className, asChild = false, style, ...props }, ref) => {
 	const textClass = React.useContext(TextClassContext);
 	const sizeOverride = React.useContext(TextSizeContext);
 	const Component = asChild ? Slot.Text : RNText;
 
-	const classNameFont = React.useMemo(
-		// The element's own weight wins over the one a button sets for its label.
-		() => resolveGeistFontFamily(`${className ?? ""} ${textClass ?? ""}`),
-		[className, textClass],
-	);
-
-	const classNameWithoutFontWeight = React.useMemo(() => stripFontWeightClass(className), [className]);
-
-	const mergedClassName = cn("text-base text-foreground web:select-text", stripFontWeightClass(textClass), classNameWithoutFontWeight);
-	// Readability scale (lib/type-scale.ts), applied as inline style because
-	// NativeWind can't compile a runtime-built class.
-	const { fontSize, lineHeight } = React.useMemo(() => scaleType(mergedClassName), [mergedClassName]);
+	const { merged, font } = resolveClasses(className, textClass);
 
 	return (
 		<Component
-			className={mergedClassName}
+			className={merged}
 			style={[
-				{
-					fontFamily: classNameFont,
-					fontSize,
-					lineHeight,
-					letterSpacing: trackingFor(fontSize, classNameFont, mergedClassName),
-					fontVariant: ["tabular-nums"],
-				},
+				font,
 				sizeOverride,
 				defined(style),
 			]}

@@ -30,10 +30,10 @@ export function Chip({
 	return (
 		<View
 			testID={testID}
-			className="h-9 flex-row items-center self-start rounded-full px-3.5"
+			className="min-h-9 flex-row items-center self-start rounded-full px-3.5 py-1"
 			style={{ backgroundColor: token(dark, tone ? tone.fill : green ? "mint" : "btn") }}
 		>
-			<T size={15} w={tone ? "semibold" : "medium"} style={{ color: token(dark, tone ? tone.ink : green ? "mintForeground" : "foreground") }}>
+			<T v="meta" w={tone ? "semibold" : "medium"} className="shrink" style={{ color: token(dark, tone ? tone.ink : green ? "mintForeground" : "foreground") }}>
 				{children}
 			</T>
 		</View>
