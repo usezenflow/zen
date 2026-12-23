@@ -1,5 +1,14 @@
 # zen
 
+## 27.1.3
+
+### Patch Changes
+
+- Biểu tượng mới: cá trắng trên nền đen, không còn chìm trên màn hình tối
+- Thêm việc: câu bạn nhập nằm sẵn trong ô, sửa rồi gửi lại là lịch đổi theo
+- Buổi bạn tự sửa được giữ nguyên khi sửa câu nhập, có nút để theo lại nội dung nhập
+- Sửa hay bỏ một buổi của việc lặp lại thì lưu đúng như trên màn hình
+
 ## 27.1.2
 
 ### Patch Changes
