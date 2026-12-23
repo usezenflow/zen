@@ -274,14 +274,12 @@ export default function RootLayout() {
                   session is still loading every group is mounted (under the
                   splash), so the launch URL "/" resolves to a real screen
                   instead of a 404; the guards narrow once it's known. */}
-							<>
-								<Stack.Screen name="(app)" options={{ animation: "none" }} />
-								{/* Add from text: a pasted message becomes reviewed sessions. */}
-								{/* Spotlight overlay over the calendar: create. */}
-								<Stack.Screen name="create" options={{ presentation: "transparentModal", animation: "fade" }} />
-								{/* The inbox opens at once, as the other top bar screens do. */}
-								<Stack.Screen name="notifications" options={{ animation: "none" }} />
-							</>
+							<Stack.Screen name="(app)" options={{ animation: "none" }} />
+							{/* Add from text: a pasted message becomes reviewed sessions. */}
+							{/* Spotlight overlay over the calendar: create. */}
+							<Stack.Screen name="create" options={{ presentation: "transparentModal", animation: "fade" }} />
+							{/* The inbox opens at once, as the other top bar screens do. */}
+							<Stack.Screen name="notifications" options={{ animation: "none" }} />
 						</Stack>
 						<PushRegistrar />
 						<NotificationsSubscriber />
