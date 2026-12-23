@@ -27,7 +27,7 @@ Opened in [`store.ts:34`](../../src/lib/store.ts#L34). WAL mode.
 | `tasks` | `NluLearned.samples` | 1 to many | each sample keeps the `taskId` it was learned from, so re-teaching replaces instead of double counting |
 | `model` | `Model` | 1 to 1 | the JSON in `model.json` |
 | `kv` | `NluLearned` | 1 to 1 | the JSON in `kv['nlu.learn']` |
-| `kv['stats.queue']` | `rows` (D1) | many to many | queued rows are sent once a day; `UNIQUE(install, at, policy, arm, kind)` makes a resend harmless |
+| `kv['stats.queue']` | `rows` (D1) | many to many | queued rows are sent every 6 hours; `UNIQUE(install, at, policy, arm, kind)` makes a resend harmless |
 
 ## Inside the documents
 

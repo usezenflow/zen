@@ -131,5 +131,5 @@
 <path d="M690,591 L690,730" fill="none" stroke="#9aa0ab" stroke-width="1.6"/>
 <text x="698.0" y="609.0" class="card">N</text>
 <text x="698.0" y="720.0" class="card">N</text>
-<text x="690.0" y="664.5" class="rel">stats.queue rows, sent once a day</text>
+<text x="690.0" y="664.5" class="rel">stats.queue rows, sent every 6 hours</text>
 </svg>

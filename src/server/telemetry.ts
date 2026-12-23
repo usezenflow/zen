@@ -61,7 +61,7 @@ export function rowsOf(install: string, sessions: Session[], events: SessionEven
 
 export interface Kv { get(key: string): Promise<string | null>; set(key: string, value: string): Promise<void> }
 const INSTALL = "stats.install", OFF = "stats.optOut", SENT = "stats.sentUntil", LAST = "stats.lastFlush";
-const DAY_MS = 86400_000, BATCH = 500, POST_TIMEOUT_MS = 20_000;
+const FLUSH_MS = 6 * 3600_000, BATCH = 500, POST_TIMEOUT_MS = 20_000;
 
 export async function installId(kv: Kv): Promise<string> {
   let id = await kv.get(INSTALL);
@@ -75,7 +75,7 @@ export async function setOptOut(kv: Kv, off: boolean, now = Date.now()): Promise
   await kv.set(OFF, off ? "1" : "0");
 }
 
-/** Sends what happened since the last send, at most once a day. The mark moves only once every batch landed; the sink drops repeats. */
+/** Sends what happened since the last send, at most every 6 hours. The mark moves only once every batch landed; the sink drops repeats. */
 export function flushTelemetry(s: Server, kv: Kv, url: string, now = Date.now(), post: typeof fetch = fetch): Promise<number> {
   // One at a time: two first sends at launch would each make an install id.
   return (flying ??= flush(s, kv, url, now, post).finally(() => { flying = undefined; }));
@@ -84,7 +84,7 @@ let flying: Promise<number> | undefined;
 
 async function flush(s: Server, kv: Kv, url: string, now: number, post: typeof fetch): Promise<number> {
   if (!url || (await isOptedOut(kv))) return 0;
-  if (now - Number((await kv.get(LAST)) || 0) < DAY_MS) return 0;
+  if (now - Number((await kv.get(LAST)) || 0) < FLUSH_MS) return 0;
   const since = Number((await kv.get(SENT)) || 0);
   const [sessions, events] = await Promise.all([
     s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID } }),

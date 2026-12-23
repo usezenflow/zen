@@ -69,7 +69,7 @@
 <text x="774" y="233" class="cn">→ analytics.md</text>
 <line x1="774" y1="242" x2="1066" y2="242" stroke="#e6e3dc"/>
 <text x="774" y="260" class="fn">record</text><text x="874" y="260" class="fw">queue a row</text>
-<text x="774" y="278" class="fn">flush</text><text x="874" y="278" class="fw">send once a day</text>
+<text x="774" y="278" class="fn">flush</text><text x="874" y="278" class="fw">send every 6 hours</text>
 <rect x="40" y="366" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
 <text x="54" y="387" class="cf" fill="#4a5162">expo-notifications</text>
 <text x="54" y="405" class="cn">OS notifications</text>

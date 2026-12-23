@@ -15,7 +15,7 @@ defineBackgroundSync(async () => {
 	const s = await localServer();
 	await inBackground(s);
 	await pushWidgetsNow(); // keeps the widget timeline rolling without the app opened
-	await stats(s); // daily at most
+	await stats(s); // every 6 hours at most
 });
 
 /** The campus on app open and every return to the foreground; the background task every 15 minutes or so. */

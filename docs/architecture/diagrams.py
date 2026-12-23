@@ -663,7 +663,7 @@ draw_code("code-outputs.svg", "code · outputs", [
     [C(1, "apply · sync · store writes", [], "After every change and every sync", kind="ext")],
     [C(0, "lib/reminders.ts · nudges.ts", [("pushReminders", "next starts, learned lead"), ("learnedLead", "how early you open"), ("pushNudges", "overdue actions")], "Notifications"),
      C(1, "lib/widgets.ts", [("pushWidgets", "debounced push"), ("listenWidgets", "taps from widgets")], "Start here", core=True),
-     C(2, "lib/stats.ts", [("record", "queue a row"), ("flush", "send once a day")], "→ analytics.md")],
+     C(2, "lib/stats.ts", [("record", "queue a row"), ("flush", "send every 6 hours")], "→ analytics.md")],
     [C(0, "expo-notifications", [], "OS notifications", kind="ext"),
      C(1, "widgets/build.ts", [("widgetData", "per widget"), ("instants · slim", "timeline entries")], "What each widget shows"),
      C(2, "Stats sink", [], "Cloudflare", kind="ext")],
@@ -685,7 +685,7 @@ draw_code("code-analytics.svg", "code · analytics", [
      C(1, "lib/stats.ts", [("record", "queue a row, no text"), ("installId", "random, per install"), ("forget", "undo drops rows")], "Start here", core=True),
      C(2, "settings.tsx", [("setOptOut", "the stats switch")], "You can turn it off", kind="ext")],
     [C(0, "kv “stats.queue”", [], "Rows wait here", kind="ext"),
-     C(1, "lib/sync.ts · onForeground", [("stats.flush", "at most once a day")], "When rows leave")],
+     C(1, "lib/sync.ts · onForeground", [("stats.flush", "at most every 6 hours")], "When rows leave")],
     [C(0, "D1 · rows", [], "UNIQUE(install, at, policy, arm, kind)", kind="ext"),
      C(1, "sink/src/index.ts", [("POST /e", "≤ 1 MB, insert or ignore"), ("GET /stats", "cached 5 min"), ("GET /", "the dashboard")], "The Worker", core=True),
      C(2, "sink/src/core.ts", [("validateBatch · validateRow", "shape checks"), ("aggregate", "by policy, kind"), ("bootstrapCI", "error bars")], "Pure logic, tested")],
@@ -788,7 +788,7 @@ def draw_erd():
     parts += rel([(kv["x"] + kv["w"], y), (N["x"], y)], "1", "1", "nlu.learn")
     parts += rel([(t["x"] + 250, t["y"]), (t["x"] + 250, 80), (M["x"] + 270, 80), (M["x"] + 270, M["y"])], "1", "0..1", "placement of a task (placed{taskId})")
     parts += rel([(t["x"] + 290, t["y"]), (t["x"] + 290, 64), (W - 40, 64), (W - 40, N["y"] + 140), (N["x"] + N["w"], N["y"] + 140)], "1", "N", "NLU samples")
-    parts += rel([(kv["x"] + 250, kv["y"] + kv["h"]), (kv["x"] + 250, r["y"])], "N", "N", "stats.queue rows, sent once a day")
+    parts += rel([(kv["x"] + 250, kv["y"] + kv["h"]), (kv["x"] + 250, r["y"])], "N", "N", "stats.queue rows, sent every 6 hours")
     write("erd.svg", W, H, "zen · data (ERD)", parts)
 
 

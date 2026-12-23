@@ -56,7 +56,7 @@ How to read the diagrams: a koi-outlined box is a core part (start there), an in
 | 6 | Mobile app → Secure store | The optional campus login only (`src/lib/dlu/creds.ts`) |
 | 7 | Background sync → Mobile app | Wakes the same sync code the foreground runs |
 | 8 | Background sync → Calendars and LMS | HTTPS fetches |
-| 9 | Mobile app → Stats sink | Anonymous rows, at most once a day |
+| 9 | Mobile app → Stats sink | Anonymous rows, at most every 6 hours |
 | 10 | Stats sink → Stats DB | Inserts into D1 |
 
 There is no backend for user data and no login. Decision: [ADR-0001](../adr/0001-local-first.md).

@@ -34,7 +34,7 @@ it("a split task counts as one task made", async () => {
   expect(rowsOf("install-1234", await s.prisma.session.findMany(), [], 0).filter((r) => r.e === "created")).toHaveLength(1);
 });
 
-it("flushes once a day, keeps the mark on failure, and sends nothing when opted out", async () => {
+it("flushes every 6 hours, keeps the mark on failure, and sends nothing when opted out", async () => {
   await aTask("Gym");
   const store = kv(), bodies: unknown[][] = [];
   const ok = (async (_: string, init: RequestInit) => { bodies.push(JSON.parse(String(init.body))); return new Response("{}"); }) as typeof fetch;
@@ -43,10 +43,13 @@ it("flushes once a day, keeps the mark on failure, and sends nothing when opted 
   expect(await flushTelemetry(s, store, "https://sink.test", now, down)).toBe(0);
   expect(store.m.get("stats.sentUntil")).toBeUndefined();
   expect(await flushTelemetry(s, store, "https://sink.test", now, ok)).toBeGreaterThan(0);
-  expect(await flushTelemetry(s, store, "https://sink.test", now + 3600_000, ok)).toBe(0); // same day
+  expect(await flushTelemetry(s, store, "https://sink.test", now + 5 * 3600_000, ok)).toBe(0); // under 6 hours: no send
+  await aTask("Báo cáo", 24 * 7);
+  await s.prisma.session.updateMany({ where: { title: "Báo cáo" }, data: { createdAt: new Date(now + 5 * 3600_000) } });
+  expect(await flushTelemetry(s, store, "https://sink.test", now + 6 * 3600_000, ok)).toBeGreaterThan(0);
   store.m.set("stats.optOut", "1");
   expect(await flushTelemetry(s, store, "https://sink.test", now + 2 * 86400_000, ok)).toBe(0);
-  expect(bodies).toHaveLength(1);
+  expect(bodies).toHaveLength(2);
 });
 
 const sink = () => {

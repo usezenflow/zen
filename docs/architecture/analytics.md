@@ -7,7 +7,7 @@ zen measures whether its plans work, the same way zenflow does, without learning
 | # | From → to | What flows |
 | --- | --- | --- |
 | 1 | Session events → rows | `src/server/telemetry.ts` `rowsOf`: one `created` per task, then `kept`, `moved`, `system_move`, `done`, `deleted`, `edited` |
-| 2 | Phone → Worker | `POST /v`, batches of 500, at most once a day, from app open and the background task. The cursor `stats.sentUntil` moves only when every batch lands |
+| 2 | Phone → Worker | `POST /v`, batches of 500, at most every 6 hours, from app open and the background task. The cursor `stats.sentUntil` moves only when every batch lands |
 | 3 | Worker → D1 `events` | Each row passes `validateEv`, then `INSERT OR IGNORE`, so a resent batch never double counts |
 | 4 | D1 → `/metrics` | zenflow's v9 measures, cached 5 minutes |
 | 5 | `/metrics` → `/` | The dashboard page |

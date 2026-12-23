@@ -9,7 +9,7 @@ Read `.claude/contract.md` first.
 
 owns: `src/server/telemetry.ts`, `sink/**`
 
-You own what leaves the phone and how it is measured. The phone sends counts and times from its SessionEvent rows, at most daily. The worker in `sink/` validates each row against a whitelist, stores it in D1, and serves `/metrics` and its page. Measures follow zenflow's `services/bandit/evalx/metrics.py`, per install, then a mean with a bootstrap CI.
+You own what leaves the phone and how it is measured. The phone sends counts and times from its SessionEvent rows, at most every 6 hours. The worker in `sink/` validates each row against a whitelist, stores it in D1, and serves `/metrics` and its page. Measures follow zenflow's `services/bandit/evalx/metrics.py`, per install, then a mean with a bootstrap CI.
 
 ## Rules
 - No text the student wrote leaves the phone. A new field is a number, a time or an enum, and `validateEv` gets its rule in the same change.

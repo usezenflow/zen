@@ -29,7 +29,7 @@ No account. No sign-up. No cloud brain reading your life.
 
 **🎙️ Capture in a breath.** Hold to speak, type, share from any app, or point the camera at a notice or a schedule. Widgets on your home and lock screen show what's next and let you check it off without opening the app.
 
-**🔒 Private by construction.** Understanding and planning run on your phone. Nothing you write ever leaves it. Once a day zen sends anonymous counts and times (a task made, kept, moved or done), never a title or a note. One switch in Settings stops it.
+**🔒 Private by construction.** Understanding and planning run on your phone. Nothing you write ever leaves it. Up to four times a day zen sends anonymous counts and times (a task made, kept, moved or done), never a title or a note. One switch in Settings stops it.
 
 **🤝 Honest.** zen tells you what it did and why: *"moved to 21:00 because your afternoon filled up."* It never pretends.
 
