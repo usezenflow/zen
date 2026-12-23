@@ -130,7 +130,27 @@ function pieceTask(raw: string, ref: ReaderWC): ReaderItem | undefined {
 /** "Bước 2 làm đề", "Buổi 2", "Day 2" lines: a run of them is a numbered list, but repair joins such lines, so they read as "2." (same length). */
 const LIST_MARK = /^([ \t]*)(?:bước|buổi|day)[ \t]+(\d{1,2})[ \t]+/gimu;
 
+/** "nhắc trước 1 tiếng", "nhắc tôi trước 30 phút và 10 phút", folded. "trước 5h" is a clock, so hours need "tiếng". */
+const REMIND_AMOUNT = "(\\d{1,3}|nua|mot|hai|ba)\\s*(phut|p|tieng|ngay)";
+const REMIND = new RegExp(`[,;]?\\s*(?<![a-z])(?:nhac(?: nho)?|bao)(?: (?:toi|minh|em|tui))? truoc ${REMIND_AMOUNT}(?:\\s*(?:va|,)\\s*${REMIND_AMOUNT})?(?![a-z\\d])(?!\\s*(?:ruoi|\\d))`);
+const remindMin = (n: string, unit: string) => (n === "nua" ? 0.5 : (["mot", "hai", "ba"].indexOf(n) + 1 || +n)) * (unit === "ngay" ? 1440 : unit === "tieng" ? 60 : 1);
+
 export function read(raw: string, opts: ReadOpts): ReaderResult {
+  // a reminder is set on the item said before it (the first when it leads); blanked, so it is no length, title or task and offsets hold
+  const f = opts.source === "typed" || opts.source === "voice" ? fold(raw) : undefined;
+  const rem = f && REMIND.exec(f.text);
+  if (f && rem) {
+    const from = f.map[rem.index], to = f.map[rem.index + rem[0].length] ?? raw.length;
+    const rest = raw.slice(0, from) + " ".repeat(to - from) + raw.slice(to);
+    if (rest.trim()) {
+      const res = read(rest, opts);
+      const own = res.items.filter((it) => !it.prep);
+      const at = (it: ReaderItem) => rest.indexOf(it.evidence);
+      const it = own.filter((x) => at(x) >= 0 && at(x) < from).sort((a, b) => at(b) - at(a))[0] ?? own[0];
+      if (it) it.reminderMinutes = [...new Set([remindMin(rem[1], rem[2]), ...(rem[3] ? [remindMin(rem[3], rem[4])] : [])])];
+      return res;
+    }
+  }
   const marked = [...raw.matchAll(LIST_MARK)].length >= 2 ? raw.replace(LIST_MARK, (m, _sp, n) => " ".repeat(m.length - n.length - 2) + `${n}. `) : raw;
   const rep = repair(marked, opts.source);
   const rej = opts.rejected ?? rejectedSet(opts.learned);

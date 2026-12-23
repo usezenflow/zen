@@ -335,7 +335,13 @@ const RULES: Rule[] = [
   [
     "mask",
     /\b\d[\d.,]*\s*(?:usd|dong|vnd|trieu|tr|k)(?![a-z])/g,
-    () => ({ k: "mask" }),
+    // "ngày 28 đóng tiền trọ": only "đồng" is money, and unmarked "dong" only after a sum of three digits
+    (m, raw, f) => {
+      if (!m[0].endsWith("dong")) return { k: "mask" };
+      const end = f.map[m.index + m[0].length - 1] + 1;
+      const word = raw.slice(end - 4, end).normalize("NFC").toLowerCase();
+      return word === "đồng" || (word === "dong" && m[0].replace(/\D/g, "").length > 2) ? { k: "mask" } : null;
+    },
   ],
   // a grade "8/10" only with a grade word or a decimal: a bare "1/10" is a date
   [
@@ -380,6 +386,12 @@ const RULES: Rule[] = [
       if (/^(?:sang|toi)\s/.test(m[0]) && (!m.index || /\d(?::\d{2}|[hg]\d{0,2})?\s*$/.test(m.input.slice(0, m.index)))) return null;
       return { k: "place", text: code.toUpperCase(), code: true };
     },
+  ],
+  // "phòng A24.1", "P.A24": the code is the place and the room word goes with it; "dọn phòng A24.1" keeps its chore
+  [
+    "place",
+    /(?<![a-z\d])(?<!(?:don|quet|lau|thue|dat|tim|doi|tra|sua|son|trang tri|sap xep|ve sinh)\s+)(?:phong\s+[a-z]\d{1,3}\.\d{1,3}|p\.?\s*[a-z]\d{2,3}(?:\.\d{1,3})?)(?![a-z\d.])/g,
+    (m) => ({ k: "place", text: /[a-z]\d+(?:\.\d+)?$/.exec(m[0])![0].toUpperCase(), code: true }),
   ],
   // campus places before any clock or date can claim their numbers: "tòa B", "nhà A24.1", "tầng 3", "phòng 302 nhà A"
   [
@@ -532,7 +544,7 @@ const RULES: Rule[] = [
   // makes it a clock ("lúc 1h30p", "3h15p chiều")
   [
     "dur",
-    /(?<![\d.,:a-z])(?<!(?:luc|vao|tu|den|toi|truoc|sau|han|hen|bat dau|khoang)\s+)(\d{1,2})\s*(?:tieng|h)\s*(\d{1,2})\s*(?:phut|p)(?![a-z])(?!\s*(?:sang|trua|chieu|toi|dem|khuya)(?![a-z]))/g,
+    /(?<![\d.,:a-z])(?<!(?:luc|vao|tu|den|toi|truoc|sau|han|hen|bat dau|khoang)\s+)(\d{1,2})\s*(?:tieng|h)\s*(\d{1,2})\s*(?:phut|p(?!\.?\s*[a-z]\d))(?![a-z])(?:(?<=tieng\s*\d{1,2}\s*[a-z]+)|(?!\s*(?:sang|trua|chieu|toi|dem|khuya)(?![a-z])))/g,
     (m) => {
       const min = +m[1] * 60 + +m[2];
       return min ? { k: "dur", min: Math.min(MAX_TASK_MINUTES, saidMin(min)) } : null;
@@ -924,7 +936,8 @@ const RULES: Rule[] = [
   [
     "date",
     /(?<!\d\s*)(?<![a-z\d])nam\s+(?:sau|toi)(?!\s+nua)(?![a-z])/g,
-    () => ({ k: "span", key: "nam_sau" }),
+    // "gặp thầy Nam sau giờ học": a capital mid-sentence is a name
+    (m, raw, f) => (m.index && raw.slice(f.map[m.index], f.map[m.index] + 3) === "Nam" ? null : { k: "span", key: "nam_sau" }),
   ],
   // "đi Đà Lạt tháng 12", "vào tháng 12": the whole month; "báo cáo tháng 12", "lương tháng 11" name the document, a day or count beside it is read elsewhere
   [
@@ -1126,7 +1139,7 @@ const RULES: Rule[] = [
   ],
   [
     "time",
-    /(?<![\d./a-z])(?:(?:dung|khoang|tam)\s+)?(\d{1,2})\s*(?:gio(?:\s+(\d{1,2})(?!\d)(?!\s*thang\s*\d)(?!\s*(?:tieng|buoi|lan)(?![a-z]))(?!(?<=\s\d)\s*(?:tuan|ngay|thang)\s+(?:nua|toi|sau|truoc)(?![a-z])))?(?:\s+phut)?|h(?:(\d{2})(?:\s*(?:phut|p)(?![a-z]))?)?(?![a-z])|g(\d{2})?(?![a-z\d])|:(\d{2})(?!\d)|\.(00|15|30|45)(?![\d./]))(?:\s*(am|pm)(?![a-z]))?(?:\s*(sang|trua|chieu|toi|dem|khuya)(?![a-z])(?!\s*\d{1,2}\s*(?:h|g|gio|:\d)))?/g,
+    /(?<![\d./a-z])(?:(?:dung|khoang|tam)\s+)?(\d{1,2})\s*(?:gio(?:\s+(\d{1,2})(?!\d)(?!\s*thang\s*\d)(?!\s*(?:tieng|buoi|lan)(?![a-z]))(?!(?<=\s\d)\s*(?:tuan|ngay|thang)\s+(?:nua|toi|sau|truoc)(?![a-z])))?(?:\s+phut)?|h(?:(\d{2})(?:\s*(?:phut|p(?!\.?\s*[a-z]\d))(?![a-z]))?)?(?![a-z])|g(\d{2})?(?![a-z\d])|:(\d{2})(?!\d)|\.(00|15|30|45)(?![\d./]))(?:\s*(am|pm)(?![a-z]))?(?:\s*(sang|trua|chieu|toi|dem|khuya)(?![a-z])(?!\s*\d{1,2}\s*(?:h|g|gio|:\d)))?/g,
     (m) => {
       // "09.00": a dotted clock only with minutes no month can be, so "9.11" stays a date
       const mi = +(m[2] ?? m[3] ?? m[4] ?? m[5] ?? m[6] ?? 0);
@@ -1494,8 +1507,8 @@ export function findMentions(raw: string): Found[] {
         // a room code is its own text, the verb before it is only the span
         let text = v.k === "place" && v.code ? v.text : raw.slice(f.map[from], end).trim();
         // a link keeps its case and digits
-        if (/\b[a-z]{1,3}\d/i.test(text) && !/^https?:/i.test(text))
-          text = text.toUpperCase();
+        if (!/^https?:/i.test(text))
+          text = text.replace(/(?<![\p{L}\d])[a-z]{1,3}\d[a-z\d.]*/giu, (code) => code.toUpperCase());
         out.push({ kind, start, end, v: { ...v, text } });
         continue;
       }
@@ -1512,7 +1525,8 @@ export function mentionsOf(raw: string): ReaderMention[] {
     if (x.kind === "mask" || x.kind === "recur") continue;
     out.push({
       kind: x.kind === "period" ? "time" : x.kind,
-      start: x.start,
+      // "phòng B1.201": the code is underlined, not the room word
+      start: x.v.k === "place" && x.v.code && /^ph/i.test(raw.slice(x.start, x.end)) ? x.end - x.v.text.length : x.start,
       end: x.end,
     });
   }

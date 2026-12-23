@@ -22,8 +22,8 @@ function sub(
   re: RegExp,
   rep: (m: RegExpExecArray) => string,
 ): Repaired {
-  const ms = [...src.text.matchAll(re)];
-  if (!ms.length) return src;
+  if (src.text.search(re) < 0) return src; // matchAll copies the regex, and most rules match nothing
+  const ms = src.text.matchAll(re);
   let text = "";
   const map: number[] = [];
   let last = 0;
@@ -658,6 +658,7 @@ function nearCue(f: string): string | undefined {
 }
 
 const TYPO_KEEP = new Set([
+  "jan", // "jan 5" is a date, not "hạn 5"
   "app",
   "test",
   "add",
@@ -867,6 +868,17 @@ function repeats(): [RegExp, (m: RegExpExecArray) => string][] {
   const EN = `(${Object.keys(EN_DAY).join("|")})s?`;
   const re = (s: string) => new RegExp(s, "giu");
   REPEATS = [
+    // "2 lần mỗi ngày", "3 lần/ngày": times a day, not a count of days
+    [re(`${L}${NUM}\\s+${P("lần")}\\s*(?:\\/|${P("một")}|${P("mỗi")}|${P("trên")}|1)\\s*${P("ngày")}${R}(?!\\s+\\d)`), (m) => `ngày ${numOf(m[1])} lần`],
+    // "trong 3 ngày tới": due by the end of the third day
+    [re(`${L}${P("trong")}\\s+(?:${P("vòng")}\\s+)?${NUM}\\s+${P("ngày")}\\s+(?:tới|toi)${R}`), (m) => (/mỗi|hàng|hằng/iu.test(m.input) ? m[0] : `trước ${numOf(m[1])} ngày nữa`)],
+    // "2 tuần sau nộp đồ án": a count from today; "bài 2 tuần sau" and "3 ngày sau Tết" are not
+    [re(`(?<=^\\s*|[,.;\\n]\\s*)${NUM}\\s+(ngày|tuần|tháng)\\s+sau(?=\\s+\\p{L})(?!\\s+(?:khi|đó|nữa|tết|noel|lễ|giáng|ngày|hạn|buổi)${R})`), (m) => `${numOf(m[1])} ${m[2]} nữa`],
+    // "tối 2 4 6", "mỗi tối 246": weekdays with no "thứ"
+    [re(`${L}(sáng|trưa|chiều|tối|đêm)\\s+(?:([2-7])[\\s,]+([2-7])[\\s,]+([2-7])|(2)(4)(6)|(3)(5)(7))(?![\\d:/.]|\\s*(?:h|g|giờ|tiếng)${R})`), (m) => {
+      const d = m.slice(2).filter(Boolean);
+      return +d[0] < +d[1] && +d[1] < +d[2] ? `${m[1]} thứ ${d.join(", ")}` : m[0];
+    }],
     // "mỗi sáng cuối tuần", "các buổi sáng cuối tuần", "sáng cuối tuần nào cũng", "sáng cuối tuần hàng tuần": weekend mornings, not every morning
     [
       re(`${L}(?:(?:${P("mỗi")}|${P("hàng")}|${P("hằng")}|${P("các")})\\s+(?:${P("buổi")}\\s+)?(${PART})\\s*,?\\s+${P("cuối tuần")}|(?:${P("vào")}\\s+)?(?:${P("buổi")}\\s+)?(${PART})\\s+${P("cuối tuần")}\\s+(?:${P("nào")}\\s+${P("cũng")}|(?:${P("hàng")}|${P("mỗi")}|${P("hằng")})\\s+${P("tuần")}))${R}`),
@@ -1055,6 +1067,17 @@ const EN_ORD_RE = Object.keys(EN_ORD).join("|");
 
 /** English clocks and day words, as the digits the clock and date rules read: "five thirty pm", "half past nine", "twenty first of November". */
 const ENGLISH_NUMBERS: [RegExp, (m: RegExpExecArray) => string][] = [
+  // "2-4pm", "from 2 to 4pm", "9-11am": the first clock takes its own am or pm, so "2-4" is not 2 April; "11-1pm" starts in the morning
+  [
+    /(?<![\p{L}\d/.:-])(?:from\s+)?(\d{1,2})(:\d{2})?\s*(?:-|–|to|until)\s*(\d{1,2})(:\d{2})?\s*(am|pm)(?![\p{L}\d])/giu,
+    (m) => {
+      const [a, b] = [+m[1], +m[3]];
+      if (!a || !b || a > 12 || b > 12) return m[0];
+      const end = m[5].toLowerCase();
+      const start = a % 12 <= b % 12 ? end : end === "pm" ? "am" : "pm";
+      return `${a}${m[2] ?? ""}${start}-${b}${m[4] ?? ""}${end}`;
+    },
+  ],
   [
     new RegExp(`(?<![a-z])half past (${EN_HOUR_RE})(?![a-z])`, "gi"),
     (m) => `${EN_HOUR[m[1].toLowerCase()]}:30`,

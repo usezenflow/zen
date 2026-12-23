@@ -215,7 +215,7 @@ const MODAL = /\b(bat buoc|phai|vui long|de nghi|can|han chot|luu y)\b/;
 const DUE =
   /\b(truoc|han|deadline|dl|ddl|den het|chot|cham nhat|muon nhat|tre nhat|kip|trc|het(?=\s+(?:hom|ngay|mai|mot|thu|chu|cn|t[2-7]|tuan|thang|nam|\d|noel|tet|giang sinh|le))|(?<!ngay\s)trong\s+tuan|hoan thanh|hoan thien|by|before|due)\b/;
 const ASSIGN =
-  /\b(bai\s*tap|bt|btl|bai\s*tap\s*lon|(?<!phong\s+)lab|bai\s*lab|assignment|asm|homework|hw|tieu\s*luan|tl|do\s*an|khoa\s*luan|kltn|datn)\b|(?:\b(?:bao\s*cao|bc)\s+(?:mon|hoc\s*phan|lab|thuc\s*tap)\b)|(?:\b(?:nop|submit)\s+(?:bai|bai\s*tap|bt|lab|bao\s*cao|bc|slide|do\s*an|tieu\s*luan|khoa\s*luan|kltn|form|ho\s*so|don)\b)|(?:\b(?:lam|viet)\s+(?:bai\s*tap|bt|lab|bc\s+mon|bao\s*cao\s+mon|tieu\s*luan|do\s*an|khoa\s*luan|kltn)\b)|(?:\b(?:gui|hoan\s*thien)\s+(?:bao\s*cao|bc)\b.*?\bgv(?:pb|hd)?\b)|(?:\b(?:bao\s*cao|bc)\s+(?!toan\s+(?:van|bo|dien|cuc)\b)(?:vat\s*ly|toan|hoa|tin|sinh|su|dia|van|triet|kinh\s*te|web|csdl|mang|cntt)\b)|(?:\b(?:dien\s+(?:vao\s+)?form|nop\s+form)\b)|(?:\ble\s*phi\b)/i;
+  /\b(bai\s*tap|bt|btl|bai\s*tap\s*lon|(?<!phong\s+|\b(?:hop|gap)\s+(?:nhom\s+)?)lab|bai\s*lab|assignment|asm|homework|hw|tieu\s*luan|tl|do\s*an|khoa\s*luan|kltn|datn)\b|(?:\b(?:bao\s*cao|bc)\s+(?:mon|hoc\s*phan|lab|thuc\s*tap)\b)|(?:\b(?:nop|submit)\s+(?:bai|bai\s*tap|bt|lab|bao\s*cao|bc|slide|do\s*an|tieu\s*luan|khoa\s*luan|kltn|form|ho\s*so|don)\b)|(?:\b(?:lam|viet)\s+(?:bai\s*tap|bt|lab|bc\s+mon|bao\s*cao\s+mon|tieu\s*luan|do\s*an|khoa\s*luan|kltn)\b)|(?:\b(?:gui|hoan\s*thien)\s+(?:bao\s*cao|bc)\b.*?\bgv(?:pb|hd)?\b)|(?:\b(?:bao\s*cao|bc)\s+(?!toan\s+(?:van|bo|dien|cuc)\b)(?:vat\s*ly|toan|hoa|tin|sinh|su|dia|van|triet|kinh\s*te|web|csdl|mang|cntt)\b)|(?:\b(?:dien\s+(?:vao\s+)?form|nop\s+form)\b)|(?:\ble\s*phi\b)/i;
 // "kiểm tra" is an exam only with a course, a part-term, a period or a number ("kiểm tra lại app" is a task)
 const EXAM =
   /(?<!\bsieu\s)\b(thi(?!\s+(?:truong|xa|tran|luc|giac|hieu|nghiem|hanh)\b)|ktra|van dap|trac nghiem)\b|\bkiem tra\b(?=.*\b(mon|giua ky|cuoi ky|phut|tiet)\b|.*\d)|\d.*\bkiem tra\b/;
@@ -2789,6 +2789,8 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
       !timeFound &&
       dayNo(range.to.wc) > dayNo(range.from.wc) &&
       !assign &&
+      // "từ giờ đến thứ 6 học xong chương 4": study to do by then, not days taken
+      !(type === "PLAN" && /^(?:hoc|doc|on)\b|\bxong\b/.test(fold(title).text)) &&
       (type === "BUSY" ||
         (type === "PLAN" &&
           !due &&

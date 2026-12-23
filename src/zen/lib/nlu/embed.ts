@@ -1,6 +1,6 @@
 // A title as a small static embedding: accent-folded words matched to distilled teacher vectors (longest phrase first),
 // unknown words through a char-trigram table, SIF-weighted sum, L2-normalised. Model: ./model/embed.json (built by
-// scripts/embed). Pure TS, no model runtime: the tables are int8 and decoded once on first use.
+// scripts/embed). Pure TS, no model runtime: the int8 vectors are decoded a row at a time, as words ask for them.
 import { fold } from "./reader/fold";
 import model from "./model/embed.json";
 
@@ -10,10 +10,8 @@ const MAX_SPAN = 3;
 
 interface Tables {
   index: Map<string, number>;
-  rows: Int8Array;
   rowScale: Float32Array;
   weight: Float32Array;
-  tri: Int8Array;
   triScale: Float32Array;
 }
 
@@ -24,12 +22,18 @@ const B64 = new Uint8Array(128);
 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".split("").forEach((c, i) => (B64[c.charCodeAt(0)] = i));
 const bytes = (b64: string): Uint8Array => {
   const out = new Uint8Array((b64.length / 4) * 3 - (b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0));
-  for (let i = 0, o = 0; o < out.length; i += 4) {
+  // Writes past the end of a typed array are ignored, so the padding needs no check.
+  for (let i = 0, o = 0; o < out.length; i += 4, o += 3) {
     const n = (B64[b64.charCodeAt(i)] << 18) | (B64[b64.charCodeAt(i + 1)] << 12) | (B64[b64.charCodeAt(i + 2)] << 6) | B64[b64.charCodeAt(i + 3)];
-    for (let k = 0; k < 3 && o < out.length; k++) out[o++] = (n >> (16 - 8 * k)) & 0xff;
+    out[o] = n >> 16;
+    out[o + 1] = n >> 8;
+    out[o + 2] = n;
   }
   return out;
 };
+/** Row `i` of a base64 int8 table. DIM is a multiple of 3, so a row is a whole run of characters; decoding all 2.6 MB held up the phone's first read. */
+const CHARS = (DIM / 3) * 4;
+const rowOf = (b64: string, i: number): Int8Array => new Int8Array(bytes(b64.slice(i * CHARS, (i + 1) * CHARS)).buffer);
 const floats = (b64: string): Float32Array => new Float32Array(bytes(b64).buffer);
 
 function load(): Tables {
@@ -40,10 +44,8 @@ function load(): Tables {
   for (let i = 0; i < codes.length; i++) weight[i] = 2 ** (-codes[i] / 16);
   return {
     index,
-    rows: new Int8Array(bytes(model.q).buffer),
     rowScale: floats(model.s),
     weight,
-    tri: new Int8Array(bytes(model.t).buffer),
     triScale: floats(model.ts),
   };
 }
@@ -60,8 +62,8 @@ function addTrigrams(out: Float32Array, word: string, t: Tables): void {
   const p = `^${word}$`;
   const n = p.length - 2;
   for (let i = 0; i < n; i++) {
-    const row = bucket(p.slice(i, i + 3)) * DIM;
-    for (let j = 0; j < DIM; j++) out[j] += (t.tri[row + j] * t.triScale[j]) / n;
+    const row = rowOf(model.t, bucket(p.slice(i, i + 3)));
+    for (let j = 0; j < DIM; j++) out[j] += (row[j] * t.triScale[j]) / n;
   }
 }
 
@@ -94,7 +96,8 @@ export function embed(title: string): Float32Array {
     }
     if (row >= 0) {
       const w = t.weight[row];
-      for (let j = 0; j < DIM; j++) out[j] += w * t.rows[row * DIM + j] * t.rowScale[j];
+      const vec = rowOf(model.q, row);
+      for (let j = 0; j < DIM; j++) out[j] += w * vec[j] * t.rowScale[j];
     } else {
       addTrigrams(out, ws[i], t);
       span = 1;

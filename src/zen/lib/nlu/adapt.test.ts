@@ -120,7 +120,7 @@ describe("readNotes (1.13)", () => {
   });
   it("lists a repair the reader made", () => {
     const text = "nộp bài đét lai thứ 6";
-    expect(readNotes(text, readFull(text, now, "voice")).sub).toBe("“đét lai” → deadline");
+    expect(readNotes(text, readFull(text, now, "voice")).sub).toBe("“đét lai” thành deadline");
   });
   it("lists a dropped clause with its reason, and says nothing when there is nothing to say", () => {
     const r = { items: [], dropped: [{ quote: "nếu rảnh", reason: "optional" as const }], mentions: [], repairs: [] };
