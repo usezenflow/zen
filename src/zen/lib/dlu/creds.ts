@@ -28,7 +28,9 @@ export const clearCreds = () => SecureStore.deleteItemAsync(KEY);
 export async function loadCreds(): Promise<Creds | null> {
   const raw = await SecureStore.getItemAsync(KEY);
   if (!raw) return null;
-  return JSON.parse(raw) as Creds; // a blank LMS password stays blank: no falling back to the portal one
+  const c = JSON.parse(raw) as Creds; // a blank LMS password stays blank: no falling back to the portal one
+  // The key belongs to the build, not the login: a saved blank or rotated one must not outlive an update.
+  return { ...c, portalApiKey: process.env.EXPO_PUBLIC_DLU_API_KEY || c.portalApiKey };
 }
 
 /** Each account has its own password; a blank one means that source is not connected. */
