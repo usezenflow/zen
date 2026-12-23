@@ -1,5 +1,13 @@
 # zen
 
+## 27.1.1
+
+### Patch Changes
+
+- Bấm nút máy ảnh để chụp ảnh mới hoặc chọn ảnh có sẵn trong máy
+- Đóng máy ảnh hay thư viện thì quay lại bước chọn ảnh, không còn thoát ra ngoài
+- Đọc ảnh bị lỗi thì chọn được ảnh khác ngay
+
 ## 27.1.0
 
 ### Minor Changes
