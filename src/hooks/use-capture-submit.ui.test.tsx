@@ -15,6 +15,7 @@ jest.mock("@/hooks/use-ask-conflict", () => ({ useAskConflict: () => jest.fn() }
 jest.mock("@/lib/palette/palette-disk", () => ({ paletteDisk: { load: () => ({ titles: {} }), save: () => {} } }));
 
 it("shows the reading state before it reads, and reads once for two taps", async () => {
+	jest.useFakeTimers(); // a clock that only moves when told: a slow machine must not pass the frame early
 	const { result, unmount } = await renderHook(() => useCaptureSubmit({ tz: "Asia/Saigon", setTyping: () => {} }));
 	await act(async () => {
 		void result.current.submit("hoc toan");
