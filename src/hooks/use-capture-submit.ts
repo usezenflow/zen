@@ -1,15 +1,17 @@
 import { zonedDate, zonedNow, zonedWallClockToUtc } from "@/core";
-import { AGENT_TEXT_MAX, type CreateSessionInput, MAX_SITTINGS, type ReaderItem, type ReaderResult, type SessionPreview } from "@/shared";
+import { AGENT_TEXT_MAX, type EditFields, type CreateSessionInput, MAX_SITTINGS, type ReaderItem, type ReaderResult, type SessionPreview } from "@/shared";
 import { isAxiosError } from "axios";
 import * as Haptics from "expo-haptics";
 import { type Href, useRouter } from "expo-router";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import type { BulkCreateItem, BulkCreateItemResult } from "@/api/bulk";
-import { readText } from "@/api/nlu";
+import { editText, readText } from "@/api/nlu";
 import { bulkCreateSessions, createSession, listSessionSuggestions, previewSession, previewSessionsBatch, removeBulk, toCreateInput } from "@/api/tasks";
 import { useToast } from "@/components/ui/toast";
 import { useAskConflict } from "@/hooks/use-ask-conflict";
 import { useUserStore } from "@/hooks/use-user-store";
+import type { EditMsg } from "@/hooks/use-edit-state";
+import { editItem, wordsOf } from "@/lib/capture/edit-item";
 import { placedOf } from "@/lib/capture/result";
 import { hm } from "@/lib/day-label";
 import { selectOffline, useConnectivity } from "@/lib/connectivity";
@@ -18,6 +20,7 @@ import { deadlineOf, fixedStartOf, notBeforeOf, type Understood } from "@/lib/ex
 import { fallbackText } from "@/lib/fallback-toast";
 import { format, t, weekdayShort } from "@/lib/i18n";
 import { reportError } from "@/lib/palette/errors";
+import type { SeriesWords } from "@/lib/series";
 import { emptyState, medianMinutes, merge, type PaletteState, record, seed } from "@/lib/palette/history";
 import { buildItems, bulkInChunks, fixedTypeOf, type Line, sittingsOf } from "@/lib/palette/items";
 import { paletteDisk } from "@/lib/palette/palette-disk";
@@ -76,6 +79,12 @@ export interface CaptureSubmit {
 	setOutcome: (outcome: Outcome) => void;
 	sent: RefObject<{ text: string; via?: Via }>;
 	submit: (raw: string, via?: Via) => Promise<unknown>;
+	/** Reads `line` as a change to the item waiting to be confirmed; "" when it was taken. A line it cannot take leaves the plan as it is. */
+	edit: (line: string, via: "typed" | "voice") => Promise<EditMsg>;
+	/** The same change from a control: its repeat, time or length. */
+	change: (words: Partial<SeriesWords>, fields?: EditFields) => Promise<EditMsg>;
+	/** Sends what failed again: the edited plan when there is one, else the words. */
+	retry: () => void;
 	confirmAll: (chosen: ReaderItem[], at?: Date) => void;
 	confirmOne: (landing?: Landing) => void;
 	/** Where the server would put each sitting of `item` around the `held` ones, clear of `taken`; nothing is written. */
@@ -347,6 +356,8 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 
 	// The server reads the text. Offline, it waits in the box and goes out when the network is back.
 	const reading = useRef(false);
+	// The plan last sent to be saved, so a failed save goes back to it with its edits.
+	const tried = useRef<Confirm | null>(null);
 	const submit = async (raw: string, via?: Via) => {
 		const body = squash(raw);
 		// The ref: two taps in one frame both see `busy` unset.
@@ -356,6 +367,7 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		setOutcome(null);
 		setDraft(body);
 		sent.current = { text: body, via };
+		tried.current = null;
 		if (offline) return setHeld(true);
 		setHeld(false);
 		setBusy("reading");
@@ -432,6 +444,44 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		setConfirm({ item: items[0], slots, words, at: previewAt });
 	};
 
+	/** Previews the confirmed item as `make` changes it; the old plan stays until the new one has room. */
+	const remake = async (make: (c: Confirm, days: string[], now: Date) => Promise<ReaderItem | null | "unclear">): Promise<EditMsg> => {
+		if (!confirm || busy || reading.current) return "";
+		if (offline) return "offline";
+		reading.current = true;
+		setBusy("reading");
+		try {
+			await painted();
+			const at = new Date();
+			const days = [...new Set(confirm.slots.map((s) => format(s.start, "yyyy-MM-dd")))].sort();
+			const item = await make(confirm, days, zonedNow(tz));
+			if (item === "unclear") return "unclear";
+			if (!item) return "same";
+			const slots = await peek(item, [], [], at);
+			if (!slots.length) return "full";
+			// The words of the first line may no longer hold, so the plan speaks for itself.
+			setConfirm((c) => c && { item, slots, words: [], at });
+			return "";
+		} catch (e) {
+			if (isAxiosError(e) && e.response?.status === 409) return "full";
+			toast({ title: t("Couldn't preview"), description: reportError("add", e), variant: "destructive" });
+			return "";
+		} finally {
+			reading.current = false;
+			setBusy(null);
+		}
+	};
+	const edit = (line: string, via: "typed" | "voice") =>
+		remake(async (c, days, now) => {
+			const { words, days: picked } = wordsOf(line, c.item, days, now);
+			const said = words.rest ? await editText({ text: words.rest, source: via, title: c.item.title, ref: nowWC(now) }) : {};
+			const fields: EditFields = picked ? { ...said, days: picked } : said;
+			if (!Object.keys(fields).length && words.scope === "one" && !words.stop) return "unclear";
+			return editItem(c.item, words, fields, days, now);
+		});
+	const change = (words: Partial<SeriesWords>, fields: EditFields = {}) =>
+		remake(async (c, days, now) => editItem(c.item, { scope: "following", stop: false, rest: "", ...words }, fields, days, now));
+
 	/** Builds the server create input for one read item at `now`. */
 	const inputFor = (item: ReaderItem, now: Date, keep: Line["sittings"] = []): CreateSessionInput => {
 		const u = understoodOfItem(item, tz);
@@ -506,8 +556,14 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		if (held && !offline) void submit(draftRef.current, sent.current.via);
 	}, [held, offline]);
 
+	const retry = () => {
+		if (!tried.current) return void submit(sent.current.text, sent.current.via);
+		setFailed(false);
+		setConfirm(tried.current);
+	};
 	const confirmOne = (landing?: Landing) => {
 		if (!confirm) return;
+		tried.current = confirm;
 		setConfirm(null);
 		// Once a sitting is edited every listed one goes as held, so the saved rows match the list.
 		void placeAdds([understoodOfItem(confirm.item, tz)], confirm.slots.some((s) => s.held) ? [confirm.slots] : undefined, landing, confirm.at);
@@ -541,6 +597,9 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		setOutcome,
 		sent,
 		submit,
+		edit,
+		change,
+		retry,
 		confirmAll,
 		confirmOne,
 		peek,

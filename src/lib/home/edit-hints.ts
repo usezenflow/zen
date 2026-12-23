@@ -9,6 +9,7 @@ export function editHints(o: { series: boolean; prep: boolean; place: boolean; u
 		t("only 120 min"),
 		t("evening Wed or Thu"),
 		o.series && o.upcoming > 1 ? t("cut {count} sessions", { count: Math.min(2, o.upcoming - 1) }) : "",
+		o.series ? t("for 2 weeks") : "",
 		t("tomorrow 8:00-9:30"),
 		t("-30 min"),
 		t("Saturday morning"),

@@ -1,5 +1,5 @@
-import { type ReactNode, useState } from "react";
-import { Pressable, type StyleProp, TextInput, type TextStyle } from "react-native";
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
+import { Keyboard, Platform, Pressable, type StyleProp, TextInput, type TextStyle } from "react-native";
 import { T } from "@/components/home/t";
 import { token } from "@/lib/palette/theme";
 import { useColorScheme } from "@/lib/useColorScheme";
@@ -33,6 +33,13 @@ export function InlineField({
 }) {
 	const dark = useColorScheme().isDarkColorScheme;
 	const [editing, setEditing] = useState(false);
+	const input = useRef<ComponentRef<typeof TextInput>>(null);
+	// Android's back key hides the keyboard and leaves the field focused; the edit is over all the same.
+	useEffect(() => {
+		if (Platform.OS !== "android") return;
+		const sub = Keyboard.addListener("keyboardDidHide", () => input.current?.blur());
+		return () => sub.remove();
+	}, []);
 	if (display !== undefined && !editing)
 		return (
 			<Pressable
@@ -55,6 +62,7 @@ export function InlineField({
 		);
 	return (
 		<TextInput
+			ref={input}
 			testID={testID}
 			accessibilityLabel={label}
 			value={value}

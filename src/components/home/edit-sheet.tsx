@@ -2,7 +2,7 @@ import { zonedDate } from "@/core";
 import type { Session } from "@/shared";
 import { format } from "date-fns";
 import { useRouter } from "expo-router";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { EditMessage, EditPending, ScopeAsk } from "@/components/home/edit-bar";
 import { EditInfo } from "@/components/home/edit-info";
@@ -10,6 +10,8 @@ import { EditLine } from "@/components/home/edit-line";
 import { EditReview } from "@/components/home/edit-review";
 import { InlineField } from "@/components/home/inline-field";
 import { OverlaySheet, type OverlaySheetHandle } from "@/components/home/overlay-sheet";
+import { RepeatEditor } from "@/components/home/repeat-editor";
+import { ScopeMenu } from "@/components/home/scope-menu";
 import { T, typeStyle } from "@/components/home/t";
 import { UiIcon } from "@/components/Icons";
 import { Button } from "@/components/ui/button";
@@ -83,6 +85,9 @@ export function EditSheet(props: EditSheetProps) {
 		() => editHints({ series: s.hintCtx.series, prep: s.hintCtx.prep, place: s.hintCtx.place, upcoming: s.hintCtx.upcoming, deadline: !!s.session.deadline }),
 		[s.hintCtx.series, s.hintCtx.prep, s.hintCtx.place, s.hintCtx.upcoming, !!s.session.deadline],
 	);
+	const [repeatOpen, setRepeatOpen] = useState(false);
+	const [tapping, setTapping] = useState(false);
+	const menu = fields.asking && s.repeat ? <ScopeMenu count={s.repeat.count} onPick={fields.choose} /> : null;
 	const today = format(zonedDate(props.now.toISOString(), props.tz), "yyyy-MM-dd");
 
 	if (s.review)
@@ -90,7 +95,7 @@ export function EditSheet(props: EditSheetProps) {
 			<EditReview
 				title={s.session.title}
 				changes={s.changes}
-				repeat={s.repeatChanged ? t("{count} sessions", { count: s.repeatTotal }) : null}
+				repeat={s.repeatChanged ? s.repeatSpan : null}
 				moved={s.moved}
 				onBack={s.closeReview}
 				onDiscard={s.discard}
@@ -106,6 +111,7 @@ export function EditSheet(props: EditSheetProps) {
 				onChange={(v) => fields.set("title", v)}
 				onBlur={() => {
 					if (!fields.values.title.trim()) fields.restoreTitle();
+					fields.ask("title");
 				}}
 				label={t("Title")}
 				placeholder={t("Title")}
@@ -113,6 +119,7 @@ export function EditSheet(props: EditSheetProps) {
 				multiline
 				style={{ ...typeStyle("t2"), paddingHorizontal: 4, paddingBottom: 16, marginBottom: -16 }}
 			/>
+			{fields.asking === "title" ? menu : null}
 			{/* The title's 44pt tap area runs under this line. */}
 			<View testID="edit.when" pointerEvents="none" style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, paddingHorizontal: 4 }}>
 				<TypeBadge kind={s.kind} size="mini" />
@@ -131,7 +138,13 @@ export function EditSheet(props: EditSheetProps) {
 					close();
 				}}
 				edit={fields}
+				under={fields.asking && fields.asking !== "title" ? menu : null}
+				onRepeat={s.repeat ? () => setRepeatOpen((o) => !o) : undefined}
+				repeatOpen={repeatOpen}
 			/>
+			{repeatOpen && s.repeat ? (
+				<RepeatEditor days={s.repeat.days} from={s.repeat.from} today={s.repeat.today} time={s.repeat.time} minutes={s.repeat.minutes} busy={!!s.loading} onDirty={setTapping} onChange={s.setRepeat} />
+			) : null}
 			{s.msg ? <EditMessage msg={s.msg} onKeepLate={s.late ? s.keepLate : undefined} disabled={!!s.loading} /> : null}
 
 			<EditLine
@@ -149,7 +162,10 @@ export function EditSheet(props: EditSheetProps) {
 			{s.asking ? (
 				<ScopeAsk picks={s.asking} onPick={s.removeScope} onKeep={s.keep} />
 			) : s.pending ? (
-				<EditPending sentence={s.pending.sentence} count={s.pending.count} onReview={s.openReview} onDiscard={s.discard} onSave={s.save} loading={s.loading} />
+				<>
+				{s.reach && s.repeat ? <ScopeMenu count={s.repeat.count} value={s.reach} onPick={s.setReach} disabled={!!s.loading} /> : null}
+				<EditPending sentence={s.pending.sentence} count={s.pending.count} onReview={s.openReview} onDiscard={s.discard} onSave={s.save} loading={s.loading ?? (tapping ? "preview" : null)} />
+				</>
 			) : (
 				<View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12 }}>
 					{s.kind === "lec" || s.kind === "exam" ? null : (
@@ -164,7 +180,7 @@ export function EditSheet(props: EditSheetProps) {
 							<UiIcon name="trash" size={26} color={token(dark, "destructive")} />
 						</Button>
 					)}
-					<Button testID="edit.close" variant="secondary" style={{ flex: 1 }} disabled={!!s.loading} onPress={close}>
+					<Button testID="edit.close" variant="secondary" style={{ flex: 1 }} disabled={!!s.loading} onPress={() => (!fields.asking && fields.ask() ? undefined : close())}>
 						<Text>{t("Close")}</Text>
 					</Button>
 				</View>

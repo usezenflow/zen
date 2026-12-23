@@ -1,24 +1,28 @@
 import { zonedDate } from "@/core";
-import type { EditPreview, Session, UpdateSessionInput } from "@/shared";
-import { EDIT_NOTE_MAX } from "@/shared";
+import type { EditFields, EditPreview, SeriesText, Session, UpdateSessionInput } from "@/shared";
+import { EDIT_NOTE_MAX, MAX_SERIES_ROWS } from "@/shared";
 import { isAxiosError } from "axios";
 import { format } from "date-fns";
 import * as Haptics from "expo-haptics";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { editText } from "@/api/nlu";
-import { patchSeries, previewEdit, undoPlan, updateSession } from "@/api/tasks";
+import { getSessionDetails, patchSeries, previewEdit, undoPlan, updateSession } from "@/api/tasks";
+import { repeatText, spanText } from "@/components/home/repeat-editor";
+import type { Reach } from "@/components/home/scope-menu";
 import { useToast } from "@/components/ui/toast";
 import { useOffline } from "@/hooks/use-offline";
 import { useRemoveSessions } from "@/hooks/use-remove-sessions";
 import { fallbackText } from "@/lib/fallback-toast";
-import { clock, weekdayOf } from "@/lib/home/edit";
+import { clock } from "@/lib/home/edit";
 import { type Change, changesOf, deleteScopes, dueText, movedTimes, saidOf, sentence } from "@/lib/home/edit-diff";
 import { editPatch, undoPatch } from "@/lib/home/edit-fields";
 import { kindOf } from "@/lib/home/kind";
 import { t } from "@/lib/i18n";
-import { type SeriesWords, seriesEdit, seriesTotal, seriesWords } from "@/lib/series";
+import { type SeriesWords, seriesDays, seriesEdit, seriesWords } from "@/lib/series";
+import { reportError } from "@/lib/palette/errors";
 import { showErrorToast } from "@/lib/task-toasts";
 import { UNDO_WINDOW_MS } from "@/lib/undo";
+import { weekdayOfDay } from "@/zen/lib/nlu/reader/repeat";
 
 /** What the sheet says back to the line (mockups/app.js `MSG`), or "" when the line was taken. */
 export type EditMsg = "" | "unclear" | "full" | "same" | "last" | "offline" | "quota";
@@ -28,10 +32,12 @@ interface Pending {
 	patch: UpdateSessionInput;
 	preview: EditPreview | null;
 	said: string[];
-	/** The series words of the line, when it has any. */
+	/** The series words of the lines so far, when they have any. */
 	words: SeriesWords | null;
-	/** Sittings after the series words. */
-	total: number;
+	/** The local days of the series after them. */
+	days: string[];
+	/** What a repeat's change of time or words reaches. */
+	reach: Reach;
 }
 
 export interface MovedLine {
@@ -53,9 +59,16 @@ export function movedIds(sessions: Session[], from: ReadonlyMap<string, string |
 	return new Set(sessions.filter(moved).map((s) => s.id));
 }
 
-/** "T2, T4 and T6". */
-const andList = (names: string[]) =>
-	names.length > 1 ? t("{list} and {last}", { list: names.slice(0, -1).join(", "), last: names.at(-1) as string }) : (names[0] ?? "");
+const TEXT = ["title", "note", "location", "reminderMinutes"] as const;
+/** The words of a patch: what a whole series can share. */
+const textOf = (patch: UpdateSessionInput): SeriesText => Object.fromEntries(TEXT.filter((k) => patch[k] !== undefined).map((k) => [k, patch[k]]));
+/** `next` on top of `was`: a new end replaces the old one, whichever way it was said. */
+const joined = (was: SeriesWords | null, next: SeriesWords): SeriesWords => {
+	if (!was) return next;
+	const kept = next.until || next.count !== undefined || next.stop ? { ...was, until: undefined, count: undefined, stop: false } : was;
+	const said = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined));
+	return { ...kept, ...said, stop: next.stop || kept.stop, ...((was.skip || next.skip) && { skip: [...(was.skip ?? []), ...(next.skip ?? [])] }) };
+};
 const dayOf = (d: Date) => format(d, "yyyy-MM-dd");
 const minutesOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
 
@@ -97,6 +110,18 @@ export function useEditState({
 	const source = useRef<"typed" | "voice">("typed");
 	const wall = useMemo(() => zonedDate(now.toISOString(), tz), [now, tz]);
 
+	// A long series runs past the days the calendar holds; its end and count need every sitting.
+	const [series, setSeries] = useState<Session[]>([]);
+	useEffect(() => {
+		if (!session.seriesId) return;
+		let alive = true;
+		getSessionDetails(session.id).then(
+			(s) => alive && setSeries(s.seriesSessions ?? []),
+			(error) => reportError("series", error),
+		);
+		return () => void (alive = false);
+	}, [session.id, session.seriesId]);
+
 	// The sittings that go together: a repeat, a prep plan or a split plan, in time order.
 	const group = useMemo(() => {
 		const same = (s: Session) =>
@@ -107,14 +132,16 @@ export function useEditState({
 					: session.planGroupId
 						? s.planGroupId === session.planGroupId
 						: false;
-		const rows = [session, ...sessions.filter((s) => s.id !== session.id && same(s))];
+		const seen = new Set(series.map((s) => s.id));
+		const rows = [session, ...[...series, ...sessions.filter((s) => !seen.has(s.id))].filter((s) => s.id !== session.id && same(s))];
 		return rows.filter((s) => s.scheduledStartTime).sort((a, b) => Date.parse(a.scheduledStartTime as string) - Date.parse(b.scheduledStartTime as string));
-	}, [session, sessions]);
+	}, [session, sessions, series]);
 	const own = Math.max(
 		0,
 		group.findIndex((s) => s.id === session.id),
 	);
-	const startsOf = () => group.map((s) => zonedDate(s.scheduledStartTime as string, tz));
+	const startOf = (s: Session) => zonedDate(s.scheduledStartTime as string, tz);
+	const groupDays = useMemo(() => [...new Set(group.map((s) => dayOf(zonedDate(s.scheduledStartTime as string, tz))))].sort(), [group, tz]);
 	const exam = session.prepForSessionId ? sessions.find((s) => s.id === session.prepForSessionId) : undefined;
 	const endOf = (s: Session) => Date.parse(s.scheduledStartTime as string) + s.durationMinutes * 60_000;
 
@@ -128,6 +155,65 @@ export function useEditState({
 		showErrorToast(toast, error, "Couldn't save");
 	};
 
+	const ahead = group.find((s) => !s.completedAt && endOf(s) > now.getTime()) ?? session;
+	/** The first sitting a series change touches: this one for "từ giờ" and "dừng", the day said, else the first still ahead. */
+	const fromOf = (w: SeriesWords | null) =>
+		w?.stop || w?.here ? session : (w?.since && group.find((s) => dayOf(startOf(s)) >= (w.since as string))) || ahead;
+	const sameDay = (patch: UpdateSessionInput) =>
+		!patch.scheduledStartTime || (!!session.scheduledStartTime && dayOf(zonedDate(patch.scheduledStartTime, tz)) === dayOf(startOf(session)));
+	const retimed = (patch: UpdateSessionInput) => patch.scheduledStartTime !== undefined || patch.durationMinutes !== undefined;
+	/** A change a series could share, so the sheet asks how far it goes. Series words with a time already say. */
+	const askReach = (p: Pending) => !!session.seriesId && (Object.keys(textOf(p.patch)).length > 0 || (!p.words && retimed(p.patch) && sameDay(p.patch)));
+
+	/**
+	 * Previews series words and fields on top of what already waits, and holds them for Save. Returns what to say, "" when taken.
+	 */
+	const hold = async (sw: SeriesWords | null, said: EditFields, reach?: Reach): Promise<EditMsg> => {
+		const base = pending?.preview?.session ?? session;
+		let fields = said;
+		let next = sw;
+		if (next && (fields.range || fields.days)) {
+			// "tất cả sang thứ 5" is the days of the series, "tất cả trước 10/1" its end; neither moves one sitting.
+			const { range, days, latest, ...rest } = fields;
+			fields = rest;
+			const long = !!range?.to && Date.parse(range.to) - Date.parse(range.from) >= 6 * 864e5;
+			if (latest || long) next = { ...next, until: next.until ?? range?.to, ...(!latest && { start: next.start ?? range?.from }) };
+			else next = { ...next, byday: next.byday ?? [...new Set((days ?? [range!.from, ...(range!.to ? [range!.to] : [])]).map(weekdayOfDay))] };
+		}
+		const words = next ? joined(pending?.words ?? null, next) : (pending?.words ?? null);
+		const had = pending?.days ?? groupDays;
+		const from = fromOf(words);
+		const days = words ? seriesDays(words, groupDays, dayOf(startOf(from))) : had;
+		if (words && !days.length) return "last";
+		if (days.length > MAX_SERIES_ROWS) {
+			toast({ title: t("A series has at most {n} sessions", { n: MAX_SERIES_ROWS }), variant: "warning" });
+			return "";
+		}
+		const patch = editPatch(fields, base, tz);
+		const shifted = days.join() !== had.join() || !!next?.stop;
+		if (!Object.keys(patch).length && !shifted) return next?.count !== undefined && own + 1 === group.length ? "last" : "same";
+		const merged = { ...pending?.patch, ...patch };
+		const preview = Object.keys(merged).length ? await previewEdit(session.id, merged) : null;
+		// The net change, however many steps it took; the repeat row above names the weekdays.
+		const lines = [
+			...(preview ? saidOf(session, preview.session, tz) : []),
+			...(words?.stop ? [t("Series stopped")] : days.join() !== groupDays.join() ? [spanText(days)] : []),
+		];
+		const held: Pending = { patch: merged, preview, said: lines, words, days, reach: reach ?? pending?.reach ?? "one" };
+		if (preview?.late) {
+			setLate(held);
+			return "full";
+		}
+		setLate(null);
+		// Back to how it was: nothing waits any more.
+		if (!lines.length && !preview?.moved.length) {
+			setPending(null);
+			return pending ? "" : "same";
+		}
+		setPending(held);
+		return "";
+	};
+
 	/** Reads `line`, previews what it does on top of what already waits, and holds it for Save. */
 	const submit = async (line = text, from: "typed" | "voice" = source.current): Promise<void> => {
 		const words = line.trim();
@@ -138,9 +224,9 @@ export function useEditState({
 		setLoading("preview");
 		setMsg("");
 		try {
-			const sw = session.seriesId ? seriesWords(words, wall, { total: group.length, own: own + 1 }) : null;
-			const total = sw ? seriesTotal(sw, startsOf(), own + 1) : group.length;
-			const viaSeries = !!sw && (sw.scope !== "one" || sw.stop || sw.count !== undefined);
+			const had = pending?.days ?? groupDays;
+			const sw = session.seriesId ? seriesWords(words, wall, { total: had.length, own: Math.min(own + 1, had.length), days: had }) : null;
+			const viaSeries = !!sw && (sw.scope !== "one" || sw.stop);
 			const rest = sw ? sw.rest : words;
 			const base = pending?.preview?.session ?? session;
 			const fields = rest
@@ -153,29 +239,27 @@ export function useEditState({
 					})
 				: {};
 			if (!viaSeries && !Object.keys(fields).length) return setMsg("unclear");
-			const patch = editPatch(fields, base, tz);
-			const merged = { ...pending?.patch, ...patch };
-			if (viaSeries && total === group.length && !Object.keys(patch).length)
-				return setMsg(own + 1 === group.length && sw?.count !== undefined ? "last" : "same");
-			if (!Object.keys(patch).length && !(viaSeries && total !== group.length)) return setMsg("same");
-
-			const preview = Object.keys(merged).length ? await previewEdit(session.id, merged) : null;
-			const before = pending?.preview?.session ?? session;
-			const said = [
-				...(preview ? saidOf(before, preview.session, tz) : []),
-				...(total > group.length ? [t("Add {count} sessions", { count: total - group.length })] : []),
-				...(total < group.length && !sw?.stop ? [t("Drop {count} sessions", { count: group.length - total })] : []),
-				...(sw?.stop ? [t("Series stopped")] : []),
-			];
-			const next: Pending = { patch: merged, preview, said: [...(pending?.said ?? []), ...said], words: viaSeries ? sw : (pending?.words ?? null), total };
-			if (preview?.late) {
-				setLate(next);
-				return setMsg("full");
-			}
-			if (!said.length && !preview?.moved.length) return setMsg("same");
-			setLate(null);
-			setPending(next);
+			// "tất cả tên là …": the scope is said, so the words go to the whole series too.
+			const said = await hold(viaSeries ? sw : null, fields, viaSeries ? "all" : undefined);
+			if (said) return setMsg(said);
 			setText("");
+		} catch (error) {
+			fail(error);
+		} finally {
+			busy.current = false;
+			setLoading(null);
+		}
+	};
+
+	/** The same from the repeat controls: a rule, or a time and length for every sitting ahead. */
+	const setRepeat = async (rule: Partial<SeriesWords>, fields: EditFields): Promise<void> => {
+		if (busy.current) return;
+		if (offline) return setMsg("offline");
+		busy.current = true;
+		setLoading("preview");
+		setMsg("");
+		try {
+			setMsg(await hold({ scope: "following", stop: false, rest: "", ...rule }, fields, "all"));
 		} catch (error) {
 			fail(error);
 		} finally {
@@ -202,7 +286,7 @@ export function useEditState({
 
 	const preview = pending?.preview;
 	const changes: Change[] = preview ? changesOf(session, preview.session, tz, dayOf(wall)) : [];
-	const repeatChanged = !!pending && pending.total !== group.length;
+	const repeatChanged = !!pending && pending.days.join() !== groupDays.join();
 	const movedLines: MovedLine[] = (preview?.moved ?? []).map((m) => ({
 		id: m.id,
 		title: m.title,
@@ -226,27 +310,37 @@ export function useEditState({
 		if (!pending || busy.current) return;
 		busy.current = true;
 		setLoading("save");
-		const { patch, words, said } = pending;
-		// A series patch carries the time and length for its sittings, this one included.
+		const { patch, said } = pending;
+		const all = !!session.seriesId && pending.reach === "all";
+		const words = pending.words ?? (all && retimed(patch) && sameDay(patch) ? { scope: "following" as const, stop: false, rest: "" } : null);
 		const row: UpdateSessionInput = { ...patch };
+		const text = all ? textOf(patch) : {};
+		for (const k of Object.keys(text) as (keyof SeriesText)[]) delete row[k];
 		let series = null;
 		if (words) {
+			// The series patch carries the time and length for its sittings, this one included.
 			const start = patch.scheduledStartTime ? zonedDate(patch.scheduledStartTime, tz) : null;
-			series = seriesEdit(
-				words,
-				{ startTime: start ? clock(minutesOf(start)) : undefined, durationMinutes: patch.durationMinutes },
-				dayOf(startsOf()[own] ?? wall),
-			);
+			series = seriesEdit(words, { startTime: start ? clock(minutesOf(start)) : undefined, durationMinutes: patch.durationMinutes }, dayOf(startOf(session)));
 			delete row.scheduledStartTime;
 			delete row.durationMinutes;
 		}
 		const was = undoPatch(session, row);
-		let seriesPlan: string | null | undefined = null;
+		/** Newest first: what Undo runs, and what a half-done save takes back. */
+		const undo: (() => Promise<unknown>)[] = [];
+		const takeBack = async () => {
+			for (const step of undo) await step();
+		};
+		const id = session.seriesId as string;
 		try {
-			const { stop, ...body } = series ?? {};
-			void stop;
-			seriesPlan =
-				series && session.seriesId ? (await patchSeries(session.seriesId, { ...body, scope: body.scope ?? "one", fromSessionId: session.id })).planId : null;
+			if (Object.keys(text).length) {
+				const res = await patchSeries(id, { fromSessionId: session.id, scope: "all", text });
+				undo.unshift(() => patchSeries(id, { fromSessionId: session.id, scope: "all", restore: res.was }));
+			}
+			if (series) {
+				const { stop: _, ...body } = series;
+				const { planId } = await patchSeries(id, { ...body, scope: body.scope ?? "one", fromSessionId: fromOf(words).id, alsoId: session.id });
+				undo.unshift(() => undoPlan(planId));
+			}
 			const saved = Object.keys(row).length ? await updateSession(session.id, row) : null;
 			void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 			const fell = preview
@@ -270,7 +364,7 @@ export function useEditState({
 						void (async () => {
 							if (saved?.planId) await undoPlan(saved.planId);
 							if (saved) await updateSession(session.id, was);
-							if (seriesPlan) await undoPlan(seriesPlan);
+							await takeBack();
 						})().catch(() => toast({ title: t("Couldn't save"), variant: "destructive" })),
 				},
 			});
@@ -283,7 +377,7 @@ export function useEditState({
 			onClose();
 		} catch (error) {
 			// The series moved but this row did not: put the series back, so "Couldn't save" is true.
-			if (seriesPlan) await undoPlan(seriesPlan).catch(() => {});
+			await takeBack().catch(() => {});
 			showErrorToast(toast, error, "Couldn't save");
 		} finally {
 			busy.current = false;
@@ -306,13 +400,10 @@ export function useEditState({
 		prep: exam && session.prepForSessionId ? { title: exam.title, done: group.filter((s) => s.completedAt).length, total: group.length } : null,
 		repeat: session.seriesId
 			? {
-					days: andList(
-						[...new Map(group.map((s) => zonedDate(s.scheduledStartTime as string, tz)).map((d) => [d.getDay(), weekdayOf(dayOf(d))]))]
-							.sort(([a], [b]) => ((a + 6) % 7) - ((b + 6) % 7))
-							.map(([, name]) => name),
-					),
+					text: repeatText(pending?.days ?? groupDays),
+					span: spanText(pending?.days ?? groupDays),
 					done: group.filter((s) => s.completedAt || endOf(s) <= now.getTime()).length,
-					total: repeatChanged && pending ? pending.total : group.length,
+					total: (pending?.days ?? groupDays).length,
 				}
 			: null,
 	};
@@ -337,12 +428,27 @@ export function useEditState({
 		loading,
 		late,
 		pending: pending && { sentence: sentence(pending.said), count },
+		/** How far the waiting change goes, when the series could share it. */
+		reach: pending && askReach(pending) ? pending.reach : null,
+		setReach: (reach: Reach) => setPending((p) => p && { ...p, reach }),
+		setRepeat,
+		/** What the repeat controls start from; null off a series. */
+		repeat: session.seriesId
+			? {
+					days: pending?.days ?? groupDays,
+					from: dayOf(startOf(ahead)),
+					today: dayOf(wall),
+					time: minutesOf(startOf(preview?.session ?? session)),
+					minutes: (preview?.session ?? session).durationMinutes,
+					count: groupDays.length,
+				}
+			: null,
 		review,
 		openReview: () => setReview(true),
 		closeReview: () => setReview(false),
 		changes,
 		repeatChanged,
-		repeatTotal: pending?.total ?? group.length,
+		repeatSpan: spanText(pending?.days ?? groupDays),
 		moved: movedLines,
 		info: rowsInfo,
 		fresh,

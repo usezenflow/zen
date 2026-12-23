@@ -1,7 +1,6 @@
 import { fromRrule, zonedNow } from "@/core";
 import { AGENT_TEXT_MAX, allowedRanges, type ReaderItem } from "@/shared";
 import { addMinutes } from "date-fns";
-import { BlurView } from "expo-blur";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
@@ -15,9 +14,12 @@ import { MicSun, OfflineLine, PhotoCard, usePalette, Wave } from "@/components/c
 import { ClashSheet } from "@/components/capture/clash-sheet";
 import { PhotoMenu, type PhotoSource } from "@/components/capture/photo-menu";
 import { SittingRow, SittingSheet } from "@/components/capture/sitting-sheet";
+import { EditMessage } from "@/components/home/edit-bar";
 import { EditLine } from "@/components/home/edit-line";
+import { RepeatEditor, repeatText, spanText } from "@/components/home/repeat-editor";
 import { T, typeStyle } from "@/components/home/t";
 import { UiIcon, type UiIconName, X } from "@/components/Icons";
+import { Backdrop } from "@/components/ui/backdrop";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Glass } from "@/components/ui/glass";
@@ -27,6 +29,7 @@ import { StateBlock } from "@/components/ui/state-block";
 import { Text } from "@/components/ui/text";
 import { KIND_TOKENS, type Kind, TypeBadge } from "@/components/ui/type-badge";
 import { painted, type Slot, squash, useCaptureSubmit } from "@/hooks/use-capture-submit";
+import type { EditMsg } from "@/hooks/use-edit-state";
 import { type Found, useClash } from "@/hooks/use-clash";
 import { useDictation } from "@/hooks/use-dictation";
 import { useLanguage } from "@/hooks/use-language";
@@ -39,22 +42,6 @@ import { token } from "@/lib/palette/theme";
 import { usePreferences } from "@/lib/preferences";
 
 const KIND: Record<ReaderItem["type"], Kind> = { EXAM: "exam", ASSIGNMENT: "asg", LECTURE: "lec", TASK: "task", DND: "dnd" };
-
-/** The dim over the calendar, blurred on iOS, as the mockups' `.dim`. */
-function Dim({ dark }: { dark: boolean }) {
-	return (
-		<View pointerEvents="none" style={StyleSheet.absoluteFill}>
-			{Platform.OS === "ios" ? <BlurView intensity={22} tint={dark ? "dark" : "light"} style={StyleSheet.absoluteFill} /> : null}
-			<View
-				style={[
-					StyleSheet.absoluteFill,
-					{ backgroundColor: token(dark, "dim") },
-					Platform.OS === "web" ? ({ backdropFilter: "blur(22px)", WebkitBackdropFilter: "blur(22px)" } as object) : null,
-				]}
-			/>
-		</View>
-	);
-}
 
 /** Sittings shown before the rest fold into one row. */
 const FOLD = 3;
@@ -221,6 +208,9 @@ export default function CreateScreen() {
 	const [photo, setPhoto] = useState<string | null>(null);
 	const [picked, setPicked] = useState<number[]>([]);
 	const [fix, setFix] = useState("");
+	const [msg, setMsg] = useState<EditMsg>("");
+	const [repeatOpen, setRepeatOpen] = useState(false);
+	const [tapping, setTapping] = useState(false);
 	const [unfolded, setUnfolded] = useState(false);
 	const [sit, setSit] = useState<number | null>(null);
 	const [live, setLive] = useState<Slot[] | null>(null);
@@ -238,8 +228,10 @@ export default function CreateScreen() {
 		confirm,
 		outcome,
 		setOutcome,
-		sent,
 		submit,
+		edit,
+		change,
+		retry,
 		confirmAll,
 		confirmOne,
 		peek,
@@ -399,7 +391,7 @@ export default function CreateScreen() {
 		};
 	}, [review, picked]);
 	// `words` stays the same through a sitting sheet's edits; a new read replaces it.
-	useEffect(() => (setFix(""), setUnfolded(false), setSit(null), setLive(null)), [confirm?.words]);
+	useEffect(() => (setFix(""), setMsg(""), setUnfolded(false), setSit(null), setLive(null)), [confirm?.words]);
 
 	const offlineRow = offline ? <OfflineLine text={t("Saved, we'll plan it online")} testID="capture-offline" /> : null;
 	const close = () => {
@@ -438,7 +430,7 @@ export default function CreateScreen() {
 		<LayoutAnimationConfig skipEntering skipExiting>
 			<View style={{ flex: 1 }}>
 				<Pressable accessible={!!onBack} accessibilityLabel={t("Cancel")} disabled={!onBack} onPress={onBack} style={StyleSheet.absoluteFill}>
-					<Dim dark={dark} />
+					<Backdrop dark={dark} />
 				</Pressable>
 				<Animated.View
 					key={step}
@@ -447,7 +439,7 @@ export default function CreateScreen() {
 					pointerEvents={onBack ? "box-none" : "auto"}
 					style={[
 						StyleSheet.absoluteFill,
-						{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: kb ? kb + 8 : 30, justifyContent: onBack ? "flex-end" : undefined },
+						{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: kb ? kb + 8 : Math.max(30, insets.bottom + 12), justifyContent: onBack ? "flex-end" : undefined },
 					]}
 				>
 					{body}
@@ -505,8 +497,8 @@ export default function CreateScreen() {
 											<PlacedLine
 												plan={planned[i]}
 												picked={picked.includes(i)}
-												due={it.deadline ? parseStamp(it.deadline, tz) : null}
-												dueText={it.deadline ? dueLabel(it.deadline, tz) : null}
+												due={it.deadline && !it.rrule ? parseStamp(it.deadline, tz) : null}
+												dueText={it.deadline && !it.rrule ? dueLabel(it.deadline, tz) : null}
 												repeat={repeat ? [repeat, repeatRangeLabel(it)].filter(Boolean).join(", ") : null}
 												open={opened === i}
 												onToggle={() => setOpened((o) => (o === i ? null : i))}
@@ -552,12 +544,15 @@ export default function CreateScreen() {
 		const n = slots.length;
 		const gone = !n && !!confirm.edited;
 		const now = zonedNow(tz);
-		const due = confirm.item.deadline ? parseStamp(confirm.item.deadline, tz) : null;
+		// Each day of a repeat is its own deadline.
+		const due = confirm.item.deadline && !confirm.item.rrule ? parseStamp(confirm.item.deadline, tz) : null;
 		const dueAt = due ? addMinutes(due.day, due.time) : null;
 		const isLate = (s: Slot) => !!dueAt && s.end > dueAt;
 		const late = slots.filter(isLate).length;
 		const shown = unfolded || n <= FOLD + 1 ? slots : slots.slice(0, FOLD);
 		const kind = KIND[confirm.item.type];
+		const dayKeys = [...new Set(slots.map((s) => format(s.start, "yyyy-MM-dd")))].sort();
+		const clocks = new Set(slots.map((s) => hhmm(s.start)));
 		const lateInk = token(dark, KIND_TOKENS.exam.ink);
 		return layer(
 			"confirm",
@@ -573,6 +568,37 @@ export default function CreateScreen() {
 					</View>
 				) : null}
 				<ScrollView style={{ flex: 1, marginTop: 16 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+					{confirm.item.rrule && n ? (
+						<View style={{ marginBottom: 12 }}>
+							<Panel>
+								<ListRow
+									testID="capture-repeat"
+									lead={<TypeBadge kind={kind} size="mid" icon={<UiIcon name="repeat" size={22} />} />}
+									title={repeatText(dayKeys)}
+									sub={spanText(dayKeys)}
+									label={`${t("Change the repeat")}, ${repeatText(dayKeys)}, ${spanText(dayKeys)}`}
+									right={
+										<View style={{ transform: [{ rotate: repeatOpen ? "180deg" : "0deg" }] }}>
+											<UiIcon name="down" size={24} color={muted} />
+										</View>
+									}
+									onPress={() => setRepeatOpen((o) => !o)}
+								/>
+							</Panel>
+							{repeatOpen ? (
+								<RepeatEditor
+									days={dayKeys}
+									from={dayKeys[0]}
+									today={format(now, "yyyy-MM-dd")}
+									time={clocks.size === 1 ? slots[0].start.getHours() * 60 + slots[0].start.getMinutes() : null}
+									minutes={Math.round((+slots[0].end - +slots[0].start) / 60_000)}
+									busy={!!busy}
+									onDirty={setTapping}
+									onChange={(rule, fields) => change(rule, fields).then(setMsg)}
+								/>
+							) : null}
+						</View>
+					) : null}
 					<Animated.View key={n ? "list" : gone ? "gone" : "full"} entering={APPEAR} exiting={LEAVE}>
 						{n ? (
 							<Panel>
@@ -611,6 +637,7 @@ export default function CreateScreen() {
 						</Animated.View>
 					) : null}
 				</ScrollView>
+				{msg ? <EditMessage msg={msg} /> : null}
 				<EditLine
 					value={fix}
 					hints={[
@@ -625,8 +652,8 @@ export default function CreateScreen() {
 					]}
 					tz={tz}
 					busy={!!busy}
-					onType={(x) => setFix(x)}
-					onSubmit={(x) => x.trim() && void submit(`${sent.current.text}, ${x.trim()}`, sent.current.via)}
+					onType={(x) => (setFix(x), setMsg(""))}
+					onSubmit={(x, via) => x.trim() && void edit(x, via).then(setMsg)}
 				/>
 				<View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12 }}>
 					<GlassButton testID="capture-close" accessibilityLabel={t("Cancel")} icon={X} onPress={close} />
@@ -643,7 +670,7 @@ export default function CreateScreen() {
 								icon: "check",
 								primary: true,
 								testID: "capture-confirm",
-								disabled: gone || moving || !!busy || !clash.ready,
+								disabled: gone || moving || tapping || !!busy || !clash.ready,
 							},
 						)}
 					</View>
@@ -684,7 +711,7 @@ export default function CreateScreen() {
 			badge("danger", "warn"),
 			two(
 				cancel(),
-				action(t("Try again"), () => void submit(sent.current.text, sent.current.via), { icon: "retry", primary: true, testID: "capture-retry" }),
+				action(t("Try again"), retry, { icon: "retry", primary: true, testID: "capture-retry" }),
 			),
 		);
 	}
@@ -706,7 +733,7 @@ export default function CreateScreen() {
 			badge("danger", "warn"),
 			two(
 				cancel(),
-				action(t("Try again"), () => void submit(sent.current.text, sent.current.via), { icon: "retry", primary: true, testID: "capture-retry" }),
+				action(t("Try again"), retry, { icon: "retry", primary: true, testID: "capture-retry" }),
 			),
 		);
 	}

@@ -17,7 +17,7 @@ export interface EditInfoData {
 	note: string | null;
 	due: string | null;
 	prep: { title: string; done: number; total: number } | null;
-	repeat: { days: string; done: number; total: number } | null;
+	repeat: { text: string; span: string; done: number; total: number } | null;
 }
 
 const ROW_INPUT = typeStyle("body");
@@ -140,6 +140,9 @@ export function EditInfo({
 	kind,
 	edit,
 	onExams,
+	onRepeat,
+	repeatOpen = false,
+	under,
 }: {
 	info: EditInfoData;
 	fresh: { due?: boolean; repeat?: boolean };
@@ -147,7 +150,14 @@ export function EditInfo({
 	edit?: {
 		values: Record<"location" | "note", string>;
 		set: (field: "location" | "note", text: string) => void;
+		/** The field was left: a repeating item asks how far the change goes. */
+		ask: (field: "location" | "note") => boolean;
 	};
+	/** Opens the repeat's days, end and time under its row. */
+	onRepeat?: () => void;
+	repeatOpen?: boolean;
+	/** Drops open right under the rows: the question a changed place or note asks. */
+	under?: ReactNode;
 	/** An exam's sheet links to every exam. */
 	onExams?: () => void;
 }) {
@@ -184,6 +194,7 @@ export function EditInfo({
 					<InlineField
 						value={place}
 						onChange={(v) => edit.set("location", v)}
+						onBlur={() => edit.ask("location")}
 						label={t("Edit place")}
 						placeholder={t("Add place")}
 						maxLength={200}
@@ -207,19 +218,48 @@ export function EditInfo({
 				{count(info.prep.total)}
 			</Line>,
 		);
-	if (info.repeat)
-		rows.push(
+	if (info.repeat) {
+		const { text: rule, span, done, total } = info.repeat;
+		const line = (
 			<Line
 				key="repeat"
 				testID="edit.info.repeat"
 				icon="repeat"
 				fresh={fresh.repeat}
-				end={<Progress done={info.repeat.done} total={info.repeat.total} />}
+				end={
+					onRepeat ? (
+						<View style={{ minHeight: 48, justifyContent: "center", transform: [{ rotate: repeatOpen ? "180deg" : "0deg" }] }}>
+							<UiIcon name="down" size={24} color={token(dark, "mutedForeground")} />
+						</View>
+					) : (
+						<Progress done={done} total={total} />
+					)
+				}
 			>
-				{text(t("Weekly {days}", { days: info.repeat.days }), fresh.repeat)}
-				{count(info.repeat.total)}
-			</Line>,
+				{text(rule, fresh.repeat)}
+				<T v="meta" style={{ marginTop: 2 }}>
+					{span}
+				</T>
+			</Line>
 		);
+		rows.push(
+			onRepeat ? (
+				<Pressable
+					key="repeat"
+					testID="edit.repeat"
+					accessibilityRole="button"
+					accessibilityLabel={`${t("Change the repeat")}, ${rule}, ${span}`}
+					accessibilityState={{ expanded: repeatOpen }}
+					onPress={onRepeat}
+					className="active:opacity-70"
+				>
+					{line}
+				</Pressable>
+			) : (
+				line
+			),
+		);
+	}
 	if (info.due)
 		rows.push(
 			<Line key="due" testID="edit.info.due" icon="later" fresh={fresh.due}>
@@ -234,6 +274,7 @@ export function EditInfo({
 					<InlineField
 						value={note}
 						onChange={(v) => edit.set("note", v)}
+						onBlur={() => edit.ask("note")}
 						label={t("Edit note")}
 						placeholder={t("Add note")}
 						maxLength={EDIT_NOTE_MAX}
@@ -265,6 +306,7 @@ export function EditInfo({
 	return rows.length ? (
 		<View style={{ marginTop: 12 }}>
 			<Panel testID="edit.info">{rows}</Panel>
+			{under}
 		</View>
 	) : null;
 }
