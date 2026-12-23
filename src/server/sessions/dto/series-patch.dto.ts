@@ -1,4 +1,4 @@
-import type { SeriesPatch, SeriesScope } from "@/shared";
+import type { SeriesPatch, SeriesScope, SeriesText } from "@/shared";
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 /** `HH:mm` on the 15 minute grid. */
@@ -12,7 +12,19 @@ export class SeriesPatchDto implements SeriesPatch {
 
   until?: string;
 
+  start?: string;
+
   count?: number;
+
+  byday?: number[];
+
+  alsoId?: string;
+
+  skip?: string[];
+
+  text?: SeriesText;
+
+  restore?: ({ id: string } & SeriesText)[];
 
   startTime?: string;
 

@@ -136,6 +136,8 @@ export interface EditFields {
   shift?: { minutes?: number; days?: number };
   /** Start, minutes of the day. */
   time?: number;
+  /** zen: end, minutes of the day: the start moves so the length stays. */
+  end?: number;
   /** Local days `YYYY-MM-DD`, inclusive. */
   range?: { from: string; to?: string };
   /** The latest day of the range with room wins, not the first: "before Friday". */

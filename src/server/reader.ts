@@ -7,6 +7,7 @@ import { intentOf } from "@/zen/lib/nlu/intent";
 import { fold } from "@/zen/lib/nlu/reader/fold";
 import { findMentions } from "@/zen/lib/nlu/reader/mentions";
 import { read } from "@/zen/lib/nlu/reader/reader";
+import { repeatEnd, spanEnd } from "@/zen/lib/nlu/reader/repeat";
 import { repair } from "@/zen/lib/nlu/reader/repair";
 import type { CalDay } from "@/zen/lib/nlu/reader/daypick";
 import type { ParsedMarks } from "@/zen/lib/dlu/parse/student";
@@ -75,8 +76,14 @@ const EN_EDIT: [RegExp, string][] = [
   ...EN_DAYS.flatMap(([en, vi]): [RegExp, string][] => [[new RegExp(`(?<!\\p{L})next ${en}(?!\\p{L})`, "giu"), `${vi} tuần sau`], [new RegExp(`(?<!\\p{L})${en}(?!\\p{L})(?!\\s*[2-7](?![\\d:h]))`, "giu"), vi]]),
   [/\bearly next week\b/gi, "đầu tuần sau"], [/\bnext week\b/gi, "tuần sau"], [/\b(?:(?:this|the) )?weekend\b/gi, "cuối tuần"], [/\btonight\b/gi, "tối nay"],
   [/\bmorning\b/gi, "sáng"], [/\bafternoon\b/gi, "chiều"], [/\b(?:evening|night)\b/gi, "tối"],
-  [/\bbetween (.+?) and\b/gi, "từ $1 đến"], [/(?<!\p{L})or(?!\p{L})/giu, "hoặc"], [/\bbefore\b/gi, "trước"], [/\bafter\b/gi, "sau"],
+  [/\bfrom (.+?) to\b/gi, "từ $1 đến"], [/\bbetween (.+?) and\b/gi, "từ $1 đến"], [/(?<!\p{L})or(?!\p{L})/giu, "hoặc"], [/\bbefore\b/gi, "trước"], [/\bafter\b/gi, "sau"],
 ];
+/** "tên là chạy bền", "đặt tên: …", "name study chapter 2". */
+const NAME = /^(?:(?:đặt|sửa|đổi|dat|sua|doi)\s+)?(?:tên|ten(?!\s+(?:min|hour|day|week|more))|name|title|call it|rename(?: it)?(?: to)?)(?:\s+(?:là|la|thành|thanh|to|is))?\s*:?\s+(?=\S)/iu;
+/** "muộn hơn", "sớm hơn chút": by half an hour, as a person means it. */
+const NUDGE = /^(?:(?:doi|chuyen|lui|day|move|a (?:bit|little))\s+)?(?:(?<late>muon|tre|lui(?: lai)?|later)|(?<early>som|earlier))(?:\s+(?:hon|lai|len|xuong|mot|1|chut|ti|xiu|a|bit|little))*$/;
+const CLOCKS = /^(?:(?:luc|tu|doi (?:thanh|sang)|from)\s+)?(\d{1,2})\s*(?:h|g|gio|:)\s*(\d{2})?\s*(?:-|den|toi|to)\s*(\d{1,2})\s*(?:h|g|gio|:)\s*(\d{2})?$/;
+const END_AT = /^(?:ket thuc|xong|end(?:s|ing)?|finish(?:es)?)(?: luc| at| by| vao| truoc)?\s+(?=\d)/;
 const DUE = /^(?:han(?: chot| nop)?|deadline|dl|due|(?:nop|xong) truoc)(?![a-z])/;
 const nextDay = (day: string, n: number) => new Date(Date.parse(day) + n * 86400_000).toISOString().slice(0, 10);
 
@@ -88,6 +95,7 @@ export function editFields(req: EditRequest, now = Date.now()): EditFields {
   // "dời đến" and "dời lên" are one letter from "đổi tên", but they move
   const named = it?.verb === "rename" && !/^doi (?:den|len)$/.test(fold(it.lead).text) ? it.rest.replace(/^\s*(?:(?:thành|thanh|sang|là|la|to)\s+|:\s*)/i, "").trim() : "";
   if (named) return { title: named.slice(0, 60) };
+  if (NAME.test(text)) return { title: text.replace(NAME, "").slice(0, 60) };
   text = text.replace(/(?:\s+(?:đi|nhé|nha|giúp|với|luôn|please))+[.!]*$/iu, "").replace(/[.!]+$/, "");
   // "nhắc trước 1 tiếng và 10 phút": read and cut out, so its minutes are never the length
   const f0 = fold(text);
@@ -101,6 +109,20 @@ export function editFields(req: EditRequest, now = Date.now()): EditFields {
   const f = fold(text).text.replace(/\s+/g, " ");
   if (/^(?:bo|xoa) (?:dia diem|phong|cho)$/.test(f)) return { ...out, location: "" };
   if (/^(?:(?:them|add|xoa|bo) )?(?:note|ghi chu|mo ta)(?![a-z])/.test(f)) return out; // a note's words are no move
+  if (/^(?:chi |con |only |them |bot |add |cut )*\w+ (?:buoi|sessions?)(?: thoi| nua)?$/.test(f)) return out; // a count of sittings is no length
+  // "6:00 đến 6:30" is as said, like "6h": no part of the day, no guess at the evening
+  const span = CLOCKS.exec(f);
+  if (span) {
+    const [h1, m1, h2, m2] = span.slice(1).map((x) => +(x || 0)), len = (h2 * 60 + m2 - h1 * 60 - m1 + 1440) % 1440;
+    if (h1 < 24 && h2 <= 24 && m1 < 60 && m2 < 60 && len) return { ...out, time: h1 * 60 + m1, len };
+  }
+  const nudge = NUDGE.exec(f);
+  if (nudge && f !== "lui") return { ...out, shift: { minutes: nudge.groups!.late ? 30 : -30 } };
+  const ends = END_AT.exec(f);
+  if (ends) {
+    const { time } = editFields({ ...req, text: `lúc ${f.slice(ends[0].length)}` }, now);
+    return time === undefined ? out : { ...out, end: time || 1440 };
+  }
   const amount = (re: RegExp, skip = 0) => { const m = re.exec(f); return m ? amountOf(m.slice(1 + skip)) : undefined; };
   const shift = (a: Amount, sign: number): EditFields => ({ ...out, shift: a.days ? { days: sign * a.days } : { minutes: sign * a.minutes } });
   // "đổi 90 phút" is a new length, "dời 90 phút" a move; "dời 3h", "đẩy lên 3h", "lùi xuống 4h" name a clock
@@ -116,6 +138,18 @@ export function editFields(req: EditRequest, now = Date.now()): EditFields {
   // a bare "3h" or "đổi thành 8h" is a clock
   if (len?.minutes && !(len.clock && !/^(?:.* )?(?:con|chi|only|dai|trong|for) /.test(f))) return { ...out, len: len.minutes };
 
+  const ref = req.ref ?? refOf(now), today = `${ref.y}-${String(ref.m).padStart(2, "0")}-${String(ref.d).padStart(2, "0")}`;
+  // "đến hết tuần sau", "trong 2 tuần": any day up to then
+  const end = DUE.test(f) ? undefined : repeatEnd(text, ref, true);
+  if (end && !fold(text.slice(0, end.start) + text.slice(end.end)).text.trim() && (end.span || /(?<![a-z])(?:het|cuoi|end of)(?![a-z])/.test(f)))
+    return { ...out, range: { from: today, to: end.until ?? spanEnd(today, end.span!) } };
+  // "by Fri" is up to Friday, that day too
+  const by = /^by\s+/i.exec(text);
+  if (by) {
+    const { range, ...more } = editFields({ ...req, text: text.slice(by[0].length) }, now);
+    if (range) return { ...out, ...more, range: { from: today, to: range.to ?? range.from }, latest: true };
+  }
+
   for (const [re, vi] of EN_EDIT) text = text.replace(re, vi);
   // the move words go, so "sang" is not read as "sáng" nor "tới 3h" as an end; "từ T2 sang T4" keeps where it goes
   text = text
@@ -123,7 +157,7 @@ export function editFields(req: EditRequest, now = Date.now()): EditFields {
     .replace(/^từ\s+.+?\s+(?=(?:sang|qua)\s)/iu, "")
     .replace(/^(?:sang|qua|vào|vao|đến|den|tới|về|ve|thành|thanh|lại|lai|lên|xuống|to|on)\s+/iu, "");
   if (!text || /(?<![a-z])hom qua(?![a-z])/.test(fold(text).text)) return out;
-  const source = req.source ?? "typed", ref = req.ref ?? refOf(now);
+  const source = req.source ?? "typed";
   const rest = fold(text).text, dated = findMentions(repair(text, source).text).some((m) => m.kind === "date");
   // with no day said the session keeps its own, and its clock is as said: read from early morning, so "8h" is not tonight because 8:00 has passed
   const item = read(`ôn bài ${/^\d{1,2}\s*(?:h|g|gio)\s*\d{0,2}$/.test(rest) ? "lúc " : ""}${text}`, { ref: dated ? ref : { ...ref, h: 5, mi: 0 }, source }).items[0];
@@ -147,7 +181,6 @@ export function editFields(req: EditRequest, now = Date.now()): EditFields {
   const before = /(?<![a-z])truoc(?![a-z])/.test(rest);
   if (before && to && !isSaid("deadline")) {
     // "trước T6": up to the day before, the latest one that has room
-    const today = `${ref.y}-${String(ref.m).padStart(2, "0")}-${String(ref.d).padStart(2, "0")}`;
     if (nextDay(to, -1) >= today) { out.range = { from: today, to: nextDay(to, -1) }; out.latest = true; }
     return out;
   }

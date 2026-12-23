@@ -1,11 +1,8 @@
 import { BadRequestException } from "../nest";
-import { seriesNextDays, type SeriesPatch } from "@/shared";
+import { MAX_SERIES_ROWS, seriesDayChanges, type SeriesPatch } from "@/shared";
 import type { Session } from "../generated/prisma";
 import { minutesToUtc } from "../common/utils";
 import { localDateStr, localMinutesOfDay } from "../scheduler/time";
-
-/** The most rows one series holds. */
-export const MAX_SERIES_ROWS = 60;
 
 /** The columns a series change reads. */
 export type SeriesRow = Pick<
@@ -48,22 +45,24 @@ export function templateOf<T extends SeriesRow>(rows: T[]): T {
 /**
  * The occurrence changes of a series patch. `rows` are the series' live rows,
  * earliest first. Completed rows never change. Series-wide scopes also skip
- * detached rows. `until` on `following` removes the days after it; `count`
- * removes the rows after the first `count`. Growth adds rows on the series'
- * pattern after the last row, up to `MAX_SERIES_ROWS` in total.
+ * detached rows. zen: on `following`, `start`, `until`, `count`, `byday` and `skip` decide the
+ * days (`seriesDayChanges`); no row is added at or before `now`.
  */
 export function seriesChanges(
   rows: SeriesRow[],
   from: SeriesRow,
   patch: SeriesPatch,
   tz: string,
+  now = new Date(),
 ): SeriesChanges {
   const day = (r: SeriesRow) => localDateStr(r.scheduledStartTime as Date, tz);
-  const last = rows[rows.length - 1];
-  if (patch.scope === "one" && (patch.until || patch.count))
+  const ruled = !!(patch.start || patch.until || patch.count || patch.byday || patch.skip);
+  if (patch.scope === "one" && ruled)
     throw new BadRequestException(
       "A single occurrence takes no until or count",
     );
+  if (patch.byday && !patch.byday.length)
+    throw new BadRequestException("A series needs a weekday");
   if (patch.scope === "range" && !patch.until)
     throw new BadRequestException("A range needs until");
   if (patch.scope === "range" && patch.until! < day(from))
@@ -75,28 +74,20 @@ export function seriesChanges(
     return patch.scope !== "range" || day(r) <= patch.until!;
   };
   const editable = (r: SeriesRow) =>
-    !r.completedAt && (patch.scope === "one" || !r.detached);
+    !r.completedAt &&
+    (patch.scope === "one" ||
+      r.id === patch.alsoId ||
+      // zen: a sitting already begun is history, done or not, unless the edit was made on it
+      (!r.detached && (startOf(r) > now.getTime() || r.id === from.id)));
 
-  const removed = new Set<SeriesRow>();
-  if (patch.scope === "following" && patch.until)
-    for (const r of rows)
-      if (inScope(r) && editable(r) && day(r) > patch.until) removed.add(r);
-  if (patch.count) {
-    const kept = rows.filter((r) => !removed.has(r));
-    for (const r of kept.slice(patch.count))
-      if (!r.completedAt && !r.detached) removed.add(r);
-  }
-
-  const days = rows.map(day);
-  // shortcut: a `until` past the last day asks for at most 61 - rows candidates, so the cap check below catches any more.
-  const grow = patch.count
-    ? seriesNextDays(days, patch.count - rows.length)
-    : patch.scope === "following" && patch.until && patch.until > day(last)
-      ? seriesNextDays(days, MAX_SERIES_ROWS + 1 - rows.length).filter(
-          (d) => d <= patch.until!,
-        )
-      : [];
-  if (grow.length && rows.length - removed.size + grow.length > MAX_SERIES_ROWS)
+  const { drop, add } =
+    patch.scope === "following" && ruled
+      ? seriesDayChanges(rows.map(day), day(from), patch)
+      : { drop: new Set<string>(), add: [] };
+  const removed = new Set(
+    rows.filter((r) => drop.has(day(r)) && inScope(r) && editable(r)),
+  );
+  if (add.length && rows.length - removed.size + add.length > MAX_SERIES_ROWS)
     throw new BadRequestException(
       `A series has at most ${MAX_SERIES_ROWS} sittings`,
     );
@@ -105,11 +96,13 @@ export function seriesChanges(
   const clock = patch.startTime
     ? clockMinutes(patch.startTime)
     : localMinutesOfDay(template.scheduledStartTime as Date, tz);
-  const added = grow.map((d) => ({
-    day: d,
-    startMs: minutesToUtc(d, clock, tz).getTime(),
-    durationMinutes: patch.durationMinutes ?? template.durationMinutes,
-  }));
+  const added = add
+    .map((d) => ({
+      day: d,
+      startMs: minutesToUtc(d, clock, tz).getTime(),
+      durationMinutes: patch.durationMinutes ?? template.durationMinutes,
+    }))
+    .filter((a) => a.startMs > now.getTime());
 
   const edits: SeriesEdit[] = [];
   for (const r of rows) {

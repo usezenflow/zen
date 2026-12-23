@@ -7,7 +7,7 @@ import { fromZonedTime, toZonedTime } from "date-fns-tz";
  * Pure — no I/O, no clock. `dtstart` is the real UTC instant of the first
  * candidate; `rrule` is the bare `RRULE:` line (no `DTSTART`). Occurrences are
  * computed on the wall clock of `timezone`, so a weekly 09:00 block stays at
- * 09:00 across DST changes.
+ * 09:00 across DST changes. zen: an `EXDATE=YYYYMMDD,…` part names local days left out.
  */
 export function expandRrule(
   rrule: string,
@@ -19,8 +19,10 @@ export function expandRrule(
   // Anchor the rule at the wall-clock of `dtstart` in the user's zone, encoded
   // into a naive (UTC-fields-are-wall-clock) Date so `rrule` — which is
   // timezone-blind — walks the right calendar days and times.
+  const skip = new Set(/EXDATE=([\d,]+)/i.exec(rrule)?.[1].split(","));
+  const bare = rrule.split(";").filter((part) => !/^EXDATE=/i.test(part)).join(";");
   const rule = new RRule({
-    ...parseRule(rrule, timezone),
+    ...parseRule(bare, timezone),
     dtstart: toNaive(dtstart, timezone),
   });
 
@@ -34,6 +36,7 @@ export function expandRrule(
   );
 
   return naiveOccurrences
+    .filter((occ) => !skip.has(occ.toISOString().slice(0, 10).replace(/-/g, "")))
     .map((occ) => fromNaive(occ, timezone))
     .filter(
       (d) =>

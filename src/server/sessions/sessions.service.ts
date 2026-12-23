@@ -22,6 +22,7 @@ import {
   type RemoveSessionResponse,
   type Session as SharedSession,
   type SeriesPatchResponse,
+  type SeriesText,
   type SessionDetailResponse,
   type SessionWindow,
   type SessionPreview,
@@ -772,7 +773,7 @@ export class SessionsService {
 
   async get(id: string, user: User): Promise<SessionDetailResponse> {
     const row = await findSession(this.prisma, { id }, user, id);
-    const [preps, target, course] = await Promise.all([
+    const [preps, target, course, series] = await Promise.all([
       this.prisma.session.findMany({
         where: { userId: user.id, deleted: false, prepForSessionId: row.id },
         orderBy: { createdAt: "asc" },
@@ -792,9 +793,16 @@ export class SessionsService {
             select: { fullName: true },
           })
         : null,
+      // zen: the sheet edits the whole rule, past the days the calendar has loaded.
+      row.seriesId
+        ? this.prisma.session.findMany({
+            where: { userId: user.id, deleted: false, seriesId: row.seriesId },
+          })
+        : [],
     ]);
     return {
       ...toSessionDto(row),
+      seriesSessions: series.map(toSessionDto),
       prepSessions: preps.map(toSessionDto),
       prepTarget: target ? toSessionDto(target) : null,
       courseName: course?.fullName ?? null,
@@ -1244,12 +1252,18 @@ export class SessionsService {
       throw new NotFoundException(
         `Cannot find series row ${dto.fromSessionId}`,
       );
+    // zen: words alone, past and done rows too; the reply carries the old ones for Undo
+    if (dto.scope === "all" || dto.restore) {
+      const was = await this.seriesText(rows, from, dto, user);
+      return { planId: "", changed: was.length, added: 0, removed: 0, was };
+    }
     const { edits, removed, added } = seriesChanges(
       rows,
       from,
       dto,
       user.timezone,
     );
+    const was = await this.seriesText(rows, from, dto, user);
     const planId = randomUUID();
     const writes: Prisma.PrismaPromise<unknown>[] = [];
     const events: Prisma.SessionEventUncheckedCreateInput[] = [];
@@ -1380,7 +1394,53 @@ export class SessionsService {
       changed: edits.length,
       added: added.length,
       removed: removed.length,
+      was,
     };
+  }
+
+  /** zen: writes `text` to the rows in scope, or `restore` to the rows it names; returns the words they had. */
+  private async seriesText(
+    rows: Session[],
+    from: Session,
+    dto: SeriesPatchDto,
+    user: User,
+  ): Promise<({ id: string } & SeriesText)[]> {
+    const text = dto.text;
+    if (text?.title !== undefined && !text.title.trim())
+      throw new BadRequestException("title should not be empty");
+    const next = dto.restore
+      ? dto.restore.filter((r) => rows.some((x) => x.id === r.id))
+      : text
+        ? rows
+            .filter((r) =>
+              dto.scope === "all"
+                ? true
+                : dto.scope === "one"
+                  ? r.id === from.id
+                  : startOf(r) >= startOf(from),
+            )
+            .map((r) => ({ id: r.id, ...text }))
+        : [];
+    const pick = (o: SeriesText): SeriesText => ({
+      ...(o.title !== undefined && { title: o.title }),
+      ...(o.note !== undefined && { note: o.note }),
+      ...(o.location !== undefined && { location: o.location }),
+      ...(o.reminderMinutes !== undefined && { reminderMinutes: o.reminderMinutes }),
+    });
+    const was = next.map((n) => {
+      const row = rows.find((r) => r.id === n.id)!;
+      const keys = Object.keys(pick(n)) as (keyof SeriesText)[];
+      return { id: n.id, ...Object.fromEntries(keys.map((k) => [k, row[k]])) };
+    });
+    await this.prisma.$transaction(
+      next.map((n) =>
+        this.prisma.session.updateMany({
+          where: { id: n.id, userId: user.id, deleted: false },
+          data: pick(n),
+        }),
+      ),
+    );
+    return was;
   }
 
   /** Reverts a steward diff whose changes have not started yet. */

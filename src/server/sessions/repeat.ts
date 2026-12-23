@@ -24,7 +24,9 @@ export function repeatDays(
     .filter((part) => !/^BY(HOUR|MINUTE|SECOND)=/i.test(part))
     .join(";");
   // Walk whole local days from today's midnight, so the clock time never drops today or an UNTIL day.
-  const todayStart = minutesToUtc(localDateStr(now, tz), 0, tz);
+  // zen: a repeat said to begin later walks from that day.
+  const from = dto.notBefore ? new Date(Math.max(+now, Date.parse(dto.notBefore))) : now;
+  const todayStart = minutesToUtc(localDateStr(from, tz), 0, tz);
   const days = expandRrule(
     rule,
     todayStart,

@@ -41,9 +41,10 @@ export function editPatch(f: EditFields, s: Session, tz: string): UpdateSessionI
 	if (f.reminders !== undefined) patch.reminderMinutes = f.reminders;
 
 	const first = f.range?.from ?? f.days?.[0];
-	if (f.time !== undefined) {
+	const time = f.time ?? (f.end !== undefined ? f.end - (patch.durationMinutes ?? s.durationMinutes) : undefined);
+	if (time !== undefined) {
 		const day = first ?? (start ? dayKey(start) : undefined);
-		if (day) patch.scheduledStartTime = iso(atDay(day, f.time));
+		if (day) patch.scheduledStartTime = iso(atDay(day, time));
 	} else if (f.shift && start) {
 		const { minutes = 0, days = 0 } = f.shift;
 		const moved = new Date(start.getFullYear(), start.getMonth(), start.getDate() + days, 0, minutesOf(start) + minutes);

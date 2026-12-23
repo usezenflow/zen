@@ -87,7 +87,16 @@ export interface StewardUndo {
   reverted: number;
 }
 
-export type SeriesScope = "one" | "following" | "range";
+/** `all` is for `text` only: every sitting, the ones behind too. */
+export type SeriesScope = "one" | "following" | "range" | "all";
+
+/** What a sitting says rather than when it is: shared by a whole series in one edit. */
+export interface SeriesText {
+  title?: string;
+  note?: string | null;
+  location?: string | null;
+  reminderMinutes?: number[];
+}
 
 /** `PATCH /sessions/series/:seriesId`. */
 export interface SeriesPatch {
@@ -95,8 +104,20 @@ export interface SeriesPatch {
   scope: SeriesScope;
   /** Last local day `YYYY-MM-DD`: grows or shrinks the series, or ends a `range`. */
   until?: string;
+  /** zen: first local day `YYYY-MM-DD`: earlier occurrences from the row on go, or the pattern reaches back to it. */
+  start?: string;
   /** Total number of occurrences. */
   count?: number;
+  /** zen: the weekdays the series is on from here, JavaScript numbers (an RRULE's BYDAY). */
+  byday?: number[];
+  /** zen: local days `YYYY-MM-DD` with no occurrence (an RRULE's EXDATE). */
+  skip?: string[];
+  /** zen: an occurrence moved by hand that changes too: the one the edit was made on. */
+  alsoId?: string;
+  /** zen: the words of the occurrences in scope. */
+  text?: SeriesText;
+  /** zen: undoes a `text` change: `was` of its reply, sent back. */
+  restore?: ({ id: string } & SeriesText)[];
   /** Local `HH:mm`. */
   startTime?: string;
   durationMinutes?: number;
@@ -108,38 +129,112 @@ export interface SeriesPatchResponse {
   changed: number;
   added: number;
   removed: number;
+  /** zen: the words `text` replaced, by occurrence. */
+  was?: ({ id: string } & SeriesText)[];
+}
+
+/** zen: the most rows one series holds: a daily repeat over the 120 days a fixed one is written for. */
+export const MAX_SERIES_ROWS = 120;
+
+const DAY_MS = 86_400_000;
+const weekdayOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
+const dayAfter = (day: string) =>
+  new Date(Date.parse(day) + DAY_MS).toISOString().slice(0, 10);
+
+/**
+ * The weekdays a series repeats on. A weekday is in the pattern when it holds
+ * more than half the most common weekday's rows, so one moved sitting stays out.
+ */
+export function seriesWeekdays(days: string[]): number[] {
+  if (!days.length) return [];
+  const count = [0, 0, 0, 0, 0, 0, 0];
+  for (const d of days) count[weekdayOf(d)]++;
+  const max = Math.max(...count);
+  const first = Date.parse(days.reduce((a, b) => (a < b ? a : b)));
+  // A short series has not repeated every weekday yet, so its first week counts as the pattern.
+  const firstWeek = new Set(
+    days.filter((d) => Date.parse(d) - first < 7 * DAY_MS).map(weekdayOf),
+  );
+  const all = [0, 1, 2, 3, 4, 5, 6];
+  const on = all.filter(
+    (w) => count[w] * 2 > max || (max <= 2 && firstWeek.has(w)),
+  );
+  // zen: a short daily series with one day skipped is still daily.
+  return on.length === 6 && max <= 2 && all.every((w) => count[w]) ? all : on;
 }
 
 /**
  * The next `n` local days after the last of `days` (`YYYY-MM-DD`) that the
- * series repeats on. A weekday is in the pattern when it holds more than half
- * the most common weekday's rows, so one moved sitting stays out.
+ * series repeats on.
  * shortcut: no rule is stored, so an every-second-week series grows weekly.
  */
 export function seriesNextDays(days: string[], n: number): string[] {
-  if (!days.length) return [];
-  const weekday = (d: string) => {
-    const [y, m, day] = d.split("-").map(Number);
-    return new Date(Date.UTC(y, m - 1, day)).getUTCDay();
-  };
-  const count = [0, 0, 0, 0, 0, 0, 0];
-  for (const d of days) count[weekday(d)]++;
-  const max = Math.max(...count);
+  const on = seriesWeekdays(days);
   const out: string[] = [];
-  const first = Date.parse(days.reduce((a, b) => (a < b ? a : b)));
-  const firstWeek = new Set(
-    days.filter((d) => Date.parse(d) - first < 7 * 86_400_000).map(weekday),
-  );
-  const last = days.reduce((a, b) => (a > b ? a : b));
-  const [y, m, d] = last.split("-").map(Number);
-  let t = Date.UTC(y, m - 1, d);
+  if (!on.length) return out;
+  let day = days.reduce((a, b) => (a > b ? a : b));
   while (out.length < n) {
-    t += 86_400_000;
-    const day = new Date(t);
-    const w = day.getUTCDay();
-    // A short series has not repeated every weekday yet, so its first week counts as the pattern.
-    if (count[w] * 2 > max || (max <= 2 && firstWeek.has(w)))
-      out.push(day.toISOString().slice(0, 10));
+    day = dayAfter(day);
+    if (on.includes(weekdayOf(day))) out.push(day);
   }
   return out;
+}
+
+/**
+ * zen: the days a patch drops from and adds to a series, as an RRULE edit would:
+ * `byday`, `start`, `until`, `count` and `skip` (EXDATE), from the day `from` on. A day
+ * skipped before stays skipped: inside the series only weekdays new to it are
+ * added. `days` is sorted. The phone's sheet and the server both count with this.
+ */
+export function seriesDayChanges(
+  days: string[],
+  from: string,
+  p: Pick<SeriesPatch, "start" | "until" | "count" | "byday" | "skip">,
+): { drop: Set<string>; add: string[] } {
+  const last = days[days.length - 1];
+  const had = seriesWeekdays(days);
+  const on = p.byday ?? had;
+  const skip = new Set(p.skip);
+  const drop = new Set(
+    days.filter(
+      (d) =>
+        d >= from &&
+        ((!!p.start && d < p.start) ||
+          (!!p.until && d > p.until) ||
+          (!!p.byday && !on.includes(weekdayOf(d))) ||
+          skip.has(d)),
+    ),
+  );
+  const add: string[] = [];
+  if (!on.length) return { drop, add };
+  if (p.start && p.start < days[0])
+    for (let d = p.start; d < days[0] && add.length <= MAX_SERIES_ROWS; d = dayAfter(d))
+      if (on.includes(weekdayOf(d)) && !skip.has(d) && (!p.until || d <= p.until))
+        add.push(d);
+  // A start past the last sitting begins the pattern again there.
+  const next = p.start && p.start > last ? p.start : dayAfter(last);
+  const target = p.count ?? (p.start && p.start > last && !p.until ? days.length : undefined);
+  if (p.byday)
+    for (let d = p.start && p.start > from ? p.start : from; d <= last && (!p.until || d <= p.until); d = dayAfter(d))
+      if (on.includes(weekdayOf(d)) && !had.includes(weekdayOf(d)) && !days.includes(d) && !skip.has(d))
+        add.push(d);
+  let kept = days.filter((d) => !drop.has(d)).length + add.length;
+  if (p.until || target)
+    for (
+      let d = next;
+      (!p.until || d <= p.until) &&
+      (target === undefined || kept < target) &&
+      kept <= MAX_SERIES_ROWS;
+      d = dayAfter(d)
+    )
+      if (on.includes(weekdayOf(d)) && !skip.has(d)) {
+        add.push(d);
+        kept++;
+      }
+  if (p.count !== undefined && kept > p.count) {
+    const over = [...days.filter((d) => !drop.has(d)), ...add].sort().slice(p.count);
+    for (const d of over) if (days.includes(d)) drop.add(d);
+    return { drop, add: add.filter((d) => !over.includes(d)) };
+  }
+  return { drop, add };
 }

@@ -196,3 +196,54 @@ it("lets the screen paint before it works on a request, once the thread was held
   const seen = await s.serial(async () => painted);
   expect(seen).toBe(true);
 });
+
+/** A fixed daily repeat from tomorrow 06:00 in Vietnam, and its live rows in order. */
+const daily = async (count = 14) => {
+  await call("POST", "/sessions", { type: "DND", title: "Chạy bộ", durationMinutes: 30, scheduledStartTime: "2026-10-05T23:00:00.000Z", rrule: `FREQ=DAILY;COUNT=${count}` });
+  return live();
+};
+const live = () => s.prisma.session.findMany({ where: { deleted: false, type: "DND" }, orderBy: { scheduledStartTime: "asc" } });
+const daysOf = (rows: Awaited<ReturnType<typeof live>>) => rows.map((r) => new Date(r.scheduledStartTime!.getTime() + 7 * 3600_000).toISOString().slice(0, 10));
+
+it("edits a series as a rule: weekdays, an end and skipped days, and undoes each", async () => {
+  const rows = await daily(), path = `/sessions/series/${rows[0].seriesId}`, was = daysOf(rows);
+  expect(was).toHaveLength(14);
+  const patch = (body: object) => call("PATCH", path, { fromSessionId: rows[0].id, scope: "following", ...body });
+  for (const [body, want] of [
+    [{ until: "2026-10-11" }, was.slice(0, 6)],
+    [{ skip: ["2026-10-08"] }, was.filter((d) => d !== "2026-10-08")],
+    [{ byday: [1, 3, 5] }, ["2026-10-07", "2026-10-09", "2026-10-12", "2026-10-14", "2026-10-16", "2026-10-19"]],
+  ] as const) {
+    const { planId } = await patch(body);
+    expect(daysOf(await live())).toEqual(want);
+    await call("POST", `/sessions/plans/${planId}/undo`);
+    expect(daysOf(await live())).toEqual(was);
+  }
+  await patch({ byday: [1, 3, 5] });
+  await call("PATCH", path, { fromSessionId: (await live())[0].id, scope: "following", byday: [1, 3, 5, 0] });
+  expect(daysOf(await live())).toContain("2026-10-11");
+  await expect(patch({ byday: [] })).rejects.toThrow();
+});
+
+it("a sitting already begun stays when the series after it changes", async () => {
+  const rows = await daily(5);
+  await s.prisma.session.updateMany({ where: { id: rows[0].id }, data: { scheduledStartTime: new Date(Date.now() - 2 * 86400_000) } });
+  await s.prisma.session.updateMany({ where: { id: rows[1].id }, data: { scheduledStartTime: new Date(Date.now() - 86400_000) } });
+  await call("PATCH", `/sessions/series/${rows[0].seriesId}`, { fromSessionId: rows[0].id, scope: "following", startTime: "09:00", count: 1 });
+  const left = await live();
+  expect(left.map((r) => r.id)).toContain(rows[1].id);
+  expect(left.find((r) => r.id === rows[1].id)!.scheduledStartTime!.getTime()).toBe(Date.now() - 86400_000);
+});
+
+it("renames a whole series or one sitting, and puts each old word back", async () => {
+  const rows = await daily(3), path = `/sessions/series/${rows[0].seriesId}`;
+  await call("PATCH", `/sessions/${rows[1].id}`, { note: "riêng" });
+  const { was, planId } = await call("PATCH", path, { fromSessionId: rows[0].id, scope: "all", text: { title: "Chạy bền", note: "giày mới" } });
+  expect((await live()).map((r) => [r.title, r.note])).toEqual(Array(3).fill(["Chạy bền", "giày mới"]));
+  expect(planId).toBe("");
+  await call("PATCH", path, { fromSessionId: rows[0].id, scope: "all", restore: was });
+  expect((await live()).map((r) => [r.title, r.note])).toEqual([["Chạy bộ", null], ["Chạy bộ", "riêng"], ["Chạy bộ", null]]);
+  await expect(call("PATCH", path, { fromSessionId: rows[0].id, scope: "all", text: { title: " " } })).rejects.toThrow();
+  // the words never enter the event log the usage rows are made from
+  expect(JSON.stringify(await s.prisma.sessionEvent.findMany({ where: {} }))).not.toContain("Chạy");
+});

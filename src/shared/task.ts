@@ -416,6 +416,8 @@ export interface SessionDetailResponse extends Session {
   prepSessions: Session[];
   /** For a prep plan: the lecture occurrence, exam or assignment it prepares for, else `null`. */
   prepTarget: Session | null;
+  /** zen: every live occurrence of its series, itself included; empty off a series. */
+  seriesSessions?: Session[];
   /** The Moodle course name of an LMS-ingested session, else `null`. */
   courseName?: string | null;
 }
