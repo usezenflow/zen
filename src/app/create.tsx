@@ -206,14 +206,15 @@ export default function CreateScreen() {
 	const insets = useSafeAreaInsets();
 	const { dark, ink, muted } = usePalette();
 	const { toast } = useToast();
-	const { mode, from, listen } = useLocalSearchParams<{ mode?: string; from?: string; listen?: string }>();
+	const { mode, listen } = useLocalSearchParams<{ mode?: string; listen?: string }>();
 	const start = mode ?? (listen === "1" ? "voice" : "type");
 	const tz = usePreferences().prefs.timezone;
 	const offline = useConnectivity(selectOffline);
 
 	const [typing, setTyping] = useState(start === "type");
 	const [voiceWanted, setVoiceWanted] = useState(start === "voice");
-	const [scanning, setScanning] = useState(start === "scan");
+	const [choosing, setChoosing] = useState(start === "scan");
+	const [scanning, setScanning] = useState(false);
 	const [denied, setDenied] = useState(false);
 	const [camDenied, setCamDenied] = useState(false);
 	const [nohear, setNohear] = useState(false);
@@ -303,7 +304,6 @@ export default function CreateScreen() {
 	// Returning from system settings re-checks the mic.
 	useEffect(() => {
 		if (start === "voice") void startListening();
-		if (start === "scan") void scan(from === "library");
 		const sub = AppState.addEventListener("change", (s) => {
 			if (s !== "active") return;
 			void ExpoSpeechRecognitionModule.getPermissionsAsync().then(
@@ -317,10 +317,12 @@ export default function CreateScreen() {
 		return () => sub.remove();
 	}, []);
 
-	/** Camera, or the photo library on a hold; the photo goes to text recognition, the text to the reader. */
+	/** Camera or the photo library; the photo goes to text recognition, the text to the reader. */
 	const scan = async (library: boolean) => {
 		if (busy) return;
+		setChoosing(false);
 		setScanning(true);
+		setPhoto(null);
 		setCamDenied(false);
 		setOutcome(null);
 		try {
@@ -333,7 +335,7 @@ export default function CreateScreen() {
 			const got = await (library ? ImagePicker.launchImageLibraryAsync(opts) : ImagePicker.launchCameraAsync(opts)).catch(() => null);
 			if (!got || got.canceled || !got.assets[0]) {
 				setScanning(false);
-				return router.back();
+				return setChoosing(true);
 			}
 			setPhoto(got.assets[0].uri);
 			const { ocr } = await import("@/lib/ocr");
@@ -342,7 +344,10 @@ export default function CreateScreen() {
 			else await submit(joined, "ocr");
 		} catch (e) {
 			if (e instanceof OcrUnavailable) setOutcome("none");
-			else toast({ title: t("Request failed"), variant: "destructive" });
+			else {
+				toast({ title: t("Request failed"), variant: "destructive" });
+				setChoosing(true);
+			}
 		}
 		setScanning(false);
 	};
@@ -690,6 +695,18 @@ export default function CreateScreen() {
 			),
 		);
 	}
+	if (choosing) {
+		return say(
+			t("Add a photo"),
+			null,
+			badge("exam", "camera"),
+			<View style={{ gap: 12 }}>
+				{action(t("Take a photo"), () => void scan(false), { icon: "camera", primary: true, testID: "capture-camera" })}
+				{action(t("Choose from library"), () => void scan(true), { icon: "image", testID: "capture-library" })}
+				{action(t("Cancel"), () => (typing ? setChoosing(false) : close()), { testID: "capture-close" })}
+			</View>,
+		);
+	}
 	if (outcome === "preview") {
 		return say(
 			t("Couldn't preview"),
@@ -704,11 +721,11 @@ export default function CreateScreen() {
 	if (outcome === "none") {
 		return say(
 			t("Couldn't read the photo"),
-			t("Retake the whole page clearly"),
+			t("Use a clear photo of the whole page"),
 			badge("task", "page"),
 			two(
 				cancel(),
-				action(t("Retake"), () => void scan(false), { icon: "camera", primary: true }),
+				action(t("Try again"), () => setChoosing(true), { icon: "retry", primary: true }),
 			),
 		);
 	}
@@ -815,11 +832,8 @@ export default function CreateScreen() {
 				<Pressable
 					testID="capture-scan"
 					accessibilityRole="button"
-					accessibilityLabel={t("Snap a schedule")}
-					onPress={() => void scan(false)}
-					onLongPress={() => void scan(true)}
-					accessibilityActions={[{ name: "library", label: t("Choose from library") }]}
-					onAccessibilityAction={(e) => e.nativeEvent.actionName === "library" && void scan(true)}
+					accessibilityLabel={t("Add a photo")}
+					onPress={() => setChoosing(true)}
 					style={{ width: 48, height: 48, marginBottom: 4, alignItems: "center", justifyContent: "center" }}
 				>
 					<UiIcon name="camera" size={26} color={ink} />

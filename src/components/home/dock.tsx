@@ -48,7 +48,7 @@ export function Dock({ onOpen }: { onOpen: (mode: Mode) => void }) {
 			>
 				<Pressable
 					accessibilityRole="button"
-					accessibilityLabel={t("Snap a schedule")}
+					accessibilityLabel={t("Add a photo")}
 					onPress={go("scan")}
 					className="active:opacity-70"
 					style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}
