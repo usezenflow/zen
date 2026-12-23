@@ -112,7 +112,7 @@ export function OverlaySheet({
 						<Glass
 							radius={44}
 							tint={token(dark, "sheet")}
-							style={{ boxShadow: SHADOW, flexShrink: 1, marginHorizontal: 8, marginBottom: 8, maxHeight: Math.min(780, height - insets.top - 16), paddingTop: 12, paddingBottom: 26 }}
+							style={{ boxShadow: SHADOW, flexShrink: 1, marginHorizontal: 8, marginBottom: 8, maxHeight: Math.min(780, height - insets.top - 16), paddingTop: 12, paddingBottom: Math.max(26, insets.bottom) }}
 						>
 							<GestureDetector gesture={pan}>
 								{/* 44pt hit area from the sheet's top edge; the 5pt bar sits where `.grab` does. */}

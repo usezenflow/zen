@@ -1,9 +1,9 @@
-import { BlurView } from "expo-blur";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Modal, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SaveRow } from "@/components/home/edit-bar";
 import { T } from "@/components/home/t";
 import { UiIcon, type UiIconName } from "@/components/Icons";
+import { Backdrop } from "@/components/ui/backdrop";
 import { DayHead, ListRow, Panel } from "@/components/ui/panel";
 import { TypeBadge } from "@/components/ui/type-badge";
 import type { MovedLine } from "@/hooks/use-edit-state";
@@ -53,9 +53,8 @@ export function EditReview({
 	);
 	return (
 		<Modal transparent animationType="fade" onRequestClose={onBack}>
-			<View testID="edit.reviewScreen" style={{ flex: 1, paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 30 }}>
-				<BlurView intensity={22} tint={dark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
-				<View style={[StyleSheet.absoluteFill, { backgroundColor: token(dark, "dim") }]} />
+			<View testID="edit.reviewScreen" style={{ flex: 1, paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: Math.max(30, insets.bottom + 12) }}>
+				<Backdrop dark={dark} />
 				<View style={{ minHeight: 60, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
 					<Pressable
 						testID="edit.back"
