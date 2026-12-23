@@ -3,7 +3,8 @@ import { asleep, installMetrics, metrics, validateEv, validateEvs, type Ev } fro
 
 const H = 3600, NOW = 1_800_000_000;
 const VN9 = NOW - 10 * 86400 - ((NOW + 7 * H) % 86400) + 9 * H; // 09:00 Vietnam, ten days back
-const ev = (o: Partial<Ev>): Ev => ({ v: 1, policy: "v9", install: "install-aaaa", sid: "sid-00000001", e: "kept", at: VN9, type: "TASK", src: "USER", kind: "STUDY", arrival: VN9 - 48 * H, dur: 60, ...o });
+const U = "3f2a9c10-1b2c-4d3e-8f4a-5b6c7d8e9f01";
+const ev = (o: Partial<Ev>): Ev => ({ v: 1, policy: "v9", install: U, sid: U, e: "kept", at: VN9, type: "TASK", src: "USER", kind: "STUDY", arrival: VN9 - 48 * H, dur: 60, ...o });
 
 describe("installMetrics", () => {
   it("kept is one minus touches over suggestions", () => {
@@ -33,6 +34,25 @@ describe("installMetrics", () => {
     expect(m.last_day_pct).toBe(50); // cram-0001 ends in its last day; nite-0001 (96 h of room) does not
     expect(m.completion_pct).toBeCloseTo(100 / 3);
     expect(m.pace_pct).toBeGreaterThan(0);
+  });
+
+  it("a second drag judges the student's own time, until the steward places it again", () => {
+    const rows = [ev({ e: "kept", sid: "a" }), ev({ e: "moved", sid: "b" }), ev({ e: "moved", sid: "b", at: VN9 + 60 })];
+    expect(installMetrics(rows, NOW).kept_pct).toBe(50); // one kept, one moved
+    expect(metrics(rows, NOW).weekly.map((w) => w.kept_pct)).toEqual([50]);
+    const again = [...rows, ev({ e: "system_move", sid: "b", at: VN9 + 120, start: VN9 }), ev({ e: "moved", sid: "b", at: VN9 + 180 })];
+    expect(installMetrics(again, NOW).kept_pct).toBeCloseTo(100 / 3);
+  });
+
+  it("a sitting the steward removed is no longer placed", () => {
+    const at = { start: VN9, deadline: VN9 + 5 * H };
+    const m = installMetrics([ev({ e: "created", sid: "a", ...at }), ev({ e: "done", sid: "a", ...at, at: VN9 + H }), ev({ e: "created", sid: "b", ...at }), ev({ e: "system_move", sid: "b", at: VN9 + 1, oldStart: VN9, deadline: at.deadline })], NOW);
+    expect(m.completion_pct).toBe(100); // only a is left, and it was done
+  });
+
+  it("a longer edit moves the end", () => {
+    const m = installMetrics([ev({ start: VN9, deadline: VN9 + 90 * 60 }), ev({ e: "edited", at: VN9 + 1, dur: 120, deadline: VN9 + 90 * 60 })], NOW);
+    expect(m.late_pct).toBe(100); // 60 min fitted the 90, 120 do not
   });
 
   it("a placement still ahead is not judged yet", () => {
@@ -66,6 +86,11 @@ describe("validation", () => {
     expect(validateEv({ ...ev({}), title: "Đọc sách" })).toBeNull();
     expect(validateEv(ev({ kind: "đọc sách" }))).toBeNull();
     expect(validateEv(ev({ sid: "has spaces in it" }))).toBeNull();
+    for (const id of ["NguyenVanAnh", "sv-2212345", "lms-assignment-4821"]) {
+      expect(validateEv(ev({ sid: id }))).toBeNull();
+      expect(validateEv(ev({ install: id }))).toBeNull();
+      expect(validateEv(ev({ plan: id }))).toBeNull();
+    }
     expect(validateEv(ev({ reason: "because" }))).toBeNull();
     expect(validateEv(ev({ type: "LECTURE" }))).toBeNull();
   });

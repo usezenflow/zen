@@ -1,8 +1,8 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { validateEv } from "../../sink/src/metrics";
 import { Server } from "./index";
 import { memoryStorage } from "./prisma/store";
-import { flushTelemetry, rowsOf } from "./telemetry";
+import { flushTelemetry, rowsOf, setOptOut } from "./telemetry";
 
 const kv = () => { const m = new Map<string, string>(); return { get: async (k: string) => m.get(k) ?? null, set: async (k: string, v: string) => void m.set(k, v), m }; };
 let s: Server;
@@ -18,7 +18,7 @@ it("sends what was made and moved, every row passes the sink, and none carries t
   await aTask("Ôn thi Giải tích ở thư viện");
   const [row] = await s.prisma.session.findMany({ where: { type: "TASK" } });
   await s.handle({ method: "PATCH", path: `/api/v1/sessions/${row.id}`, body: { scheduledStartTime: new Date(row.scheduledStartTime!.getTime() + 3600_000).toISOString() } });
-  const rows = rowsOf("install-1234", await s.prisma.session.findMany(), await s.prisma.sessionEvent.findMany(), 0);
+  const rows = rowsOf("3f2a9c10-1b2c-4d3e-8f4a-5b6c7d8e9f01", await s.prisma.session.findMany(), await s.prisma.sessionEvent.findMany(), 0);
   expect(rows.map((r) => r.e)).toEqual(expect.arrayContaining(["created", "moved"]));
   for (const r of rows) {
     expect(validateEv(JSON.parse(JSON.stringify(r)))).not.toBeNull();
@@ -47,4 +47,65 @@ it("flushes once a day, keeps the mark on failure, and sends nothing when opted 
   store.m.set("stats.optOut", "1");
   expect(await flushTelemetry(s, store, "https://sink.test", now + 2 * 86400_000, ok)).toBe(0);
   expect(bodies).toHaveLength(1);
+});
+
+const sink = () => {
+  const rows: { e: string; install: string; dur: number }[] = [];
+  return { rows, post: (async (_: string, init: RequestInit) => { rows.push(...JSON.parse(String(init.body))); return new Response("{}"); }) as typeof fetch };
+};
+
+it("a sitting added after the last send does not count its task again", async () => {
+  await aTask("Đồ án", 24 * 7);
+  const [one] = await s.prisma.session.findMany({ where: { type: "TASK" } });
+  const since = one.createdAt.getTime() + 1000;
+  const late = { ...one, id: "second-sitting", planGroupId: one.id, createdAt: new Date(since + 1000) };
+  expect(rowsOf("install-1234", [{ ...one, planGroupId: one.id }, late], [], since)).toEqual([]);
+});
+
+it("sends from a phone without a crypto global", async () => {
+  await aTask("Gym");
+  vi.stubGlobal("crypto", undefined);
+  try {
+    const { rows, post } = sink();
+    expect(await flushTelemetry(s, kv(), "https://sink.test", Date.now() + 1000, post)).toBeGreaterThan(0);
+    expect(rows.length).toBeGreaterThan(0);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it("two sends at launch are one, under one install id", async () => {
+  await aTask("Gym");
+  const store = kv(), { rows, post } = sink(), now = Date.now() + 1000;
+  await Promise.all([flushTelemetry(s, store, "https://sink.test", now, post), flushTelemetry(s, store, "https://sink.test", now, post)]);
+  expect(rows.map((r) => r.install)).toEqual([store.m.get("stats.install")]);
+});
+
+it("a row the sink would refuse does not take the batch with it", async () => {
+  await aTask("Gym");
+  await aTask("Đồ án");
+  const [one] = await s.prisma.session.findMany({ where: { title: "Đồ án" } });
+  await s.prisma.session.update({ where: { id: one.id }, data: { durationMinutes: 1800 } }); // a task may be 2400 min, a row 1440
+  const { rows, post } = sink();
+  await flushTelemetry(s, kv(), "https://sink.test", Date.now() + 1000, post);
+  expect(rows.length).toBeGreaterThan(0);
+  for (const r of rows) expect(validateEv(r)).not.toBeNull();
+});
+
+it("what happened while opted out is never sent, even after opting back in", async () => {
+  const store = kv(), { rows, post } = sink();
+  await setOptOut(store, true);
+  await aTask("Gym");
+  await setOptOut(store, false, Date.now() + 1000);
+  expect(await flushTelemetry(s, store, "https://sink.test", Date.now() + 2000, post)).toBe(0);
+  expect(rows).toEqual([]);
+});
+
+it("opting out during a send stops the batches still to go", async () => {
+  await aTask("Gym");
+  const [one] = await s.prisma.session.findMany({ where: { type: "TASK" } });
+  for (let i = 0; i < 600; i++) await s.prisma.session.create({ data: { ...one, id: undefined, planGroupId: null } });
+  const store = kv();
+  let posts = 0;
+  const post = (async () => { posts++; await setOptOut(store, true); return new Response("{}"); }) as typeof fetch;
+  await flushTelemetry(s, store, "https://sink.test", Date.now() + 1000, post);
+  expect(posts).toBe(1);
 });

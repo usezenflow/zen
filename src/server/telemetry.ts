@@ -5,6 +5,8 @@ import { taskKindOf } from "@/shared";
 import type { Session, SessionEvent } from "./generated/prisma";
 import type { Server } from "./index";
 import { LOCAL_USER_ID } from "./index";
+import { uuid } from "./prisma/store";
+import { validateEv } from "../../sink/src/metrics";
 
 export const POLICY = "v9";
 export const EVENTS = ["created", "kept", "moved", "system_move", "done", "deleted", "edited"] as const;
@@ -34,10 +36,11 @@ export function rowsOf(install: string, sessions: Session[], events: SessionEven
   // one "created" per task: the sittings of a split task share its plan group
   const seen = new Set<string>();
   for (const s of [...sessions].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())) {
-    if (s.createdAt.getTime() < since || !FLEX.has(s.type)) continue;
+    if (!FLEX.has(s.type)) continue;
     const task = s.planGroupId ?? s.id;
     if (seen.has(task)) continue;
-    seen.add(task);
+    seen.add(task); // before the date check: a sitting added after the last send belongs to a task already counted
+    if (s.createdAt.getTime() < since) continue;
     out.push({ ...base(s), e: "created", at: sec(s.createdAt)!, start: sec(s.scheduledStartTime) });
   }
   for (const ev of events) {
@@ -58,18 +61,28 @@ export function rowsOf(install: string, sessions: Session[], events: SessionEven
 
 export interface Kv { get(key: string): Promise<string | null>; set(key: string, value: string): Promise<void> }
 const INSTALL = "stats.install", OFF = "stats.optOut", SENT = "stats.sentUntil", LAST = "stats.lastFlush";
-const DAY_MS = 86400_000, BATCH = 500;
+const DAY_MS = 86400_000, BATCH = 500, POST_TIMEOUT_MS = 20_000;
 
 export async function installId(kv: Kv): Promise<string> {
   let id = await kv.get(INSTALL);
-  if (!id) { id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""); await kv.set(INSTALL, id); }
+  if (!id) { id = uuid(); await kv.set(INSTALL, id); } // not `crypto`: Hermes has none
   return id;
 }
 export const isOptedOut = async (kv: Kv) => (await kv.get(OFF)) === "1";
-export const setOptOut = (kv: Kv, off: boolean) => kv.set(OFF, off ? "1" : "0");
+/** Turning it back on starts from now: what happened while it was off is never sent. */
+export async function setOptOut(kv: Kv, off: boolean, now = Date.now()): Promise<void> {
+  if (!off && (await isOptedOut(kv))) await kv.set(SENT, String(now));
+  await kv.set(OFF, off ? "1" : "0");
+}
 
 /** Sends what happened since the last send, at most once a day. The mark moves only once every batch landed; the sink drops repeats. */
-export async function flushTelemetry(s: Server, kv: Kv, url: string, now = Date.now(), post: typeof fetch = fetch): Promise<number> {
+export function flushTelemetry(s: Server, kv: Kv, url: string, now = Date.now(), post: typeof fetch = fetch): Promise<number> {
+  // One at a time: two first sends at launch would each make an install id.
+  return (flying ??= flush(s, kv, url, now, post).finally(() => { flying = undefined; }));
+}
+let flying: Promise<number> | undefined;
+
+async function flush(s: Server, kv: Kv, url: string, now: number, post: typeof fetch): Promise<number> {
   if (!url || (await isOptedOut(kv))) return 0;
   if (now - Number((await kv.get(LAST)) || 0) < DAY_MS) return 0;
   const since = Number((await kv.get(SENT)) || 0);
@@ -77,9 +90,11 @@ export async function flushTelemetry(s: Server, kv: Kv, url: string, now = Date.
     s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID } }),
     s.prisma.sessionEvent.findMany({ where: { userId: LOCAL_USER_ID, occurredAt: { gte: new Date(since) } } }),
   ]);
-  const rows = rowsOf(await installId(kv), sessions, events, since);
+  // The sink refuses a whole batch for one bad row, so a bad row stays here.
+  const rows = rowsOf(await installId(kv), sessions, events, since).filter((r) => validateEv(r));
   for (let i = 0; i < rows.length; i += BATCH) {
-    const res = await post(`${url.replace(/\/$/, "")}/v`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(rows.slice(i, i + BATCH)) }).catch(() => null);
+    if (await isOptedOut(kv)) return i; // turned off while this was running
+    const res = await post(`${url.replace(/\/$/, "")}/v`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(rows.slice(i, i + BATCH)), signal: AbortSignal.timeout(POST_TIMEOUT_MS) }).catch(() => null);
     if (!res || (!res.ok && res.status !== 400)) return i; // 400: rows the sink will never take, so not retried
   }
   await kv.set(SENT, String(now));
