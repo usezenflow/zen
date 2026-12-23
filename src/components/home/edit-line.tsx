@@ -72,6 +72,8 @@ function Heard({ words }: { words: string }) {
 export function EditLine({
 	value,
 	hints,
+	sent,
+	maxLength = EDIT_TEXT_MAX,
 	tz,
 	onType,
 	onSubmit,
@@ -79,6 +81,9 @@ export function EditLine({
 }: {
 	value: string;
 	hints: string[];
+	/** The words already read. While the line still says them, the mic keeps its place. */
+	sent?: string;
+	maxLength?: number;
 	tz: string;
 	/** A new number moves the cursor into the line. */
 	onType: (text: string, source: "typed" | "voice") => void;
@@ -123,7 +128,7 @@ export function EditLine({
 						testID="edit.line"
 						accessibilityLabel={t("Type to edit")}
 						value={value}
-						maxLength={EDIT_TEXT_MAX}
+						maxLength={maxLength}
 						editable={!busy}
 						onChangeText={(text) => onType(text, "typed")}
 						onFocus={() => setFocus(true)}
@@ -142,7 +147,7 @@ export function EditLine({
 						style={[
 							{
 								minHeight: 56,
-								maxHeight: height * 0.5,
+								maxHeight: height * 0.3,
 								paddingTop: 15,
 								paddingBottom: 16,
 								...typeStyle("t3"),
@@ -175,7 +180,7 @@ export function EditLine({
 					) : null}
 					{listening ? <Heard words={value} /> : null}
 				</View>
-				{(value.trim() || busy) && !listening ? (
+				{((value.trim() && value !== sent) || busy) && !listening ? (
 					<Pressable
 						testID="edit.send"
 						accessibilityRole="button"

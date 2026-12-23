@@ -21,7 +21,6 @@ import { T, typeStyle } from "@/components/home/t";
 import { UiIcon, type UiIconName, X } from "@/components/Icons";
 import { Backdrop } from "@/components/ui/backdrop";
 import { Button } from "@/components/ui/button";
-import { Chip } from "@/components/ui/chip";
 import { Glass } from "@/components/ui/glass";
 import { GlassButton } from "@/components/ui/glass-button";
 import { Check, ListRow, Panel } from "@/components/ui/panel";
@@ -207,7 +206,6 @@ export default function CreateScreen() {
 	const { height } = useWindowDimensions();
 	const [photo, setPhoto] = useState<string | null>(null);
 	const [picked, setPicked] = useState<number[]>([]);
-	const [fix, setFix] = useState("");
 	const [msg, setMsg] = useState<EditMsg>("");
 	const [repeatOpen, setRepeatOpen] = useState(false);
 	const [tapping, setTapping] = useState(false);
@@ -229,8 +227,10 @@ export default function CreateScreen() {
 		outcome,
 		setOutcome,
 		submit,
-		edit,
+		sent,
+		resend,
 		change,
+		followText,
 		retry,
 		confirmAll,
 		confirmOne,
@@ -390,8 +390,8 @@ export default function CreateScreen() {
 			stale = true;
 		};
 	}, [review, picked]);
-	// `words` stays the same through a sitting sheet's edits; a new read replaces it.
-	useEffect(() => (setFix(""), setMsg(""), setUnfolded(false), setSit(null), setLive(null)), [confirm?.words]);
+	// `at` stays the same through a sitting sheet's edits; a new plan replaces it.
+	useEffect(() => (setMsg(""), setUnfolded(false), setSit(null), setLive(null)), [confirm?.at]);
 
 	const offlineRow = offline ? <OfflineLine text={t("Saved, we'll plan it online")} testID="capture-offline" /> : null;
 	const close = () => {
@@ -469,6 +469,15 @@ export default function CreateScreen() {
 				{foot}
 			</>,
 		);
+	const byHand = (
+		<Animated.View entering={APPEAR} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, marginTop: 12, paddingHorizontal: 4 }}>
+			<UiIcon name="pencil" size={24} color={muted} />
+			<T style={{ flex: 1 }}>{t("Edited by hand")}</T>
+			<Button testID="capture-use-text" variant="secondary" size="act" disabled={!!busy || moving || tapping} onPress={followText}>
+				<Text>{t("Use the text")}</Text>
+			</Button>
+		</Animated.View>
+	);
 	const badge = (kind: Kind, icon: UiIconName) => <TypeBadge kind={kind} icon={<UiIcon name={icon} size={28} />} />;
 
 	if (review) {
@@ -514,6 +523,7 @@ export default function CreateScreen() {
 						})}
 					</Panel>
 				</ScrollView>
+				{review.kept ? byHand : null}
 				<T v="meta" className="mt-3 text-center">
 					{review.items.some((it, i) => it.type === "EXAM" && picked.includes(i)) ? t("We'll add revision sessions") : " "}
 				</T>
@@ -543,6 +553,8 @@ export default function CreateScreen() {
 		const slots = live ?? confirm.slots;
 		const n = slots.length;
 		const gone = !n && !!confirm.edited;
+		// Words changed but not sent: Add would save the plan of the old ones.
+		const unsent = !!draft.trim() && squash(draft) !== sent.current.text;
 		const now = zonedNow(tz);
 		// Each day of a repeat is its own deadline.
 		const due = confirm.item.deadline && !confirm.item.rrule ? parseStamp(confirm.item.deadline, tz) : null;
@@ -557,16 +569,6 @@ export default function CreateScreen() {
 		return layer(
 			"confirm",
 			<>
-				<T v="t2" style={{ paddingHorizontal: 4 }}>
-					{confirm.item.title}
-				</T>
-				{confirm.words.length ? (
-					<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
-						{confirm.words.map((w) => (
-							<Chip key={w}>{w}</Chip>
-						))}
-					</View>
-				) : null}
 				<ScrollView style={{ flex: 1, marginTop: 16 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
 					{confirm.item.rrule && n ? (
 						<View style={{ marginBottom: 12 }}>
@@ -637,23 +639,17 @@ export default function CreateScreen() {
 						</Animated.View>
 					) : null}
 				</ScrollView>
+				{confirm.byText ? byHand : null}
 				{msg ? <EditMessage msg={msg} /> : null}
 				<EditLine
-					value={fix}
-					hints={[
-						t("evening"),
-						t("only 3 sessions"),
-						t("by Fri"),
-						t("weekend afternoon"),
-						t("90 min"),
-						t("Sat 9:00-11:00"),
-						t("at the library"),
-						t("name study chapter 2"),
-					]}
+					value={draft}
+					sent={sent.current.text}
+					maxLength={AGENT_TEXT_MAX}
+					hints={[t("Add a task")]}
 					tz={tz}
 					busy={!!busy}
-					onType={(x) => (setFix(x), setMsg(""))}
-					onSubmit={(x, via) => x.trim() && void edit(x, via).then(setMsg)}
+					onType={(x) => (setDraft(x), setMsg(""))}
+					onSubmit={(x, via) => void resend(x, via).then(setMsg)}
 				/>
 				<View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12 }}>
 					<GlassButton testID="capture-close" accessibilityLabel={t("Cancel")} icon={X} onPress={close} />
@@ -670,7 +666,7 @@ export default function CreateScreen() {
 								icon: "check",
 								primary: true,
 								testID: "capture-confirm",
-								disabled: gone || moving || tapping || !!busy || !clash.ready,
+								disabled: gone || unsent || moving || tapping || !!busy || !clash.ready,
 							},
 						)}
 					</View>

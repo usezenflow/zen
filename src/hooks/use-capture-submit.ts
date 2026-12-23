@@ -32,6 +32,8 @@ export type Busy = "reading" | "saving" | null;
 /** The reader's items, listed to pick from. */
 export interface Review {
 	items: ReaderItem[];
+	/** The one of `items` changed by hand before the text named more: its sittings, and the item as the text says it. */
+	kept?: { item: ReaderItem; slots: Slot[]; read: ReaderItem };
 }
 /** Why nothing was added: the words have no task name, or a photo has no schedule. */
 export type Outcome = "unclear" | "none" | "preview" | null;
@@ -48,13 +50,17 @@ export interface Slot {
 	/** The placer started before the asked earliest day: nothing later fit. */
 	early?: boolean;
 }
-/** One read item waiting for its count to be confirmed: where it lands and the words the read found. */
-export interface Confirm {
+/** One item and where it lands. */
+interface Plan {
 	item: ReaderItem;
 	slots: Slot[];
-	words: string[];
-	/** Clock captured when previewed, reused on confirm so lead/notBefore stay identical. */
+	/** Clock captured when previewed, reused on confirm so lead/notBefore stay identical; each new plan has its own. */
 	at?: Date;
+}
+/** The plan waiting for its count to be confirmed. */
+export interface Confirm extends Plan {
+	/** Set once the plan is changed by hand: what the text alone gives. */
+	byText?: Plan;
 	/** A sitting sheet changed the list; an empty list then means every sitting was removed. */
 	edited?: boolean;
 }
@@ -79,10 +85,12 @@ export interface CaptureSubmit {
 	setOutcome: (outcome: Outcome) => void;
 	sent: RefObject<{ text: string; via?: Via }>;
 	submit: (raw: string, via?: Via) => Promise<unknown>;
-	/** Reads `line` as a change to the item waiting to be confirmed; "" when it was taken. A line it cannot take leaves the plan as it is. */
-	edit: (line: string, via: "typed" | "voice") => Promise<EditMsg>;
+	/** Sends the whole line again over the plan waiting to be confirmed: words added at its end change that plan, any other change is read afresh. "" when it was taken. */
+	resend: (line: string, via: "typed" | "voice") => Promise<EditMsg>;
 	/** The same change from a control: its repeat, time or length. */
 	change: (words: Partial<SeriesWords>, fields?: EditFields) => Promise<EditMsg>;
+	/** Drops the changes made by hand: the plan is what the text says. */
+	followText: () => void;
 	/** Sends what failed again: the edited plan when there is one, else the words. */
 	retry: () => void;
 	confirmAll: (chosen: ReaderItem[], at?: Date) => void;
@@ -94,6 +102,11 @@ export interface CaptureSubmit {
 	/** Replaces the confirmed item's list: a sitting sheet's Done or a removed sitting. */
 	setSittings: (item: ReaderItem, slots: Slot[]) => void;
 }
+
+const planOf = ({ item, slots, at }: Plan): Plan => ({ item, slots, at });
+const sameTitle = (a: ReaderItem, b: ReaderItem) => a.title.toLowerCase() === b.title.toLowerCase();
+/** The text's new plan. One changed by hand stays as it is while the title is the same; the text's waits behind it. */
+const textPlan = (c: Confirm | null, plan: Plan): Confirm => (c?.byText && sameTitle(c.item, plan.item) ? { ...c, byText: plan } : plan);
 
 /** Resolves once the state just set is on screen. The reader and planner run on this thread, so work started sooner would freeze the old frame. */
 export const painted = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0)));
@@ -171,6 +184,23 @@ const whyNot = (results: BulkCreateItemResult[], items: BulkCreateItem[], extra?
 	return t("Couldn't add that task");
 };
 
+/** A repeat with sittings set by hand no longer follows its rule: each listed sitting is its own row, pinned where it was shown. */
+const pinned = (line: Line, slots: Slot[], tz: string): Line[] =>
+	sittingsOf(slots, tz).map((s, i) => ({
+		...line,
+		start: new Date(s.start),
+		minutes: s.durationMinutes,
+		minutesInferred: false,
+		deadline: zonedWallClockToUtc(new Date(new Date(slots[i].end).setHours(23, 59, 0, 0)), tz),
+		rrule: undefined,
+		planKey: undefined,
+		notBefore: undefined,
+		windows: undefined,
+		clocks: undefined,
+		days: undefined,
+		sittingMinutes: undefined,
+	}));
+
 /** Keeps previewed sittings only when the server accepts them: one-off, within `MAX_SITTINGS`, and not already past. */
 const heldSittings = (u: Understood, slots: Slot[] | undefined, now: Date, tz: string): Line["sittings"] => {
 	if (!slots?.length || u.rrule) return undefined;
@@ -228,6 +258,7 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 
 	const fail = () => {
 		setBusy(null);
+		setConfirm(null); // the plan no longer matches the line that failed
 		setFailed(true);
 	};
 
@@ -246,26 +277,34 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			// A prep-only exam has no time to pin: only its plan is saved.
 			const prepOnly = list.filter((u) => u.prep && !fixedStartOf(u));
 			const timed = list.filter((u) => !prepOnly.includes(u));
-			const rows = timed.map((u) => {
-				const sittings = heldSittings(u, kept?.[list.indexOf(u)], new Date(), tz);
+			// `owners[i]` is what row `i` was made from: a repeat set by hand has a row per sitting.
+			const owners: Understood[] = [];
+			const rows = timed.flatMap((u): Line[] => {
+				const slots = kept?.[list.indexOf(u)];
+				if (u.rrule && slots?.length) {
+					owners.push(...slots.map(() => u));
+					return pinned(rowOf(u, now, tz), slots, tz);
+				}
+				owners.push(u);
+				const sittings = heldSittings(u, slots, new Date(), tz);
 				const keptMinutes = sittings?.reduce((n, s) => n + s.durationMinutes, 0) ?? 0;
-				return {
+				return [{
 					...rowOf(u, now, tz, sittings),
 					// Preview may cut a guessed duration to fit the deadline; keep the saved work equal to the held sittings.
 					...(keptMinutes > 0 && u.minutes != null && keptMinutes < u.minutes && u.minutesInferred ? { minutes: keptMinutes } : {}),
 					...(landing?.start ? { start: landing.start, minutes: landing.minutes } : {}),
-				};
+				}];
 			});
 			const built = buildItems(rows, now, (title) => medianMinutes(palette, title));
 			const results = await bulkInChunks(
-				built.items.map((item, i) => (timed[i].reader ? { ...item, reader: timed[i].reader } : item)),
+				built.items.map((item, i) => (owners[i].reader ? { ...item, reader: owners[i].reader } : item)),
 				(items) => bulkCreateSessions({ items }),
 			);
 			const placed = placedOf(built.items, results);
 			const created = placed.filter((p) => p.id);
 			let bad = results.filter((r) => r.status === "ERROR").length;
 			// Each exam's prep task follows the exam, tied to it; a failed one keeps the exam.
-			const preps = timed.flatMap((u, i) => {
+			const preps = owners.flatMap((u, i) => {
 				const r = results.find((x) => x.index === i);
 				const task =
 					u.prep && r?.status === "CREATED" && r.scheduledStartTime
@@ -295,7 +334,7 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			if (userId) {
 				const next = structuredClone(palette);
 				// A split task is one line: learn its whole length once, not per sitting.
-				for (const p of new Map(created.map((p) => [p.index, p])).values()) record(next, { title: p.title, durationMinutes: p.minutes }, Date.now());
+				for (const p of new Map(created.map((p) => [owners[p.index], p])).values()) record(next, { title: p.title, durationMinutes: p.minutes }, Date.now());
 				paletteDisk.save(userId, next);
 				setPalette(next);
 			}
@@ -392,6 +431,7 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		} catch (e) {
 			if (selectOffline(useConnectivity.getState())) {
 				setBusy(null);
+				setConfirm(null);
 				return setHeld(true);
 			}
 			toast({ title: t("Request failed"), description: reportError("add", e), variant: "destructive" });
@@ -414,7 +454,9 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		if (items.length > 1) {
 			setBusy(null);
 			setConfirm(null);
-			return setReview({ items });
+			const read = confirm?.byText && items.find((i) => sameTitle(i, confirm.item));
+			if (!confirm || !read) return setReview({ items });
+			return setReview({ items: items.map((i) => (i === read ? confirm.item : i)), kept: { item: confirm.item, slots: confirm.slots, read } });
 		}
 		// The count needs the preview; a failed preview still confirms, without rows.
 		const previewAt = new Date();
@@ -432,20 +474,12 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			setConfirm(null);
 			return setOutcome("preview");
 		}
-		const words = [
-			...new Set(
-				res.mentions
-					.map((m) => body.slice(m.start, m.end))
-					.filter(Boolean)
-					.map((w) => w[0].toUpperCase() + w.slice(1)),
-			),
-		];
 		setBusy(null);
-		setConfirm({ item: items[0], slots, words, at: previewAt });
+		setConfirm((c) => textPlan(c, { item: items[0], slots, at: previewAt }));
 	};
 
-	/** Previews the confirmed item as `make` changes it; the old plan stays until the new one has room. */
-	const remake = async (make: (c: Confirm, days: string[], now: Date) => Promise<ReaderItem | null | "unclear">): Promise<EditMsg> => {
+	/** Previews the confirmed item as `make` changes it; the old plan stays until the new one has room. With `said` the text changes its own plan, else a control changes the one shown. */
+	const remake = async (make: (c: Plan, days: string[], now: Date) => Promise<ReaderItem | null | "unclear">, said?: { text: string; via?: Via }): Promise<EditMsg> => {
 		if (!confirm || busy || reading.current) return "";
 		if (offline) return "offline";
 		reading.current = true;
@@ -453,14 +487,16 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		try {
 			await painted();
 			const at = new Date();
-			const days = [...new Set(confirm.slots.map((s) => format(s.start, "yyyy-MM-dd")))].sort();
-			const item = await make(confirm, days, zonedNow(tz));
+			const from = said ? (confirm.byText ?? confirm) : confirm;
+			const days = [...new Set(from.slots.map((s) => format(s.start, "yyyy-MM-dd")))].sort();
+			const item = await make(from, days, zonedNow(tz));
 			if (item === "unclear") return "unclear";
 			if (!item) return "same";
 			const slots = await peek(item, [], [], at);
 			if (!slots.length) return "full";
-			// The words of the first line may no longer hold, so the plan speaks for itself.
-			setConfirm((c) => c && { item, slots, words: [], at });
+			const plan = { item, slots, at };
+			setConfirm((c) => c && (said ? textPlan(c, plan) : { ...plan, byText: c.byText ?? planOf(c) }));
+			if (said) sent.current = said;
 			return "";
 		} catch (e) {
 			if (isAxiosError(e) && e.response?.status === 409) return "full";
@@ -471,14 +507,35 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			setBusy(null);
 		}
 	};
-	const edit = (line: string, via: "typed" | "voice") =>
+	const edit = (line: string, said: { text: string; via?: Via }, via: "typed" | "voice") =>
 		remake(async (c, days, now) => {
 			const { words, days: picked } = wordsOf(line, c.item, days, now);
-			const said = words.rest ? await editText({ text: words.rest, source: via, title: c.item.title, ref: nowWC(now) }) : {};
-			const fields: EditFields = picked ? { ...said, days: picked } : said;
+			const read = words.rest ? await editText({ text: words.rest, source: via, title: c.item.title, ref: nowWC(now) }) : {};
+			// "và học lý 8h tối" names a second task: its time is not a change to the first. "buổi tối" and "muộn hơn" are all change.
+			if (words.rest && !read.shift) {
+				const { items } = await readText({ text: said.text.slice(0, -line.length) + words.rest, source: via, ref: nowWC(now) });
+				const titles = new Set(items.map((i) => i.title.toLowerCase()));
+				if (titles.size > 1 && !(Object.keys(read).length && titles.has(words.rest.toLowerCase()))) return "unclear";
+			}
+			const fields: EditFields = picked ? { ...read, days: picked } : read;
 			if (!Object.keys(fields).length && words.scope === "one" && !words.stop) return "unclear";
 			return editItem(c.item, words, fields, days, now);
-		});
+		}, said);
+	const resend = async (line: string, via: "typed" | "voice"): Promise<EditMsg> => {
+		const body = squash(line);
+		if (!body || body === sent.current.text) return "";
+		if (offline) return "offline";
+		const added = body.startsWith(sent.current.text) ? body.slice(sent.current.text.length) : "";
+		// Only whole words: "6:3" grown to "6:30" is a new line.
+		if (/^[\s,.;]+\S/.test(added)) {
+			const said = { text: body, via: via === "voice" ? via : undefined };
+			const msg = await edit(added.replace(/^[\s,.;]+/, ""), said, via);
+			if (msg === "same") sent.current = said; // the plan already says it
+			if (msg !== "unclear") return msg;
+		}
+		await submit(body, via === "voice" ? via : undefined);
+		return "";
+	};
 	const change = (words: Partial<SeriesWords>, fields: EditFields = {}) =>
 		remake(async (c, days, now) => editItem(c.item, { scope: "following", stop: false, rest: "", ...words }, fields, days, now));
 
@@ -510,8 +567,13 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		const batchInputs: CreateSessionInput[] = [];
 		const owners: (number | null)[] = [];
 		for (const entry of timed) {
-			batchInputs.push(inputFor(entry.item, now));
-			owners.push(entry.index);
+			const kept = keptOf(entry.item);
+			const inputs =
+				kept && entry.item.rrule
+					? buildItems(pinned(rowOf(understoodOfItem(entry.item, tz), now, tz), kept, tz), now).items.map(toCreateInput)
+					: [inputFor(entry.item, now, sittingsOf(kept ?? [], tz))];
+			batchInputs.push(...inputs);
+			owners.push(...inputs.map(() => entry.index));
 		}
 		for (const entry of timed) {
 			const u = understoodOfItem(entry.item, tz);
@@ -533,7 +595,9 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			results.forEach((res, i) => {
 				const owner = owners[i];
 				if (owner === null) return;
-				out[owner] = res.error ? t(res.error) : slotsFromPreview(res, tz);
+				const before = out[owner];
+				if (typeof before === "string") return;
+				out[owner] = res.error ? t(res.error) : [...(before ?? []), ...slotsFromPreview(res, tz)];
 			});
 			return out;
 		} catch (e) {
@@ -543,7 +607,8 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			}
 			const taken: Slot[] = [];
 			for (const entry of [...timed, ...prepOnly]) {
-				out[entry.index] = await peek(entry.item, [], taken, now).then(
+				const kept = keptOf(entry.item);
+				out[entry.index] = await (kept && entry.item.rrule ? Promise.resolve(kept) : peek(entry.item, kept, taken, now)).then(
 					(slots) => (taken.push(...slots), slots),
 					(err) => reportError("add", err),
 				);
@@ -569,7 +634,13 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		void placeAdds([understoodOfItem(confirm.item, tz)], confirm.slots.some((s) => s.held) ? [confirm.slots] : undefined, landing, confirm.at);
 	};
 
-	const setSittings = (item: ReaderItem, slots: Slot[]) => setConfirm((c) => c && { ...c, item, slots, edited: true });
+	const setSittings = (item: ReaderItem, slots: Slot[]) => setConfirm((c) => c && { ...c, item, slots, edited: true, byText: c.byText ?? planOf(c) });
+	const followText = () => {
+		setConfirm((c) => c?.byText ?? c);
+		setReview((r) => (r?.kept ? { items: r.items.map((i) => (i === r.kept?.item ? r.kept.read : i)) } : r));
+	};
+	/** The sittings a listed item was given by hand. */
+	const keptOf = (item: ReaderItem) => (review?.kept?.item === item && review.kept.slots.some((s) => s.held) ? review.kept.slots : undefined);
 
 	// Saved in the order the preview placed them, at the same reference clock, as normal proposals.
 	const confirmAll = (chosen: ReaderItem[], at?: Date) => {
@@ -577,7 +648,7 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		if (!chosen.length) return;
 		void placeAdds(
 			fixedFirst(chosen).map((item) => understoodOfItem(item, tz)),
-			undefined,
+			fixedFirst(chosen).map(keptOf),
 			undefined,
 			at,
 		);
@@ -597,8 +668,9 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		setOutcome,
 		sent,
 		submit,
-		edit,
+		resend,
 		change,
+		followText,
 		retry,
 		confirmAll,
 		confirmOne,

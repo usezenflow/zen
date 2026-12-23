@@ -35,11 +35,23 @@ const total = (list: Slot[]) => list.reduce((n, s) => n + lengthOf(s), 0);
 const snap = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, Math.round(minutesOf(d) / SLOT_MINUTES) * SLOT_MINUTES);
 const sameStart = (a: Slot, b: Slot) => +a.start === +b.start;
 
-/** `item` with the length the sittings add up to, no longer the reader's guess. */
-const withTotal = (item: ReaderItem, minutes: number): ReaderItem => ({
+/** `item` with the length the sittings add up to, no longer the reader's guess. A repeat's length is each sitting's own, so it stays. */
+const withTotal = (item: ReaderItem, minutes: number): ReaderItem =>
+	item.rrule ? item : { ...item, durationMinutes: minutes, inferred: item.inferred.filter((k) => k !== "durationMinutes") };
+
+/** One sitting of a repeat as a task of its own, to find room for on `days`. */
+const alone = (item: ReaderItem, minutes: number, days: string[]): ReaderItem => ({
 	...item,
+	type: "TASK",
+	rrule: undefined,
+	planKey: undefined,
+	startsAt: undefined,
+	notBefore: undefined,
 	durationMinutes: minutes,
+	sittingMinutes: undefined,
 	inferred: item.inferred.filter((k) => k !== "durationMinutes"),
+	days,
+	deadline: `${[...days].sort().at(-1)} 23:59`,
 });
 
 /** The sitting as a saved session, so the saved sheet's line reader (`editPatch`) and wording apply to it. */
@@ -215,30 +227,35 @@ export function SittingSheet({
 				source: from,
 				ref: { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate(), h: now.getHours(), mi: now.getMinutes() },
 			});
-			const patch = editPatch(fields, session, tz);
+			// A sitting of a repeat has no deadline, but "buổi sáng" still means a time that day.
+			const part = fields.windows || fields.after !== undefined || fields.before !== undefined;
+			const patch = editPatch(fields, item.rrule && part ? { ...session, deadline: session.scheduledStartTime } : session, tz);
 			const bounds = patch.windows || patch.days || patch.clocks;
 			if (!patch.scheduledStartTime && !patch.durationMinutes && !bounds) return setMsg("unclear");
 
 			const len = patch.durationMinutes ?? lengthOf(own);
 			const others = list.filter((_, j) => j !== i);
-			const kept = others.filter((s) => s.held);
+			// Each sitting of a repeat stands on its own: the others stay where they are.
+			const kept = item.rrule ? others : others.filter((s) => s.held);
 			let target: Slot;
 			if (patch.scheduledStartTime || !bounds) {
 				const start = patch.scheduledStartTime ? snap(zonedDate(patch.scheduledStartTime, tz)) : own.start;
 				target = { start, end: addMinutes(start, len), held: true };
 			} else {
 				// The server finds this sitting's room inside the new bounds, around the sittings already held.
-				const around = await peek(
-					{ ...withTotal(item, len + total(kept)), windows: patch.windows as ReaderWindow[] | undefined, days: patch.days, clocks: patch.clocks ?? undefined },
-					kept,
-				);
+				const asked = { windows: patch.windows as ReaderWindow[] | undefined, clocks: patch.clocks ?? undefined };
+				const around = item.rrule
+					? await peek({ ...alone(item, len, patch.days?.length ? patch.days : [format(own.start, "yyyy-MM-dd")]), ...asked }, [], kept)
+					: await peek({ ...withTotal(item, len + total(kept)), ...asked, days: patch.days }, kept);
 				const mine = around.find((p) => !kept.some((k) => sameStart(k, p)));
 				if (!mine) return setMsg("full");
 				target = { ...mine, held: true };
 			}
 			if (target.start < now || kept.some((k) => k.start < target.end && target.start < k.end)) return setMsg("full");
 
-			const next = await peek(withTotal(item, total(list) - lengthOf(own) + len), [...kept, target]);
+			const next = item.rrule
+				? [...kept, target].sort((a, b) => +a.start - +b.start)
+				: await peek(withTotal(item, total(list) - lengthOf(own) + len), [...kept, target]);
 			// Closed while the preview ran: the list behind keeps the times Add will save.
 			if (closed.current) return;
 			const follow = next.filter((s) => !sameStart(s, target) && !list.some((o) => sameStart(o, s))).length;
