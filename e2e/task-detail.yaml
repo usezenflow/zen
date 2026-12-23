@@ -5,7 +5,7 @@ appId: com.alpha.zen
 - openLink: "zen:///?type=1"
 - inputText: "đọc sách 8h tối nay"
 - tapOn: "Gửi"
-- tapOn: "Tìm việc"
+- tapOn: "Tìm kiếm"
 - inputText: "đọc sách"
 - tapOn: "Đọc sách"
 - tapOn: "Đọc sách"

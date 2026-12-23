@@ -6,7 +6,7 @@ appId: com.alpha.zen
 - inputText: "học nhóm 3h chiều mai"
 - tapOn: "Gửi"
 - assertVisible: "Hoàn tác"
-- tapOn: "Tìm việc"
+- tapOn: "Tìm kiếm"
 - inputText: "học nhóm"
 - assertVisible: "Ngày mai"
 - assertVisible: "15:00"

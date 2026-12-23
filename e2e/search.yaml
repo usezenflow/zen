@@ -4,7 +4,7 @@ appId: com.alpha.zen
 - runFlow: sub/start.yaml
 - runFlow: sub/connect.yaml
 - tapOn: "Quay lại"
-- tapOn: "Tìm việc"
+- tapOn: "Tìm kiếm"
 - inputText: "bài tập lớn"
 - tapOn: ".*Bài tập lớn 01.*"
 - assertVisible: ".*Trí tuệ nhân tạo.*"
