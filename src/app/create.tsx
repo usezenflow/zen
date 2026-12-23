@@ -3,7 +3,7 @@ import { AGENT_TEXT_MAX, allowedRanges, type ReaderItem } from "@/shared";
 import { addMinutes } from "date-fns";
 import { BlurView } from "expo-blur";
 import * as Haptics from "expo-haptics";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
 import { AppState, Keyboard, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
@@ -13,6 +13,7 @@ import { SpinKoi } from "@/components/brand/spin-koi";
 import { EmptyMark } from "@/components/brand/state-marks";
 import { MicSun, OfflineLine, PhotoCard, usePalette, Wave } from "@/components/capture/capture-views";
 import { ClashSheet } from "@/components/capture/clash-sheet";
+import { PhotoMenu, type PhotoSource } from "@/components/capture/photo-menu";
 import { SittingRow, SittingSheet } from "@/components/capture/sitting-sheet";
 import { EditLine } from "@/components/home/edit-line";
 import { T, typeStyle } from "@/components/home/t";
@@ -24,7 +25,6 @@ import { GlassButton } from "@/components/ui/glass-button";
 import { Check, ListRow, Panel } from "@/components/ui/panel";
 import { StateBlock } from "@/components/ui/state-block";
 import { Text } from "@/components/ui/text";
-import { useToast } from "@/components/ui/toast";
 import { KIND_TOKENS, type Kind, TypeBadge } from "@/components/ui/type-badge";
 import { painted, type Slot, squash, useCaptureSubmit } from "@/hooks/use-capture-submit";
 import { type Found, useClash } from "@/hooks/use-clash";
@@ -35,7 +35,6 @@ import { dayLabel } from "@/lib/day-label";
 import { parseStamp } from "@/lib/extract/adapt";
 import { format, getLanguage, t, weekdayShort } from "@/lib/i18n";
 import { APPEAR, LEAVE } from "@/lib/motion";
-import { OcrUnavailable } from "@/lib/ocr-error";
 import { token } from "@/lib/palette/theme";
 import { usePreferences } from "@/lib/preferences";
 
@@ -203,18 +202,17 @@ function PlacedLine({
 export default function CreateScreen() {
 	useLanguage();
 	const router = useRouter();
+	const navigation = useNavigation();
 	const insets = useSafeAreaInsets();
 	const { dark, ink, muted } = usePalette();
-	const { toast } = useToast();
-	const { mode, listen } = useLocalSearchParams<{ mode?: string; listen?: string }>();
+	const { mode, from, listen } = useLocalSearchParams<{ mode?: string; from?: PhotoSource; listen?: string }>();
 	const start = mode ?? (listen === "1" ? "voice" : "type");
 	const tz = usePreferences().prefs.timezone;
 	const offline = useConnectivity(selectOffline);
 
 	const [typing, setTyping] = useState(start === "type");
 	const [voiceWanted, setVoiceWanted] = useState(start === "voice");
-	const [choosing, setChoosing] = useState(start === "scan");
-	const [scanning, setScanning] = useState(false);
+	const [scanning, setScanning] = useState(start === "scan");
 	const [denied, setDenied] = useState(false);
 	const [camDenied, setCamDenied] = useState(false);
 	const [nohear, setNohear] = useState(false);
@@ -317,10 +315,20 @@ export default function CreateScreen() {
 		return () => sub.remove();
 	}, []);
 
+	// iOS drops a picker opened while this modal is still coming in, so wait for it to arrive.
+	useEffect(() => {
+		if (start !== "scan") return;
+		const off = navigation.addListener("transitionEnd" as never, () => {
+			off();
+			void scan(from ?? "camera");
+		});
+		return off;
+	}, []);
+
 	/** Camera or the photo library; the photo goes to text recognition, the text to the reader. */
-	const scan = async (library: boolean) => {
+	const scan = async (source: PhotoSource) => {
+		const library = source === "library";
 		if (busy) return;
-		setChoosing(false);
 		setScanning(true);
 		setPhoto(null);
 		setCamDenied(false);
@@ -335,19 +343,15 @@ export default function CreateScreen() {
 			const got = await (library ? ImagePicker.launchImageLibraryAsync(opts) : ImagePicker.launchCameraAsync(opts)).catch(() => null);
 			if (!got || got.canceled || !got.assets[0]) {
 				setScanning(false);
-				return setChoosing(true);
+				return typing ? undefined : router.back();
 			}
 			setPhoto(got.assets[0].uri);
 			const { ocr } = await import("@/lib/ocr");
 			const joined = squash((await ocr(got.assets[0].uri)).join("\n")).slice(0, AGENT_TEXT_MAX);
 			if (!joined) setOutcome("none");
 			else await submit(joined, "ocr");
-		} catch (e) {
-			if (e instanceof OcrUnavailable) setOutcome("none");
-			else {
-				toast({ title: t("Request failed"), variant: "destructive" });
-				setChoosing(true);
-			}
+		} catch {
+			setOutcome("none");
 		}
 		setScanning(false);
 	};
@@ -695,18 +699,6 @@ export default function CreateScreen() {
 			),
 		);
 	}
-	if (choosing) {
-		return say(
-			t("Add a photo"),
-			null,
-			badge("exam", "camera"),
-			<View style={{ gap: 12 }}>
-				{action(t("Take a photo"), () => void scan(false), { icon: "camera", primary: true, testID: "capture-camera" })}
-				{action(t("Choose from library"), () => void scan(true), { icon: "image", testID: "capture-library" })}
-				{action(t("Cancel"), () => (typing ? setChoosing(false) : close()), { testID: "capture-close" })}
-			</View>,
-		);
-	}
 	if (outcome === "preview") {
 		return say(
 			t("Couldn't preview"),
@@ -723,10 +715,11 @@ export default function CreateScreen() {
 			t("Couldn't read the photo"),
 			t("Use a clear photo of the whole page"),
 			badge("task", "page"),
-			two(
-				cancel(),
-				action(t("Try again"), () => setChoosing(true), { icon: "retry", primary: true }),
-			),
+			<View style={{ gap: 12 }}>
+				{action(t("Take a photo"), () => void scan("camera"), { icon: "camera", primary: true })}
+				{action(t("Choose from library"), () => void scan("library"), { icon: "image" })}
+				{cancel()}
+			</View>,
 		);
 	}
 	if (camDenied) {
@@ -829,15 +822,9 @@ export default function CreateScreen() {
 		<View style={{ marginTop: 12, gap: 12 }}>
 			{offlineRow}
 			<Glass radius={34} clear style={{ minHeight: 68, flexDirection: "row", alignItems: "flex-end", paddingVertical: 6, paddingLeft: 8, paddingRight: 6 }}>
-				<Pressable
-					testID="capture-scan"
-					accessibilityRole="button"
-					accessibilityLabel={t("Add a photo")}
-					onPress={() => setChoosing(true)}
-					style={{ width: 48, height: 48, marginBottom: 4, alignItems: "center", justifyContent: "center" }}
-				>
-					<UiIcon name="camera" size={26} color={ink} />
-				</Pressable>
+				<View style={{ marginBottom: 4 }}>
+					<PhotoMenu testID="capture-scan" color={ink} onPick={(source) => void scan(source)} />
+				</View>
 				<TextInput
 					testID="capture-input"
 					autoFocus

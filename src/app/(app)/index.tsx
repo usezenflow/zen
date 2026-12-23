@@ -343,7 +343,7 @@ export default function HomeScreen() {
 				/>
 			</ScrollView>
 
-			<Dock onOpen={(mode) => router.push({ pathname: "/create", params: { mode } } as never)} />
+			<Dock onOpen={(mode, from) => router.push({ pathname: "/create", params: from ? { mode, from } : { mode } } as never)} />
 			{isToday ? null : <TodayPill ahead={selected > today} onPress={() => setSelected(today)} />}
 
 			{editing ? (

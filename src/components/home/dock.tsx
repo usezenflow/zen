@@ -3,6 +3,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { PhotoMenu, type PhotoSource } from "@/components/capture/photo-menu";
 import { T } from "@/components/home/t";
 import { UiIcon } from "@/components/Icons";
 import { Glass } from "@/components/ui/glass";
@@ -20,13 +21,13 @@ function useDockBottom() {
 type Mode = "scan" | "type" | "voice";
 
 /** Camera, the line and the mic in one bar, over a fade (mockups/ui.js `dock`). Each opens capture in its mode. */
-export function Dock({ onOpen }: { onOpen: (mode: Mode) => void }) {
+export function Dock({ onOpen }: { onOpen: (mode: Mode, from?: PhotoSource) => void }) {
 	const dark = useColorScheme().isDarkColorScheme;
 	const page = token(dark, "background");
 	const bottom = useDockBottom();
-	const go = (mode: Mode) => () => {
+	const go = (mode: Mode, from?: PhotoSource) => () => {
 		void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-		onOpen(mode);
+		onOpen(mode, from);
 	};
 	return (
 		<View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 104 + bottom }}>
@@ -46,15 +47,7 @@ export function Dock({ onOpen }: { onOpen: (mode: Mode) => void }) {
 					paddingRight: 6,
 				}}
 			>
-				<Pressable
-					accessibilityRole="button"
-					accessibilityLabel={t("Add a photo")}
-					onPress={go("scan")}
-					className="active:opacity-70"
-					style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}
-				>
-					<UiIcon name="camera" size={26} color={token(dark, "mutedForeground")} />
-				</Pressable>
+				<PhotoMenu testID="dock-photo" color={token(dark, "mutedForeground")} onPick={(from) => go("scan", from)()} />
 				<Pressable
 					testID="calendar-create"
 					accessibilityRole="button"
