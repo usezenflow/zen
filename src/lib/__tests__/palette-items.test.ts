@@ -154,6 +154,25 @@ describe("bulkInChunks", () => {
 	});
 });
 
+describe("bulkInChunks when a group fails", () => {
+	const items = buildItems(
+		Array.from({ length: MAX_BULK_SESSIONS + 1 }, (_, i) => ({ title: `t${i}` })),
+		now,
+	).items;
+	it("keeps the saved group and reports the failed one", async () => {
+		const fn = vi
+			.fn()
+			.mockImplementationOnce(async (chunk: unknown[]) => ({ results: chunk.map((_, index) => ({ index, status: "CREATED", id: `${index}`, scheduledStartTime: null })) }))
+			.mockRejectedValueOnce(new Error("down"));
+		const results = await bulkInChunks(items, fn);
+		expect(results.filter((r) => r.status === "CREATED")).toHaveLength(MAX_BULK_SESSIONS);
+		expect(results.at(-1)).toMatchObject({ index: MAX_BULK_SESSIONS, status: "ERROR" });
+	});
+	it("throws when nothing was saved", async () => {
+		await expect(bulkInChunks(items, vi.fn().mockRejectedValue(new Error("down")))).rejects.toThrow("down");
+	});
+});
+
 describe("results and repeats", () => {
 	const results: BulkCreateItemResult[] = [
 		{ index: 0, status: "CREATED", id: "a", scheduledStartTime: null },

@@ -43,6 +43,7 @@ async function allTasks(): Promise<Task[]> {
 const swipeDone = async (id: string) => {
   const s = await localServer();
   await s.handle({ method: "POST", path: `/sessions/${encodeURIComponent(id)}/complete` });
+  pushWidgets(); // past the adapter, which pushes for every other write
 };
 
 let timer: ReturnType<typeof setTimeout> | undefined, onTicked: (() => void) | undefined;

@@ -17,8 +17,10 @@ const open = () =>
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const nul = <T,>(v: T | null): T | undefined => (v === null ? undefined : v);
+/** One damaged row must not stop the whole upgrade. */
+const metaOf = (raw: string | null) => { try { return JSON.parse(raw ?? "{}"); } catch { return {}; } };
 const fromRow = (r: Row): Task => ({
-  ...JSON.parse(r.meta ?? "{}"),
+  ...metaOf(r.meta),
   id: r.id, title: r.title, kind: r.kind, effort: r.effort,
   deadline: nul(r.deadline), notBefore: nul(r.notBefore), rrule: nul(r.rrule), start: nul(r.start), end: nul(r.end),
   doneAt: nul(r.doneAt),

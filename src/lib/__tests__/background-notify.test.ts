@@ -20,6 +20,11 @@ describe("unseenNotifications", () => {
 		expect(got.map((n) => n.id)).toEqual(["new"]);
 	});
 
+	it("lists the oldest first, so the baseline can follow each posted row", () => {
+		const got = unseenNotifications([...items, row("mid", "2026-10-28T09:10:00.000Z")], "2026-10-28T07:00:00.000Z");
+		expect(got.map((n) => n.id)).toEqual(["old", "mid", "new"]);
+	});
+
 	it("does not repeat a row at the baseline", () => {
 		expect(unseenNotifications(items, "2026-10-28T10:00:00.000Z")).toEqual([]);
 	});

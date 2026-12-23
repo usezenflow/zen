@@ -53,6 +53,8 @@ export async function syncDeviceCalendar(
 	sessions: Session[],
 	ctx: PlanContext,
 	now: number = Date.now(),
+	/** Called after each new event: an app killed mid-sync must know what it already wrote, or it writes it twice. */
+	onCreate?: (links: DeviceLinks) => void,
 ): Promise<SyncResult> {
 	const calendarIds: Record<CalendarKind, string> = { TASK: "", EXAM: "", ASSIGNMENT: "", LECTURE: "", DND: "" };
 	const links: DeviceLinks = { ...state.links };
@@ -88,6 +90,7 @@ export async function syncDeviceCalendar(
 	const create = async (spec: DeviceEventSpec) => {
 		link(spec, await adapter.createEvent(calendarIds[spec.kind], spec));
 		result.created++;
+		onCreate?.({ ...links });
 	};
 
 	for (const spec of plan.create) {

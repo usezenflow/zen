@@ -11,10 +11,9 @@ const CHECK_KEY = "zenflow.update.check";
 const GRANT_READ_URI_PERMISSION = 1;
 const APK_MIME = "application/vnd.android.package-archive";
 
-/** Full version including `-beta.N` (see `releaseVersion` in app.config.ts). */
+/** package.json's version, put in the config by app.config.js. */
 export function installedVersion(): string | undefined {
-	const v = Constants.expoConfig?.extra?.releaseVersion;
-	return typeof v === "string" ? v : undefined;
+	return Constants.expoConfig?.version;
 }
 
 /** Store build number: the iOS build number or the Android version code. */
@@ -49,10 +48,10 @@ async function fetchReleases(): Promise<GithubRelease[] | null> {
 }
 
 /**
- * The newest release newer than this build, or null. Null on any failure: updating is never blocking,
- * and a failed ask is not kept, so the next one asks again.
+ * The newest release newer than this build, null when there is none, undefined when GitHub could not be asked.
+ * A failed ask is not kept, so the next one asks again.
  */
-export async function checkUpdate(): Promise<AvailableUpdate | null> {
+export async function checkUpdate(): Promise<AvailableUpdate | null | undefined> {
 	const current = installedVersion() ?? "";
 	let saved: {
 		at: number;
@@ -66,7 +65,7 @@ export async function checkUpdate(): Promise<AvailableUpdate | null> {
 	}
 	if (saved && saved.current === current && Date.now() - saved.at < TTL_MS) return saved.update;
 	const releases = await fetchReleases();
-	if (!releases) return null;
+	if (!releases) return undefined;
 	const update = pickUpdate(releases, current, Platform.OS === "ios" ? IPA_ASSET : APK_ASSET);
 	await AsyncStorage.setItem(CHECK_KEY, JSON.stringify({ at: Date.now(), current, update }));
 	return update;

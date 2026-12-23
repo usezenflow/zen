@@ -76,6 +76,9 @@ export function weekdayShort(date: Date) {
 	return language === "vi" ? ["CN", "T2", "T3", "T4", "T5", "T6", "T7"][date.getDay()] : format(date, "EEE");
 }
 
+/** "T6 25/12". */
+export const wdm = (d: Date) => `${weekdayShort(d)} ${d.getDate()}/${d.getMonth() + 1}`;
+
 /** `format` for standalone labels (headers, titles): Vietnamese month/day names come back lowercase. */
 export function formatTitle(...args: Parameters<typeof format>) {
 	const text = format(...args);

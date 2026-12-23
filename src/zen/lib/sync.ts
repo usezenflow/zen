@@ -2,7 +2,7 @@
 import { localServer } from "@/lib/local-api";
 import { ask as campusAsk, type Part } from "@/server/campus";
 import type { PortalFeeRow } from "./dlu";
-import type { ParsedMarks } from "./dlu/parse/student";
+import { type ParsedMarks, tidyMarks } from "./dlu/parse/student";
 import * as queue from "./queue";
 import * as store from "./store";
 
@@ -11,7 +11,7 @@ export type { Part };
 /** Marks last fetched, or null before the first fetch. */
 export async function getMarks(): Promise<ParsedMarks | null> {
   const raw = await store.kvGet("marks");
-  try { return raw ? (JSON.parse(raw) as ParsedMarks) : null; } catch { return null; }
+  try { return raw ? tidyMarks(JSON.parse(raw) as ParsedMarks) : null; } catch { return null; }
 }
 
 /** Fee lines last fetched, or null before the first fetch. */

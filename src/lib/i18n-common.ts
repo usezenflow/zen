@@ -14,7 +14,7 @@ export default {
 	"Profile saved on this device": "Đã lưu hồ sơ trên máy này",
 	Close: "Đóng",
 	"Back online": "Có mạng lại",
-	"Refreshing your calendar.": "Đang tải lịch mới.",
+	"Refreshing your calendar.": "Đang tải lịch mới",
 	"You're offline": "Đang mất mạng",
 	"Showing saved days. Changes can't be saved until you reconnect.": "Đang hiện lịch đã lưu. Có mạng lại mới lưu được.",
 	"Saved {time}": "Đã lưu {time}",
@@ -32,7 +32,7 @@ export default {
 	"Free from {time}": "Rảnh từ {time}",
 	"No free time today": "Hôm nay hết giờ rảnh",
 	"Sign in to continue": "Đăng nhập để tiếp tục",
-	"Couldn't reach Zenflow": "Chưa kết nối được Zenflow",
+	"Couldn't reach Zenflow": "zen gặp sự cố",
 	"Hours this week": "Giờ tuần này",
 	"{n}% vs last week": "{n}% so tuần trước",
 };

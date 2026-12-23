@@ -59,3 +59,6 @@ const createAnimatedComponent = <C,>(c: C) => c;
 const Animated = { View, Text, ScrollView, FlatList, Image, createAnimatedComponent };
 export { createAnimatedComponent };
 export default Animated;
+
+/** Turns enter and exit fades off; there are none here. */
+export const LayoutAnimationConfig = ({ children }: { children: unknown }) => children;

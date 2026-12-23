@@ -58,13 +58,13 @@ const edit = (id: string, time: string, len: number) => ({ start: hm(time), end:
 
 describe("conflictOf", () => {
 	it("moves the less urgent one: the run, and offers late", () => {
-		expect(shown(ask("t4", edit("t4", "20:30", 90)))).toBe(`Trùng chạy bộ, Dời lịch [${at("chạy bộ", "21:30", "22:00")}], Giữ, Trễ 6/1`);
+		expect(shown(ask("t4", edit("t4", "20:30", 90)))).toBe(`Trùng giờ với chạy bộ, Dời lịch [${at("chạy bộ", "21:30", "22:00")}], Giữ nguyên, Trễ đến 6/1`);
 	});
 	it("moves itself when it can wait longer, without late", () => {
-		expect(shown(ask("t5", edit("t5", "20:00", 30)))).toBe(`Trùng viết báo cáo hệ điều hành, Dời lịch [${at("chạy bộ", "20:00", "21:00")}], Giữ`);
+		expect(shown(ask("t5", edit("t5", "20:00", 30)))).toBe(`Trùng giờ với viết báo cáo hệ điều hành, Dời lịch [${at("chạy bộ", "20:00", "21:00")}], Giữ nguyên`);
 	});
 	it("never moves a series sitting", () => {
-		expect(shown(ask("t4", edit("t4", "18:00", 90)))).toBe(`Trùng tiếng Anh, Dời lịch [${at("viết báo cáo hệ điều hành", "18:00", "19:30")}], Giữ`);
+		expect(shown(ask("t4", edit("t4", "18:00", 90)))).toBe(`Trùng giờ với tiếng Anh, Dời lịch [${at("viết báo cáo hệ điều hành", "18:00", "19:30")}], Giữ nguyên`);
 	});
 	it("asks again for a deadline before the sitting", () => {
 		const c = ask("t8", { due: { date: "2026-12-16", at: 1440 } }, [], { asked: true });
@@ -76,7 +76,7 @@ describe("conflictOf", () => {
 	it("moves two others, one after the other", () => {
 		const call = row("d2", today, "22:00", 30, "Gọi về nhà");
 		const c = ask("t4", edit("t4", "20:00", 180), [call]);
-		expect(c?.line).toBe("Trùng 2 việc");
+		expect(c?.line).toBe("Trùng giờ với 2 việc");
 		expect(c?.choices[0].moves.map((m) => m.to.start)).toEqual([hm("23:00"), hm("23:30")]);
 	});
 	it("offers only keep and late when nothing is left before the deadline", () => {
@@ -84,7 +84,7 @@ describe("conflictOf", () => {
 		const rows = [...seed(), talk];
 		const got = conflictOf(talk, (d) => rows.filter((r) => r.date === d && r.id !== "d1"), ctx);
 		expect(got?.choices.map((x) => x.act)).toEqual(["keep", "late"]);
-		expect(got?.choices[1].label).toBe("Trễ T3");
+		expect(got?.choices[1].label).toBe("Trễ đến T3");
 	});
 	it("asks nothing without an overlap", () => expect(ask("t4", {})).toBeNull());
 	it("stays quiet after keep", () => {
@@ -95,7 +95,7 @@ describe("conflictOf", () => {
 	it("moves this one clear of all when another is fixed and mixed with a free one", () => {
 		const call = row("d2", today, "19:00", 30, "Gọi về nhà");
 		const c = ask("t5", edit("t5", "19:00", 30), [call]);
-		expect(c?.line).toBe("Trùng 2 việc");
+		expect(c?.line).toBe("Trùng giờ với 2 việc");
 		expect(c?.choices[0].moves.map((m) => m.id)).toEqual(["t5"]);
 	});
 	it("moves a task to the next days when its week is full", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseMarks, parseStudentInfo, weak } from "./student";
+import { parseMarks, parseStudentInfo, tidyMarks, weak } from "./student";
 
 const row = (over: Record<string, string | null> = {}) => ({
   StudentID: "2000000",
@@ -77,6 +77,14 @@ describe("parseMarks", () => {
       ],
     },
   ];
+
+  it("drops the portal's HTML from a course name and marks it as outside the programme", () => {
+    const star = [{ ...years[0], DanhSachDiem: [{ HocKy: "HK01", DanhSachDiemHK: [row({ CurriculumName: 'Giáo dục quốc phòng và an ninh 1 <span style="color:red">*</span>' }), row()] }] }];
+    const out = parseMarks(star);
+    expect(out.marks[0]).toMatchObject({ curriculumName: "Giáo dục quốc phòng và an ninh 1", extra: true });
+    expect(out.marks[1]).not.toHaveProperty("extra");
+    expect(JSON.stringify(tidyMarks(out))).toBe(JSON.stringify(out));
+  });
 
   it("keeps normalised course fields and an ungraded course as nulls", () => {
     const { marks } = parseMarks(years);

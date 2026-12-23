@@ -1,9 +1,9 @@
 /** Pure release and version logic for the self-updater; no React Native imports so it runs under plain-node Vitest. */
 
-export const RELEASES_REPO = "usezenflow/releases";
-export const APK_ASSET = "zenflow-android.apk";
-export const IPA_ASSET = "zenflow-ios-unsigned.ipa";
-const DOWNLOAD_PREFIX = `https://github.com/${RELEASES_REPO}/download/`;
+export const RELEASES_REPO = "usezenflow/zen";
+export const APK_ASSET = "zen-android.apk";
+export const IPA_ASSET = "zen-ios-unsigned.ipa";
+const DOWNLOAD_PREFIX = `https://github.com/${RELEASES_REPO}/releases/download/`;
 
 export interface Version {
 	major: number;
@@ -82,7 +82,7 @@ export function pickUpdate(releases: GithubRelease[], current: string | undefine
 				version: (release.tag_name ?? "").replace(/^v/, ""),
 				url,
 				size: typeof file?.size === "number" ? file.size : null,
-				page: release.html_url ?? `https://github.com/${RELEASES_REPO}`,
+				page: release.html_url ?? `https://github.com/${RELEASES_REPO}/releases`,
 				notes: notesOf(release.body),
 			},
 		};

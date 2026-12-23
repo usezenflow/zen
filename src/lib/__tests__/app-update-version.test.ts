@@ -1,14 +1,15 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { APK_ASSET, type GithubRelease, IPA_ASSET, notesOf, pickUpdate } from "../app-update-version";
+import { APK_ASSET, type GithubRelease, IPA_ASSET, notesOf, pickUpdate, RELEASES_REPO } from "../app-update-version";
 
-const asset = (name: string, host = "https://github.com/usezenflow/releases/download/") => ({
+const asset = (name: string, host = "https://github.com/usezenflow/zen/releases/download/") => ({
 	name,
 	browser_download_url: `${host}v1/${name}`,
 	size: 1000,
 });
 const release = (tag: string, body: string | null, assets = [asset(APK_ASSET), asset(IPA_ASSET)]): GithubRelease => ({
 	tag_name: tag,
-	html_url: `https://github.com/usezenflow/releases/tag/${tag}`,
+	html_url: `https://github.com/usezenflow/zen/releases/tag/${tag}`,
 	body,
 	assets,
 });
@@ -23,11 +24,18 @@ describe("notesOf", () => {
 });
 
 describe("pickUpdate", () => {
+	it("looks where the release workflow publishes", () => {
+		const ci = readFileSync(".github/workflows/mobile.yml", "utf8");
+		expect(ci).toContain(APK_ASSET);
+		expect(ci).toContain(IPA_ASSET);
+		expect(RELEASES_REPO).toBe("usezenflow/zen");
+	});
+
 	it("offers the newest newer release with this platform's asset", () => {
 		const update = pickUpdate([release("v26.0.0-beta.4", "- Mới"), release("v26.0.0-beta.5", "- Hơn nữa")], "26.0.0-beta.3", IPA_ASSET);
 		expect(update).toMatchObject({
 			version: "26.0.0-beta.5",
-			url: `https://github.com/usezenflow/releases/download/v1/${IPA_ASSET}`,
+			url: `https://github.com/usezenflow/zen/releases/download/v1/${IPA_ASSET}`,
 			notes: ["Hơn nữa"],
 		});
 	});

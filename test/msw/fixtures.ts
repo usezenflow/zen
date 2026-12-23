@@ -57,10 +57,15 @@ const mark = (over: Record<string, string | null>) => ({
   CurriculumName: "Nhập môn ngành CNTT", Credits: "3", DiemTK_10: "9.4", DiemTK_4: "4.0", DiemTK_Chu: "A", IsPass: "x",
   TB_HK_4: "3.60", TB_HK_10: "8.70", TB_TL_TN: "3.60", TB_TL_HK_10: "8.70", T_TC_TL_TN: "6", ...over,
 });
-/** One term, two passed courses: cumulative GPA 3.60. */
+/** One term: two passed courses, a failed one, one without a mark, one outside the programme. Cumulative GPA 3.60. */
 export const marksYears: PortalMarksYear[] = [{
   NamHoc: "2025-2026",
-  DanhSachDiem: [{ HocKy: "HK01", DanhSachDiemHK: [mark({}), mark({ ScheduleStudyUnitID: "23120CT110203", CurriculumID: "20CT1102", CurriculumName: "Toán rời rạc", DiemTK_10: "8.0", DiemTK_4: "3.2", DiemTK_Chu: "B+" })] }],
+  DanhSachDiem: [{ HocKy: "HK01", DanhSachDiemHK: [mark({}), mark({ ScheduleStudyUnitID: "23120CT110203", CurriculumID: "20CT1102", CurriculumName: "Toán rời rạc", DiemTK_10: "8.0", DiemTK_4: "3.2", DiemTK_Chu: "B+" }),
+    mark({ ScheduleStudyUnitID: "23120CT110303", CurriculumID: "20CT1103", CurriculumName: "Vật lý đại cương", DiemTK_10: "3.1", DiemTK_4: "0.0", DiemTK_Chu: "F", IsPass: null }),
+    mark({ ScheduleStudyUnitID: "23120CT110403", CurriculumID: "20CT1104", CurriculumName: "Phân tích thiết kế hệ thống thông tin", DiemTK_10: null, DiemTK_4: null, DiemTK_Chu: null, IsPass: null }),
+    // The portal marks a course outside the programme with a red star in raw HTML.
+    mark({ ScheduleStudyUnitID: "23120CT110503", CurriculumID: "20CT1105", CurriculumName: 'Giáo dục thể chất 1 <span style="color:red">*</span>', DiemTK_10: "6.0", DiemTK_4: "2.0", DiemTK_Chu: "C" }),
+  ] }],
 }];
 export const GPA = "3.60";
 

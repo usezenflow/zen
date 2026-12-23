@@ -20,7 +20,7 @@ export const isDueMark = (s: Pick<Session, "type" | "deadline" | "scheduledStart
 	s.type === "ASSIGNMENT" && (!s.deadline || Date.parse(s.deadline) === Date.parse(s.scheduledStartTime ?? ""));
 
 export function kindLabel(k: Kind): string {
-	const labels: Record<Kind, string> = { lec: "Classes", asg: "Due", exam: "Exam", study: "Revise", task: "Personal task", dnd: "Busy", hol: "Day off" };
+	const labels: Record<Kind, string> = { lec: "Classes", asg: "Due", exam: "Exam", study: "Revise", task: "Personal task", dnd: "Busy", hol: "Day off", danger: "", plain: "" }; // the last two are badge looks, never a session
 	return t(labels[k]);
 }
 
@@ -51,7 +51,7 @@ export function itemMeta(s: Session, siblings: Session[], tz: string, day?: stri
 	const group = s.prepForSessionId ? (x: Session) => x.prepForSessionId === s.prepForSessionId : s.seriesId ? (x: Session) => x.seriesId === s.seriesId : null;
 	const at = (x: Session) => Date.parse(x.scheduledStartTime ?? "");
 	const sitting = group ? siblings.filter(group).sort((a, b) => at(a) - at(b)) : [];
-	const part = sitting.length ? t("Session {i}/{n}", { i: sitting.findIndex((x) => x.id === s.id) + 1, n: sitting.length }) : "";
+	const part = sitting.length > 1 ? t("Session {i}/{n}", { i: sitting.findIndex((x) => x.id === s.id) + 1, n: sitting.length }) : "";
 	if (!s.scheduledStartTime) return part || minsText(s.durationMinutes);
 	const start = zonedDate(s.scheduledStartTime, tz);
 	const startMin = minutesOf(start);

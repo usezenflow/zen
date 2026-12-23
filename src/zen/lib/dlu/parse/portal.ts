@@ -127,6 +127,9 @@ function orNull(value: string | null | undefined): string | null {
   return value?.trim() || null;
 }
 
+/** zen: the portal may end a name with a red star in HTML; it is not part of the name. */
+const courseName = (value: string | null | undefined) => orNull(value?.replace(/<[^>]*>/g, "").replace(/\s*\*+\s*$/, ""));
+
 /** `4` or `"4"` → 4; null for absent, blank or non-integer values. */
 function credits(value: number | string | null | undefined): number | null {
   const text = value?.toString().trim();
@@ -235,7 +238,7 @@ export function parseTimetable(
       legacyExternalKey: hasMeetingId
         ? legacyPortalMeetingKey(meetingId)
         : null,
-      title: orNull(row.CurriculumName) ?? sectionId,
+      title: courseName(row.CurriculumName) ?? sectionId,
       type: "LECTURE",
       scheduledStartTime: minutesToUtc(dateStr, block.startMin, timezone),
       durationMinutes: block.durationMinutes,
@@ -259,7 +262,7 @@ export function parseTimetable(
       sections.set(sectionId, {
         scheduleStudyUnitId: sectionId,
         curriculumId,
-        curriculumName: orNull(row.CurriculumName) ?? sectionId,
+        curriculumName: courseName(row.CurriculumName) ?? sectionId,
         yearStudy,
         termId,
         groupNo,
@@ -334,7 +337,7 @@ export function parseExams(
     items.push({
       externalKey: ref,
       title:
-        orNull(row.CurriculumName) ??
+        courseName(row.CurriculumName) ??
         orNull(row.ScheduleStudyUnitID) ??
         "Kỳ thi",
       type: "EXAM",

@@ -8,7 +8,7 @@ import { Platform } from "react-native";
 import { listNotifications } from "@/api/notifications";
 import { listSessions } from "@/api/tasks";
 import { restoreSessionCookie } from "@/lib/api-client";
-import { latestInstant, unseenNotifications } from "@/lib/background-notify-core";
+import { latestInstant, noticeIdentifier, unseenNotifications } from "@/lib/background-notify-core";
 import { scheduleDailyLoop } from "@/lib/daily-loop";
 import { debugLog } from "@/lib/debug-log";
 
@@ -23,10 +23,17 @@ export const usesLocalPoll = true;
 const TASK = "zenflow-notify-poll";
 const SEEN_KEY = "zenflow.notify.seen";
 
-async function markSeen(sentAt: string) {
-	const prev = await SecureStore.getItemAsync(SEEN_KEY);
-	await SecureStore.setItemAsync(SEEN_KEY, latestInstant(sentAt, prev));
+// The poll runs while the phone is locked too, where the default keychain class cannot be read.
+const LOCKED_OK = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
+
+// One at a time: a burst of rows reading the same baseline could end on an older one, and the poll would post again.
+let marking: Promise<unknown> = Promise.resolve();
+function updateSeen(next: (prev: string | null) => string): Promise<void> {
+	const run = marking.then(async () => SecureStore.setItemAsync(SEEN_KEY, next(await SecureStore.getItemAsync(SEEN_KEY)), LOCKED_OK));
+	marking = run.catch(() => {});
+	return run;
 }
+const markSeen = (sentAt: string) => updateSeen((prev) => latestInstant(sentAt, prev));
 
 /** Foreground paths that already presented a row call this so the poll skips it. */
 export function markNotificationSeen(sentAt: string): void {
@@ -42,6 +49,7 @@ if (usesLocalPoll) {
 			for (const n of unseenNotifications(notifications, since)) {
 				const tone = pushToneFor(n.eventName);
 				await Notifications.scheduleNotificationAsync({
+					identifier: noticeIdentifier(n.id),
 					content: {
 						title: n.title.replace(/^\[.*?\]\s*/, "").trim() || n.title,
 						body: n.content,
@@ -55,6 +63,7 @@ if (usesLocalPoll) {
 					},
 					trigger: null,
 				});
+				await markSeen(n.sentAt); // per row: the OS can kill the run at any point
 			}
 			if (notifications[0]) await markSeen(notifications[0].sentAt);
 			const now = new Date();
@@ -71,9 +80,8 @@ if (usesLocalPoll) {
 /** Registers the background poll once; the first run sets the "seen" baseline. */
 export async function startLocalPoll(): Promise<void> {
 	try {
-		if (!(await SecureStore.getItemAsync(SEEN_KEY))) {
-			await SecureStore.setItemAsync(SEEN_KEY, new Date().toISOString());
-		}
+		// Written back each time: a baseline an older build saved moves to the class above.
+		await updateSeen((prev) => prev ?? new Date().toISOString());
 		if (await TaskManager.isTaskRegisteredAsync(TASK)) return;
 		await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: 30 });
 	} catch (err) {

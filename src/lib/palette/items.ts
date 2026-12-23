@@ -178,14 +178,21 @@ export function buildItems(lines: Line[], now: Date, median: (title: string) => 
 	return { items, owner: items.map((_, i) => i), sources };
 }
 
-/** Sends items in groups of `MAX_BULK_SESSIONS`; each result keeps its item index across groups. */
+/**
+ * Sends items in groups of `MAX_BULK_SESSIONS`; each result keeps its item index across groups.
+ * Once a group is saved, a later one that fails is reported as errors: throwing would make "Try again" save the first group twice.
+ */
 export async function bulkInChunks(
 	items: BulkCreateItem[],
 	send: (chunk: BulkCreateItem[]) => Promise<{ results: BulkCreateItemResult[] }>,
 ): Promise<BulkCreateItemResult[]> {
 	const out: BulkCreateItemResult[] = [];
 	for (let from = 0; from < items.length; from += MAX_BULK_SESSIONS) {
-		const { results } = await send(items.slice(from, from + MAX_BULK_SESSIONS));
+		const chunk = items.slice(from, from + MAX_BULK_SESSIONS);
+		const { results } = await send(chunk).catch((e: Error) => {
+			if (!from) throw e;
+			return { results: chunk.map((_, index) => ({ index, status: "ERROR" as const, code: "FAILED", message: e.message })) };
+		});
 		out.push(...results.map((result) => ({ ...result, index: result.index + from })));
 	}
 	return out;

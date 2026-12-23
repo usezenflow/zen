@@ -78,6 +78,8 @@ export interface ParsedMark {
   letter: string | null;
   passed: boolean | null;
   note: string | null;
+  /** Outside the study programme: its credits and score count towards nothing. */
+  extra?: true;
 }
 
 export interface ParsedTermResult {
@@ -196,7 +198,19 @@ export function parseMarks(years: readonly PortalMarksYear[]): ParsedMarks {
     }
   }
   out.terms = [...terms.values()];
-  return out;
+  return tidyMarks(out);
+}
+
+/** The portal ends the name of a course outside the programme with a red star, in HTML. Also run on marks saved before this was read. */
+export function tidyMarks(m: ParsedMarks): ParsedMarks {
+  return {
+    ...m,
+    marks: m.marks.map((x) => {
+      const name = x.curriculumName.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+      const plain = name.replace(/\s*\*+$/, "");
+      return { ...x, curriculumName: plain || x.scheduleStudyUnitId, ...(plain !== name ? { extra: true as const } : {}) };
+    }),
+  };
 }
 
 /** How weak the student is, 0 to 1: half low GPA, half the share of D and F courses. 0.5 with no marks. */

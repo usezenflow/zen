@@ -16,7 +16,8 @@ export async function cacheSessionUser(user: User) {
 	// own cookie jar + `/auth/me` is the source of truth there anyway (same as
 	// `pwa/`), so there's nothing to warm a cache for.
 	if (Platform.OS === "web") return;
-	await SecureStore.setItemAsync(SESSION_USER_KEY, JSON.stringify(user));
+	// Readable after first unlock: a background run on a locked phone needs it.
+	await SecureStore.setItemAsync(SESSION_USER_KEY, JSON.stringify(user), { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK });
 }
 
 /** Rejects when the keychain is unreadable (locked, or headless on Android); callers treat that as unknown. */

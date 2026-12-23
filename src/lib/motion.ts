@@ -1,4 +1,4 @@
-import { Easing, useReducedMotion, withSpring, withTiming } from "react-native-reanimated";
+import { Easing, FadeIn, FadeOut, LinearTransition, useReducedMotion, withSpring, withTiming } from "react-native-reanimated";
 
 /**
  * Motion presets (docs/mobile/design.md). Every animation in the
@@ -28,5 +28,10 @@ export function timeTo(to: number, reduce: boolean, ms?: number) {
 	"worklet";
 	return reduce ? to : withTiming(to, { duration: ms ?? DURATION.base, easing: EASE_OUT });
 }
+
+/** Content that replaces a skeleton or an earlier result, rows that leave, and rows that close the gap. Reanimated skips all three under reduced motion. */
+export const APPEAR = FadeIn.duration(DURATION.base).easing(EASE_OUT);
+export const LEAVE = FadeOut.duration(DURATION.fast);
+export const REFLOW = LinearTransition.duration(DURATION.base).easing(EASE_OUT);
 
 export { useReducedMotion };

@@ -4,8 +4,13 @@ import { NAV_THEME } from "@/lib/constants";
 /** Token in RN form: `rgb(r g b / a)` becomes `rgba(r, g, b, a)`; hex passes through. */
 const rn = (v: string) => v.replace(/rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/, "rgba($1, $2, $3, $4)");
 
-/** A `UI` token for a scheme, in RN form. */
-export const token = (dark: boolean, key: UiToken) => rn(UI[dark ? "dark" : "light"][key]);
+const RN = { light: {}, dark: {} } as Record<"light" | "dark", Partial<Record<UiToken, string>>>;
+
+/** A `UI` token for a scheme, in RN form; converted once, as every row asks for several. */
+export const token = (dark: boolean, key: UiToken) => {
+	const scheme = dark ? "dark" : "light";
+	return (RN[scheme][key] ??= rn(UI[scheme][key]));
+};
 
 /** Colours the mockups use for RN style props. Tokens come from `@zenflow/core` `UI`. */
 export function paletteColors(dark: boolean) {
