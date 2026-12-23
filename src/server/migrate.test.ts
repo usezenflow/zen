@@ -49,3 +49,19 @@ it("runs once, writes one session per open task and one per repeat", async () =>
   expect(rows.some((r) => r.title === "Đọc sách")).toBe(true);
   expect(rows.some((r) => r.title === "Gym")).toBe(true);
 });
+
+it("imports nothing twice after a run killed before its marker, and one bad row does not stop the rest", async () => {
+  const s = await Server.open(memoryStorage());
+  seed([
+    task({ id: "bad", deadline: NaN }),
+    task({ id: "a", deadline: NOW + 72 * H }),
+    task({ id: "b", deadline: NOW + 96 * H }), // same title, its own task
+    task({ id: "long", title: "Tiểu luận", effort: 600, deadline: NOW + 200 * H }),
+    task({ id: "r1", title: "Gym", fixed: "busy", seriesId: "g", rrule: "FREQ=WEEKLY", start: NOW + 30 * H, end: NOW + 31 * H }),
+  ]);
+  expect(await migrateZen(s, NOW)).toBe(4);
+  const count = await s.prisma.session.count();
+  await kvSet("migrated.zenflow", ""); // as if killed between the flush and the marker
+  expect(await migrateZen(s, NOW)).toBe(0);
+  expect(await s.prisma.session.count()).toBe(count);
+});

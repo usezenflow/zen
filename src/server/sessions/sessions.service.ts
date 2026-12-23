@@ -762,9 +762,11 @@ export class SessionsService {
           ? { ...dto, examFormat: section.examFormat, credits: section.credits }
           : dto;
       })
-      .sort((a, b) =>
-        (a.scheduledStartTime ?? "").localeCompare(b.scheduledStartTime ?? ""),
-      );
+      // ISO strings in UTC order as plain strings; localeCompare is slow on Hermes.
+      .sort((a, b) => {
+        const x = a.scheduledStartTime ?? "", y = b.scheduledStartTime ?? "";
+        return x < y ? -1 : x > y ? 1 : 0;
+      });
     return { sessions };
   }
 

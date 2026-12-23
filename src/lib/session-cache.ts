@@ -1,6 +1,6 @@
-import { zonedDate } from "@/core";
+import { addDays, startOfDay } from "date-fns";
+import { zonedWallClockToUtc } from "@/core";
 import type { Session } from "@/shared";
-import { dateKey } from "./month-date-math";
 import type { SessionDisk } from "./session-disk";
 
 /**
@@ -158,6 +158,28 @@ export function notifySessionsMutated(): void {
 	}
 }
 
+/**
+ * `load` for a mutation listener. Mutations come in bursts (a sync raises one per notice), and the local
+ * server answers one request at a time: a call during a run asks for one more run after it, not one each.
+ */
+export function latestOnly(load: () => Promise<unknown>): () => void {
+	let running = false;
+	let again = false;
+	return function run() {
+		if (running) {
+			again = true;
+			return;
+		}
+		running = true;
+		void load().finally(() => {
+			running = false;
+			if (!again) return;
+			again = false;
+			run();
+		});
+	};
+}
+
 export function getCachedDaySessions(dayKey: string): Session[] | undefined {
 	return cache.get(dayKey)?.sessions;
 }
@@ -187,12 +209,13 @@ export function getCachedWindowSessions(from: Date, to: Date, tz: string): Sessi
 	if (cache.size === 0) return undefined;
 	const byId = new Map<string, Session>();
 	for (const entry of [...cache.values()].sort((a, b) => b.savedAt - a.savedAt)) for (const s of entry.sessions) if (!byId.has(s.id)) byId.set(s.id, s);
-	const lo = dateKey(from);
-	const hi = dateKey(to);
+	// The window as two instants: a timezone lookup per session is too slow for a month change.
+	const lo = zonedWallClockToUtc(startOfDay(from), tz).getTime();
+	const hi = zonedWallClockToUtc(startOfDay(addDays(to, 1)), tz).getTime();
 	return [...byId.values()].filter((s) => {
 		if (!s.scheduledStartTime) return true;
-		const day = dateKey(zonedDate(s.scheduledStartTime, tz));
-		return day >= lo && day <= hi;
+		const at = Date.parse(s.scheduledStartTime);
+		return at >= lo && at < hi;
 	});
 }
 

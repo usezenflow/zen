@@ -1,6 +1,7 @@
 /** zenflow's backend, on the phone. The app's axios client keeps calling the same routes; `handle` answers them from the
  *  ported services over the on-device store, one request at a time. There is one local user and no login. */
 import type { ListNotificationsDto } from "./notifications/dto/list-notifications.dto";
+import { breathe } from "./common/utils";
 import { HttpException } from "./nest";
 import { NotificationsService } from "./notifications/notifications.service";
 import { PrepProcessor, PrepService } from "./prep/prep.service";
@@ -20,13 +21,15 @@ import { DeviceEventsService } from "./ingestion/device-events.service";
 import { UsersService } from "./users/users.service";
 import { toUserResponse } from "./users/user-response";
 import type { User } from "./generated/prisma";
+import { notifySessionsMutated } from "@/lib/session-cache";
 
 export const LOCAL_USER_ID = "local";
 
 export interface Request { method: string; path: string; body?: any; query?: Record<string, any> } // eslint-disable-line @typescript-eslint/no-explicit-any
 export interface Response { status: number; data: unknown }
 export type Ctx = { user: User; body: any; query: Record<string, any>; p: string[] }; // eslint-disable-line @typescript-eslint/no-explicit-any
-export type Route = [method: string, path: RegExp, run: (c: Ctx) => Promise<unknown>];
+/** `free`: runs outside `Server.serial`, because it waits on the campus; it takes the lock itself to write. */
+export type Route = [method: string, path: RegExp, run: (c: Ctx) => Promise<unknown>, free?: true];
 
 /** Extra routes other modules add (campus accounts, reader). */
 export type Extension = (s: Server) => Route[];
@@ -76,7 +79,8 @@ export class Server {
 
   /** Runs `fn` after every earlier request and job: the services assume one writer, as zenflow's per-user lock gave them. */
   serial<T>(fn: () => Promise<T>): Promise<T> {
-    const run = this.lock.then(fn, fn);
+    // The lock is held while it breathes, so order and atomicity stay.
+    const run = this.lock.then(breathe).then(fn);
     this.lock = run.catch(() => undefined);
     return run;
   }
@@ -95,19 +99,29 @@ export class Server {
     await this.prisma.store.flush();
   }
 
-  private prepExams(): Promise<void> {
-    return this.serial(() => this.writer.queueExamPreps(LOCAL_USER_ID, new Date())).then(() => this.queue.drain()).catch(() => {});
+  /** Plans the prep that is missing or stale after a write. It lands after the write is answered, so the screens are told when it changed something. */
+  private async prepExams(): Promise<void> {
+    const size = async () => (await this.prisma.session.count()) + (await this.prisma.sessionEvent.count());
+    try {
+      const had = await size();
+      await this.serial(() => this.writer.queueExamPreps(LOCAL_USER_ID, new Date()));
+      await this.queue.drain();
+      if ((await size()) === had) return;
+      await this.prisma.store.flush();
+      notifySessionsMutated();
+    } catch (e) { console.warn("exam prep", e); }
   }
 
   async handle(req: Request): Promise<Response> {
     const path = req.path.replace(/^\/api\/v\d+/, "").replace(/\?.*$/, "").replace(/\/+$/, "") || "/";
-    for (const [method, re, run] of this.routes) {
+    for (const [method, re, run, free] of this.routes) {
       const m = method === req.method.toUpperCase() ? re.exec(path) : null;
       if (!m) continue;
       try {
-        const data = await this.serial(async () => run({ user: await this.user(), body: req.body ?? {}, query: req.query ?? {}, p: m.slice(1).map(decodeURIComponent) }));
+        const answer = async () => run({ user: await this.user(), body: req.body ?? {}, query: req.query ?? {}, p: m.slice(1).map(decodeURIComponent) });
+        const data = await (free ? answer() : this.serial(answer));
         // zen: an exam the student typed gets prep too, as a synced one does
-        if (req.method.toUpperCase() !== "GET" && path.startsWith("/sessions")) void this.prepExams();
+        if (req.method.toUpperCase() !== "GET" && path.startsWith("/sessions") && !path.includes("/preview")) void this.prepExams();
         void this.prisma.store.flush();
         return { status: 200, data: data && typeof data === "object" && "success" in data ? data : { success: true, data } };
       } catch (e) {

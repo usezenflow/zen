@@ -195,7 +195,35 @@ export class PrepService {
       open: open.map((r) => r.id),
     });
     await this.scheduler.commit(user, res);
+    await this.dropPast(user, parent, open.map((r) => r.id));
     return { status: "REPLANNED" };
+  }
+
+  /** zen: an exam moved so near that a sitting found no time before it needs that sitting no more. The link is cut, so moving the exam back plans prep again. */
+  private async dropPast(
+    user: User,
+    exam: PrepParent,
+    ids: string[],
+  ): Promise<void> {
+    const rows = await this.prisma.session.findMany({
+      where: {
+        id: { in: ids },
+        userId: user.id,
+        source: "AUTO",
+        deleted: false,
+        detached: false,
+      },
+    });
+    const past = rows.filter(
+      (r) =>
+        r.scheduledStartTime &&
+        r.scheduledStartTime.getTime() + r.durationMinutes * MS_PER_MINUTE >
+          exam.deadline.getTime(),
+    );
+    await this.prisma.session.updateMany({
+      where: { id: { in: past.map((r) => r.id) } },
+      data: { deleted: true, prepForSessionId: null },
+    });
   }
 
   /** Sizes, places and writes one plan. Callers have checked that it may be written. */
@@ -356,7 +384,9 @@ export class PrepProcessor {
     // An exam is due at its start, an assignment at its deadline; one already under way or over gets no plan.
     const due =
       parent.type === "EXAM" ? parent.scheduledStartTime : parent.deadline;
-    if (!due || due <= new Date()) return null;
+    // zen: nor does an exam sooner than the shortest sitting, which would run into it.
+    const least = parent.type === "EXAM" ? SHORT_MINUTES * MS_PER_MINUTE : 0;
+    if (!due || due <= new Date() || due.getTime() - Date.now() < least) return null;
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) return null;
 

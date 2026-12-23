@@ -39,6 +39,9 @@ export function localServer(): Promise<Server> {
   opening ??= Server.open(sqliteStorage(), [campusRoutes, readerRoutes]).then(async (s) => {
     await migrateZen(s).catch((e) => console.warn("zen migration", e));
     return s;
+  }).catch((e) => {
+    opening = null; // a failed open must not fail every later request
+    throw e;
   });
   return opening;
 }

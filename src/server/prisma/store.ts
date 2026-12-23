@@ -62,7 +62,9 @@ export class Store {
     for (const { model, json } of await this.storage.load()) {
       const def = this.models[model];
       if (!def) continue;
-      const row = JSON.parse(json) as Row;
+      let row: Row;
+      // One damaged row must not keep the app from opening.
+      try { row = JSON.parse(json) as Row; } catch (e) { console.warn(`store: skipped a damaged ${model} row`, e); continue; }
       for (const d of def.dates) if (row[d] != null) row[d] = new Date(row[d]);
       this.tables.get(model)!.set(this.keyOf(model, row), row);
       if (def.autoId === "int") this.seq.set(model, Math.max(this.seq.get(model) ?? 0, Number(row.id)));
@@ -88,15 +90,20 @@ export class Store {
       else dels.push({ model, key });
     }
     this.dirty.clear();
-    if (puts.length || dels.length) this.flushing = this.flushing.then(() => this.storage.save(puts, dels)).catch((e) => console.warn("store flush", e));
+    if (puts.length || dels.length) this.flushing = this.flushing.then(() => this.storage.save(puts, dels)).catch((e) => {
+      console.warn("store flush", e);
+      // Still unsaved: the next write or flush tries these rows again.
+      for (const r of [...puts, ...dels]) { let s = this.dirty.get(r.model); if (!s) this.dirty.set(r.model, (s = new Set())); s.add(r.key); }
+    });
     return this.flushing;
   }
 
-  /** Copies of every table, to restore when a transaction throws. */
-  snapshot() { return new Map([...this.tables].map(([m, t]) => [m, new Map([...t].map(([k, r]) => [k, { ...r }]))])); }
+  /** Every table as it is, to restore when a transaction throws. A stored row is replaced, never edited in place, so the rows are shared. */
+  snapshot() { return new Map([...this.tables].map(([m, t]) => [m, new Map(t)])); }
   restore(snap: Map<string, Map<string, Row>>) {
     for (const [m, t] of snap) {
-      for (const k of new Set([...t.keys(), ...this.tables.get(m)!.keys()])) this.touch(m, k);
+      const now = this.tables.get(m)!;
+      for (const k of new Set([...t.keys(), ...now.keys()])) if (now.get(k) !== t.get(k)) this.touch(m, k);
       this.tables.set(m, t);
     }
   }
@@ -120,6 +127,11 @@ export class Store {
   }
 
   private related(rel: Rel, row: Row): Row[] {
+    const key = this.models[rel.model].key;
+    if (key.length === 1 && key[0] === rel.foreign) {
+      const hit = row[rel.local] == null ? undefined : this.tables.get(rel.model)!.get(String(row[rel.local]));
+      return hit ? [hit] : [];
+    }
     return this.rows(rel.model).filter((r) => r[rel.foreign] != null && same(r[rel.foreign], row[rel.local]));
   }
 
@@ -140,9 +152,10 @@ export class Store {
   matchValue(x: any, v: any): boolean {
     if (v === null) return x == null;
     if (!plain(v)) return same(x, v);
+    if (Array.isArray(v.path)) x = v.path.reduce((o: any, k: string) => o?.[k], x); // a filter inside a JSON column
     const ci = v.mode === "insensitive", s = (a: unknown) => (ci ? String(a).toLowerCase() : String(a));
     for (const [op, a] of Object.entries(v)) {
-      if (a === undefined || op === "mode") continue;
+      if (a === undefined || op === "mode" || op === "path") continue;
       switch (op) {
         case "equals": if (!this.matchValue(x, a)) return false; break;
         case "not": if (this.matchValue(x, a)) return false; break;
@@ -215,11 +228,11 @@ export class Store {
     return row;
   }
 
-  checkUnique(model: string, row: Row, except?: string) {
+  /** `was`: the row being changed, which cannot clash while its unique fields stay. */
+  checkUnique(model: string, row: Row, was?: Row) {
     for (const u of this.models[model].unique ?? []) {
-      if (u.some((f) => row[f] == null)) continue;
-      const hit = [...this.tables.get(model)!].find(([k, r]) => k !== except && u.every((f) => same(r[f], row[f])));
-      if (hit) throw new PrismaClientKnownRequestError(`Unique constraint failed on ${u.join(", ")}`, "P2002", { target: u });
+      if (u.some((f) => row[f] == null) || (was && u.every((f) => same(was[f], row[f])))) continue;
+      if (this.rows(model).some((r) => r !== was && u.every((f) => same(r[f], row[f])))) throw new PrismaClientKnownRequestError(`Unique constraint failed on ${u.join(", ")}`, "P2002", { target: u });
     }
   }
 
@@ -243,7 +256,7 @@ export class Store {
     const before = this.keyOf(model, row), next = this.write(model, { ...row }, data);
     if ("updatedAt" in row) next.updatedAt = data.updatedAt ?? new Date();
     for (const d of this.models[model].dates) if (typeof next[d] === "string") next[d] = new Date(next[d]);
-    this.checkUnique(model, next, before);
+    this.checkUnique(model, next, row);
     const t = this.tables.get(model)!, key = this.keyOf(model, next);
     t.delete(before);
     t.set(key, next);
@@ -262,7 +275,11 @@ export class Store {
 /** Prisma-style delegate over one model. */
 export function delegate<T extends Row = Row>(store: Store, model: string) {
   const find = (a: Row = {}) => {
-    let rs = store.order(store.rows(model).filter((r) => store.match(model, r, a.where)), a.orderBy);
+    // A lookup by id reads its one row instead of the whole table.
+    const def = store.models[model], id = def.key.length === 1 ? a.where?.[def.key[0]] : undefined;
+    const hit = typeof id === "string" ? store.tables.get(model)!.get(id) : undefined;
+    const from = typeof id === "string" ? (hit ? [hit] : []) : store.rows(model);
+    let rs = store.order(from.filter((r) => store.match(model, r, a.where)), a.orderBy);
     if (a.distinct) { const seen = new Set<string>(); rs = rs.filter((r) => { const k = JSON.stringify((a.distinct as string[]).map((f) => val(r[f]))); return !seen.has(k) && !!seen.add(k); }); }
     if (a.skip) rs = rs.slice(a.skip);
     if (a.take != null) rs = a.take < 0 ? rs.slice(a.take) : rs.slice(0, a.take);
@@ -276,7 +293,7 @@ export function delegate<T extends Row = Row>(store: Store, model: string) {
     findUnique: async (a: Row): Promise<T | null> => { const r = one(a); return r ? store.shape(model, r, a) as T : null; },
     findFirstOrThrow: async (a?: Row): Promise<T> => { const r = one(a ?? {}); if (!r) throw missing(); return store.shape(model, r, a) as T; },
     findUniqueOrThrow: async (a: Row): Promise<T> => { const r = one(a); if (!r) throw missing(); return store.shape(model, r, a) as T; },
-    count: async (a?: Row) => find({ where: a?.where }).length,
+    count: async (a?: Row) => (a?.where ? find({ where: a.where }).length : store.tables.get(model)!.size),
     create: async (a: Row): Promise<T> => store.shape(model, store.insert(model, a.data), a) as T,
     createMany: async (a: Row) => {
       let count = 0;

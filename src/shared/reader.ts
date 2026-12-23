@@ -163,9 +163,3 @@ export interface EditFields {
 
 /** Session type of a fixed item the client adds. */
 export type NluAddKind = "lecture" | "exam" | "assignment" | "dnd";
-
-/** Data of `GET /nlu/usage`: the share of each token window used, a floored percent from 0 to 100. */
-export interface NluUsage {
-  day: number;
-  week: number;
-}

@@ -4,6 +4,7 @@ import type { Task } from "@/zen/lib/types";
 import * as kv from "@/zen/lib/store";
 import type { CreateSessionDto } from "./sessions/dto/session.dto";
 import type { Server } from "./index";
+import type { Session } from "./generated/prisma";
 
 const DONE = "migrated.zenflow";
 const iso = (ms?: number) => (ms === undefined ? undefined : new Date(ms).toISOString());
@@ -32,12 +33,23 @@ export async function migrateZen(s: Server, now = Date.now()): Promise<number> {
   let n = 0;
   await s.serial(async () => {
     const user = await s.user();
+    // A run killed before DONE was set left its sessions behind: count each once instead of importing it again. Deleted ones count too.
+    const groups = new Map<string, Session[]>();
+    for (const r of await s.prisma.session.findMany({ where: { userId: user.id, source: "USER" } })) {
+      const g = r.seriesId ?? r.planGroupId ?? r.id;
+      groups.set(g, [...(groups.get(g) ?? []), r]);
+    }
+    const had = [...groups.values()];
     for (const t of all.sort((a, b) => (a.start ?? a.deadline ?? 0) - (b.start ?? b.deadline ?? 0))) {
       if (t.seriesId && series.has(t.seriesId)) continue; // a repeat said once: its first open occurrence carries the rule
-      const dto = sessionOf(t, kids.get(t.id) ?? [], now);
-      if (!dto) continue;
-      if (t.seriesId) series.add(t.seriesId);
-      try { await s.sessions.create(dto, user, new Date(now)); n++; } catch (e) { console.warn("zen migration skipped a task", e); }
+      try { // around sessionOf too: one row with a bad date must not stop the rest
+        const dto = sessionOf(t, kids.get(t.id) ?? [], now);
+        if (!dto) continue;
+        if (t.seriesId) series.add(t.seriesId);
+        const i = had.findIndex((g) => g.some((r) => r.title === dto.title && (!dto.deadline || r.deadline?.toISOString() === dto.deadline)));
+        if (i >= 0) { had.splice(i, 1); continue; }
+        await s.sessions.create(dto, user, new Date(now)); n++;
+      } catch (e) { console.warn("zen migration skipped a task", e); }
     }
   });
   // Campus items come back through the sync: ask every part again.

@@ -97,3 +97,102 @@ it("an exam the student types gets prep, sized up for a course they did badly in
     PrepProcessor.markMult = async () => 1;
   }
 });
+
+const settle = async () => { await new Promise((r) => setTimeout(r, 40)); await s.queue.drain(); await s.serial(async () => {}); };
+const prepsOf = (id: string) => s.prisma.session.findMany({ where: { prepForSessionId: id, deleted: false } });
+const HOUR = 3600_000;
+
+it("undoes a later tap, and refuses to undo it twice", async () => {
+  const t = await call("POST", "/sessions", { type: "TASK", title: "a", durationMinutes: 60, deadline: "2026-10-09T10:00:00.000Z" });
+  const { planId } = await call("POST", `/sessions/${t.id}/later`);
+  expect((await call("GET", `/sessions/${t.id}`)).scheduledStartTime).not.toBe(t.scheduledStartTime);
+  expect((await call("POST", `/sessions/plans/${planId}/undo`)).reverted).toBe(1);
+  expect((await call("GET", `/sessions/${t.id}`)).scheduledStartTime).toBe(t.scheduledStartTime);
+  expect((await s.handle({ method: "POST", path: `/sessions/plans/${planId}/undo` })).status).toBe(409);
+});
+
+it("an exam moved earlier by hand takes its prep with it, and the prep then rests", async () => {
+  const exam = await call("POST", "/sessions", { type: "EXAM", title: "Thi A", durationMinutes: 90, scheduledStartTime: "2026-10-25T01:00:00.000Z" });
+  await settle();
+  const to = "2026-10-12T01:00:00.000Z";
+  await call("PATCH", `/sessions/${exam.id}`, { scheduledStartTime: to });
+  await settle();
+  const preps = await prepsOf(exam.id);
+  expect(preps.length).toBeGreaterThan(0);
+  for (const p of preps) expect(p.scheduledStartTime!.getTime() + p.durationMinutes * 60_000).toBeLessThanOrEqual(Date.parse(to) - 12 * HOUR);
+  const events = await s.prisma.sessionEvent.count();
+  await s.writer.queueExamPreps("local", NOW);
+  await s.queue.drain();
+  expect(await s.prisma.sessionEvent.count()).toBe(events);
+});
+
+it("an exam too soon for one sitting gets no prep running into it", async () => {
+  const exam = await call("POST", "/sessions", { type: "EXAM", title: "Thi A", durationMinutes: 90, scheduledStartTime: new Date(NOW.getTime() + HOUR / 4).toISOString() });
+  await settle();
+  expect(await prepsOf(exam.id)).toHaveLength(0);
+});
+
+it("tells the screens once the prep of a typed exam is there", async () => {
+  const { subscribeToSessionMutations } = await import("@/lib/session-cache");
+  const told = vi.fn();
+  const stop = subscribeToSessionMutations(told);
+  await call("POST", "/sessions", { type: "EXAM", title: "Thi A", durationMinutes: 90, scheduledStartTime: "2026-10-25T01:00:00.000Z" });
+  await settle();
+  await vi.waitFor(() => expect(told).toHaveBeenCalledTimes(1));
+  await call("PUT", "/sessions/device", { from: NOW.toISOString(), to: NOW.toISOString(), events: [] });
+  await settle();
+  expect(told).toHaveBeenCalledTimes(1); // nothing to plan: no news, or the phone calendar would sync in a loop
+  stop();
+});
+
+it("answers the connection rows while a slow login holds the lock", async () => {
+  s = await Server.open(memoryStorage(), [() => [["GET", /^\/integrations$/, async () => ({ integrations: [] }), true]]]);
+  let free = () => {};
+  const held = s.serial(() => new Promise<void>((r) => { free = r; }));
+  const got = await Promise.race([call("GET", "/integrations"), new Promise((r) => setTimeout(() => r("stuck"), 200))]);
+  free();
+  await held;
+  expect(got).toEqual({ integrations: [] });
+});
+
+it("a refused request writes nothing back, and a rolled back one leaves the rows as they were", async () => {
+  const t = await call("POST", "/sessions", { type: "TASK", title: "a", durationMinutes: 60, deadline: "2026-10-09T10:00:00.000Z" });
+  await s.prisma.store.flush();
+  const save = vi.spyOn(storage, "save");
+  const past = { start: "2026-10-01T01:00:00.000Z", durationMinutes: 30 };
+  expect((await s.handle({ method: "POST", path: "/sessions/preview", body: { type: "TASK", title: "b", durationMinutes: 60, deadline: "2026-10-09T10:00:00.000Z", sittings: [past] } })).status).toBe(400);
+  await s.prisma.store.flush();
+  expect(save).not.toHaveBeenCalled();
+  await s.prisma.$transaction(async (tx) => {
+    await tx.session.update({ where: { id: t.id }, data: { title: "changed" } });
+    await tx.session.create({ data: { userId: "local", title: "new", durationMinutes: 30 } });
+    throw new Error("no");
+  }).catch(() => {});
+  await s.prisma.store.flush();
+  const again = await Server.open(storage);
+  expect((await again.prisma.session.findMany()).map((r) => r.title)).toEqual(["a"]);
+});
+
+it("an exam moved to the next hour keeps no prep after it, and moving it back plans prep again", async () => {
+  const far = "2026-10-25T01:00:00.000Z";
+  const exam = await call("POST", "/sessions", { type: "EXAM", title: "Thi A", durationMinutes: 90, scheduledStartTime: far });
+  await settle();
+  const near = NOW.getTime() + HOUR;
+  await call("PATCH", `/sessions/${exam.id}`, { scheduledStartTime: new Date(near).toISOString() });
+  await settle();
+  for (const p of await prepsOf(exam.id)) expect(p.scheduledStartTime!.getTime() + p.durationMinutes * 60_000).toBeLessThanOrEqual(near);
+  await call("PATCH", `/sessions/${exam.id}`, { scheduledStartTime: far });
+  await settle();
+  const preps = await prepsOf(exam.id);
+  expect(preps.length).toBeGreaterThan(0);
+  for (const p of preps) expect(p.scheduledStartTime!.getTime()).toBeLessThan(Date.parse(far));
+});
+
+it("lets the screen paint before it works on a request, once the thread was held", async () => {
+  await call("GET", "/users/me");
+  for (const t = performance.now(); performance.now() - t < 10;);
+  let painted = false;
+  setTimeout(() => { painted = true; }, 0);
+  const seen = await s.serial(async () => painted);
+  expect(seen).toBe(true);
+});

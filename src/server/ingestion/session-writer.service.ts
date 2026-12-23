@@ -1,6 +1,9 @@
+import { breathe } from "../common/utils";
 import { Logger } from "../nest";
+import { prepDue } from "@/shared";
 import {
   Prisma,
+  type Session,
   type SessionSource,
   type SessionType,
 } from "../generated/prisma";
@@ -55,6 +58,7 @@ export class SessionWriterService {
     digest: SyncDigest,
   ): Promise<void> {
     for (const block of blocks) {
+      await breathe();
       try {
         if (block.type === "TASK")
           await this.upsertTask(userId, block as ParsedLmsItem, digest);
@@ -113,7 +117,7 @@ export class SessionWriterService {
     await this.softDeleteSessions(userId, source, gone, digest);
   }
 
-  /** Queue a prep plan for each future exam that has none. A repeat is the same job id. */
+  /** Queue a prep plan for each future exam that has none, soonest first: a day's cap goes to the nearest. A repeat is the same job id. */
   async queueExamPreps(userId: string, now: Date): Promise<void> {
     const exams = await this.prisma.session.findMany({
       where: {
@@ -123,6 +127,7 @@ export class SessionWriterService {
         scheduledStartTime: { gt: now },
         prepSessions: { none: {} },
       },
+      orderBy: { scheduledStartTime: "asc" },
       select: { id: true },
     });
     for (const { id } of exams) {
@@ -131,6 +136,40 @@ export class SessionWriterService {
         PREP_QUEUE,
         { userId, parentSessionId: id },
         { jobId: prepJobId(id) },
+      );
+    }
+    await this.queueStalePreps(userId, now);
+  }
+
+  /** zen: an exam moved by hand, or whose replan job was lost, still has open sittings due for its old start. They are planned again. */
+  private async queueStalePreps(userId: string, now: Date): Promise<void> {
+    const preps = await this.prisma.session.findMany({
+      where: {
+        userId,
+        source: "AUTO",
+        deleted: false,
+        detached: false,
+        completedAt: null,
+        scheduledStartTime: { gt: now },
+        prepForSession: {
+          type: "EXAM",
+          deleted: false,
+          scheduledStartTime: { gt: now },
+        },
+      },
+      include: { prepForSession: true },
+    });
+    for (const { deadline, prepForSession: exam } of preps as (Session & {
+      prepForSession: Session;
+    })[]) {
+      const start = exam.scheduledStartTime as Date;
+      // Prep is due 12 h before the exam, or 2 h when it was planned on the last day.
+      const dues = [new Date(0), start].map((at) => prepDue(start, at).getTime());
+      if (deadline && dues.includes(deadline.getTime())) continue;
+      await this.queues.enqueueBestEffort(
+        PREP_QUEUE,
+        { userId, parentSessionId: exam.id, replan: true },
+        { jobId: replanJobId(exam.id, start) },
       );
     }
   }
@@ -195,9 +234,10 @@ export class SessionWriterService {
     if (gone.length === 0) return;
     const ids = gone.map((r) => r.id);
     const groups = gone.flatMap((r) => (r.planGroupId ? [r.planGroupId] : []));
+    // zen: the key is freed, so an item the campus lists again comes back; one the student deleted keeps its key and stays gone.
     await this.prisma.session.updateMany({
       where: { id: { in: ids } },
-      data: { deleted: true },
+      data: { deleted: true, externalKey: null },
     });
     // A cancelled plan goes whole; a prep the student moved is theirs now.
     await this.prisma.session.updateMany({

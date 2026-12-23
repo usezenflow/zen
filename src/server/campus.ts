@@ -2,14 +2,16 @@
  *  Each part is queued in its season (see `schedule`); a drain writes what came, raises the sync digest's notices,
  *  checks clashes, and queues exam prep. Marks and fees stay in zen's key-value store for their screens. */
 import type { IntegrationProvider, IntegrationStatus } from "@/shared";
-import { checkLogin, clearCreds, fetchExams, fetchFees, fetchLms, fetchMarks, fetchWeek, forget, hasLms, hasPortal, loadCreds, owed, payUrl, saveCreds, type Creds, type Sessions } from "@/zen/lib/dlu";
+import { checkLogin, clearCreds, fetchExams, fetchFees, fetchLms, fetchMarks, fetchWeek, forget, hasLms, hasPortal, loadCreds, owed, saveCreds, type Creds, type Sessions } from "@/zen/lib/dlu";
 import { CampusLoginError, CampusSlowError, fetchName, type Fetched, type Source as CampusSource, type UpstreamItem } from "@/zen/lib/dlu/client";
 import { marksNotice } from "@/zen/lib/dlu/marks-notice";
+import { type ParsedMarks, tidyMarks } from "@/zen/lib/dlu/parse/student";
 import { examMonth, feeMonth, lmsCoverageEnd, marksOpen, resolveTerm, termMondays, vnMidnight } from "@/zen/lib/dlu/season";
 import { plain, t } from "@/zen/lib/i18n";
 import * as queue from "@/zen/lib/queue";
 import * as kv from "@/zen/lib/store";
 import { SYNC_STEP_STREAM_EVENT } from "@/shared";
+import { notifySessionsMutated } from "@/lib/session-cache";
 import type { Extension, Route, Server } from "./index";
 import { BadRequestException, ServiceUnavailableException } from "./nest";
 import { NotificationsService } from "./notifications/notifications.service";
@@ -107,8 +109,11 @@ async function run(s: Server, j: queue.Job, acc: Acc): Promise<void> {
     else if (p === "marks") {
       const prev = await kv.kvGet("marks"), fresh = await fetchMarks(c, out), next = JSON.stringify(fresh);
       await kv.kvSet("marks", next);
-      if (prev && prev !== next) {
-        const n = marksNotice(JSON.parse(prev), fresh);
+      let old: ParsedMarks | null = null;
+      try { old = prev ? tidyMarks(JSON.parse(prev)) : null; } catch { /* a damaged copy: nothing to compare with */ }
+      // Compared tidied, so an update that only cleans names never says marks changed.
+      if (old && JSON.stringify(old) !== next) {
+        const n = marksNotice(old, fresh);
         acc.notices.push({ eventName: "marks.updated", title: plain(n.title), content: plain(n.sub ?? "") });
       }
     } else {
@@ -117,7 +122,7 @@ async function run(s: Server, j: queue.Job, acc: Acc): Promise<void> {
       const month = feeMonth(now);
       if (month) await kv.kvSet("fees.month", month);
       const n = owed(rows);
-      if (j.auto && n > 0) acc.notices.push({ eventName: "fees.owed", title: plain(t("feesOwed")), content: `${plain(t("feesOwedSub", { amount: `${n.toLocaleString("vi-VN").replace(/,/g, ".")} đ` }))} ${payUrl(c.studentId)}` });
+      if (j.auto && n > 0) acc.notices.push({ eventName: "fees.owed", title: plain(t("feesOwed")), content: plain(t("feesOwedSub", { amount: `${n.toLocaleString("vi-VN").replace(/,/g, ".")} đ` })) });
     }
   } catch (e) {
     if (!(e instanceof CampusLoginError)) throw e;
@@ -179,23 +184,34 @@ export async function inBackground(s: Server, now = Date.now()): Promise<void> {
 }
 
 let draining: Promise<void> | undefined;
+/** One waiting retry: each drain replaces it, or every return to the app would add another. */
+let retry: ReturnType<typeof setTimeout> | undefined;
 
-/** Works the campus queue until nothing is due (or `budget` ms passed), then lands one digest: notices, clash checks, exam prep. */
+/** Plans prep for every stored exam that never had any: one a killed run left, one past the daily cap, one whose job failed. */
+async function prepExams(s: Server): Promise<void> {
+  const size = async () => (await s.prisma.session.count()) + (await s.prisma.sessionEvent.count()); // a replan only moves rows
+  const had = await size();
+  await s.serial(() => s.writer.queueExamPreps(LOCAL_USER_ID, new Date()));
+  await s.queue.drain();
+  if ((await size()) !== had) notifySessionsMutated(); // no notice follows the prep, so the screens are told here
+}
+
+/** Works the campus queue until nothing is due (or `budget` ms passed), then lands one digest: notices and clash checks. Exam prep is
+ *  planned before the fetches, which may be slow or never come, and again after them for the exams they brought. */
 export function drain(s: Server, opts: { budget?: number } = {}): Promise<void> {
   return (draining ??= (async () => {
     const acc: Acc = { digest: new SyncDigest(new Date()), notices: [], wrote: false };
+    await prepExams(s);
     await queue.work((j) => run(s, j, acc), opts.budget);
     await s.serial(async () => {
-      if (acc.wrote) {
-        await s.writer.flush(LOCAL_USER_ID, acc.digest, new Date());
-        await s.writer.queueExamPreps(LOCAL_USER_ID, new Date());
-      }
+      if (acc.wrote) await s.writer.flush(LOCAL_USER_ID, acc.digest, new Date());
       for (const n of acc.notices) await s.writer.raise(LOCAL_USER_ID, { ...n, sessionId: null, eventEndsAt: null, materializeSession: false });
     });
-    await s.queue.drain();
+    await prepExams(s);
     await s.prisma.store.flush();
     const next = await queue.nextDue();
-    if (next !== null) setTimeout(() => void drain(s).catch(() => {}), Math.max(1000, next - Date.now()));
+    clearTimeout(retry);
+    if (next !== null) retry = setTimeout(() => void drain(s).catch(() => {}), Math.max(1000, next - Date.now()));
   })().finally(() => { draining = undefined; }));
 }
 
@@ -221,22 +237,27 @@ const srcOf = (provider: string): CampusSource => {
   throw new BadRequestException("Unsupported provider");
 };
 
-/** Checks the typed password with a live login and saves it only when the campus did not refuse it. */
+/** Checks the typed password with a live login and saves it only when the campus did not refuse it. The login waits on the campus outside the server lock. */
 async function connect(s: Server, src: CampusSource, username: string, password: string): Promise<IntegrationStatus> {
   const old = await loadCreds();
   const studentId = username.trim() || old?.studentId || "";
-  const base: Creds = old && old.studentId === studentId ? old : { studentId, password: "", portalApiKey: API_KEY, portalUrl: PORTAL_URL, lmsUrl: LMS_URL };
-  const typed: Creds = src === "portal" ? { ...base, password, portalToken: undefined } : { ...base, lmsPassword: password, lmsOff: false, lmsSession: undefined };
+  const merge = (was: Creds | null): Creds => {
+    const base: Creds = was && was.studentId === studentId ? was : { studentId, password: "", portalApiKey: API_KEY, portalUrl: PORTAL_URL, lmsUrl: LMS_URL };
+    return src === "portal" ? { ...base, password, portalToken: undefined } : { ...base, lmsPassword: password, lmsOff: false, lmsSession: undefined };
+  };
+  const typed = merge(old);
   const r = await checkLogin({ ...typed, password: src === "portal" ? password : "", lmsPassword: src === "lms" ? password : undefined });
   const got = r[src];
   if (got === "wrong") throw new BadRequestException("Check your student ID and password.");
   if (got !== "ok") throw new ServiceUnavailableException("Couldn't reach DLU to verify your account. Please try again in a moment.");
-  await saveCreds(typed);
-  await setRefused(src, false);
   // Settings' profile card and the connect sheets read the student from the user.
   const token = src === "portal" ? r.sessions.portalToken?.t : undefined;
   const name = token ? await fetchName(typed, token).catch(() => null) : null;
-  await s.prisma.user.update({ where: { id: LOCAL_USER_ID }, data: { email: `${studentId}@dlu.edu.vn`, ...(name ? { name } : {}) } });
+  await s.serial(async () => {
+    await saveCreds(merge(await loadCreds())); // read again: the other account may have connected meanwhile
+    await setRefused(src, false);
+    await s.prisma.user.update({ where: { id: LOCAL_USER_ID }, data: { email: `${studentId}@dlu.edu.vn`, ...(name ? { name } : {}) } });
+  });
   void syncNow(s, src).catch(() => {});
   return status(src);
 }
@@ -252,7 +273,7 @@ async function disconnect(s: Server, src: CampusSource): Promise<IntegrationStat
     // a route already holds the server lock
     const rows = await s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID, source: { in: ["PORTAL", "LMS"] }, deleted: false } });
     const ids = rows.map((r) => r.id);
-    await s.prisma.session.updateMany({ where: { OR: [{ id: { in: ids } }, { prepForSessionId: { in: ids } }] }, data: { deleted: true } });
+    await s.prisma.session.updateMany({ where: { OR: [{ id: { in: ids } }, { prepForSessionId: { in: ids } }] }, data: { deleted: true, externalKey: null } }); // the key is freed, so a reconnect writes them again; what the student deleted keeps its own
     await s.prisma.user.update({ where: { id: LOCAL_USER_ID }, data: { email: "me@zen.local", name: "" } });
     for (const k of ["tt.first", "marks", "fees.rows", "sync.last", "sync.last.portal", "sync.last.lms", "sync.tt", "sync.tt.at", "sync.tt.try", "sync.exam.at", "marks.at", "fees.at", "fees.month"]) await kv.kvSet(k, "");
   }
@@ -262,14 +283,14 @@ async function disconnect(s: Server, src: CampusSource): Promise<IntegrationStat
 }
 
 export const campusRoutes: Extension = (s) => {
-  const r = (method: string, path: string, run: Route[2]): Route => [method, new RegExp(`^${path}$`), run];
+  const r = (method: string, path: string, run: Route[2], free?: true): Route => [method, new RegExp(`^${path}$`), run, free];
   return [
-    r("GET", "/integrations", async () => ({ integrations: [await status("lms"), await status("portal")] })),
-    r("POST", "/integrations", async ({ body }) => connect(s, srcOf(body.provider), String(body.username ?? ""), String(body.password ?? ""))),
-    r("PATCH", "/integrations/([^/]+)", async ({ body, p }) => connect(s, srcOf(p[0]), String(body.username ?? ""), String(body.password ?? ""))),
+    r("GET", "/integrations", async () => ({ integrations: [await status("lms"), await status("portal")] }), true),
+    r("POST", "/integrations", async ({ body }) => connect(s, srcOf(body.provider), String(body.username ?? ""), String(body.password ?? "")), true),
+    r("PATCH", "/integrations/([^/]+)", async ({ body, p }) => connect(s, srcOf(p[0]), String(body.username ?? ""), String(body.password ?? "")), true),
     r("DELETE", "/integrations/([^/]+)", async ({ p }) => disconnect(s, srcOf(p[0]))),
     // The sync runs outside the request lock: its writes take the lock themselves.
-    r("POST", "/integrations/([^/]+)/sync", async ({ p }) => { void syncNow(s, srcOf(p[0])); return { ...(await status(srcOf(p[0]))), syncPending: true }; }),
+    r("POST", "/integrations/([^/]+)/sync", async ({ p }) => { void syncNow(s, srcOf(p[0])).catch((e) => console.warn("campus sync", e)); return { ...(await status(srcOf(p[0]))), syncPending: true }; }),
   ];
 };
 

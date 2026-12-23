@@ -3,7 +3,7 @@ import { addDays } from "date-fns";
 import { useEffect, useState } from "react";
 import { listSessionsSpan } from "@/api/tasks";
 import { dateKey } from "@/lib/month-date-math";
-import { getCachedDaySessions, setCachedDaySessions, subscribeToSessionMutations } from "@/lib/session-cache";
+import { getCachedDaySessions, latestOnly, setCachedDaySessions, subscribeToSessionMutations } from "@/lib/session-cache";
 
 const KEY = "span:home";
 const BEFORE = 60;
@@ -19,14 +19,15 @@ export function useSiblingSessions(today: Date, ready: boolean): Session[] {
 	useEffect(() => {
 		if (!ready) return;
 		let alive = true;
-		const load = () =>
+		const load = latestOnly(() =>
 			listSessionsSpan(addDays(today, -BEFORE), addDays(today, AHEAD))
 				.then((l) => {
 					if (!alive) return;
 					setCachedDaySessions(KEY, l);
 					setList(l);
 				})
-				.catch(() => {});
+				.catch(() => {}),
+		);
 		load();
 		const off = subscribeToSessionMutations(load);
 		return () => {

@@ -1,4 +1,5 @@
 import type { ConnectIntegrationInput, IntegrationProvider, IntegrationStatus, IntegrationStatusListResponse } from "@/shared";
+import { notifySessionsMutated } from "@/lib/session-cache";
 import { api } from "./base";
 
 /** One entry per known provider (LMS, PORTAL) — connection + last-sync status. */
@@ -37,6 +38,8 @@ export async function updateIntegration(
 /** Disconnect a provider. Idempotent. */
 export async function disconnectIntegration(provider: IntegrationProvider): Promise<IntegrationStatus> {
 	const { data } = await api.delete(`/integrations/${provider}`);
+	// Its classes and exams went with it: every open screen drops them now.
+	notifySessionsMutated();
 	return data.data;
 }
 
