@@ -1,15 +1,17 @@
 // Relative imports: vitest has no "@/" alias.
 import { addDays, hhmm, mondayOf, short, shown, startOfDay, weekday } from "../components/cal";
 import { artOf } from "../lib/art";
-import { t } from "../lib/i18n";
+import { lenW, t } from "../lib/i18n";
 import type { Task } from "../lib/types";
 import { when } from "../lib/when";
 import { typeOf } from "../lib/kinds";
 import { pickNow } from "../lib/now";
-import type { ArtType, WidgetData, WidgetName, WRow } from "./data";
+import type { ArtType, WidgetData, WidgetName, WKind, WRow } from "./data";
 // The widget art files exist for the base types only: a prep shows the art of the exam or assignment it prepares for.
 // shortcut: exam_prep and assignment_prep reuse exam and assignment art, add their own files (zen_art_*) to lose this, when the widget art set grows.
 const widgetArt = (t: Parameters<typeof artOf>[0]): ArtType => { const a = artOf(t); return a === "exam_prep" ? "exam" : a === "assignment_prep" ? "assignment" : a as ArtType; };
+// As the app's kindOf (lib/home/kind.ts): preparing for something is "study", a personal task "task".
+const KIND = { lecture: "lec", exam: "exam", assignment: "asg", busy: "dnd", exam_prep: "study", assignment_prep: "study", plan: "task" } as const satisfies Record<ReturnType<typeof typeOf>, WKind>;
 
 const MIN = 60_000, DAY = 86_400_000, ROWS = 3;
 const url = (id: string) => `zen:///?open=${encodeURIComponent(id)}`; // opens the session on the calendar, as a notification tap does
@@ -31,10 +33,10 @@ export function widgetData(tasks: Task[], now: number, art: WidgetData["art"] = 
   if (nextToday) {
     // widgets.html at 14:20, next at 14:30: "10p / đến 14:30". Running, it counts to the end; upcoming, to the start.
     const s = nextToday.start!, e = nextToday.end!, going = s <= now, to = going ? e : s;
-    const mins = Math.max(1, Math.round((to - now) / MIN)), left = t("nMin", { n: mins });
+    const mins = Math.max(1, Math.round((to - now) / MIN)), left = lenW(mins);
     next = {
-      id: nextToday.id, title: nextToday.title, type: widgetArt(nextToday), label: t(going ? "doingNow" : "nextUp"),
-      big: left, small: t("until", { time: hhmm(to) }), mins: `${mins}′`, at: hhmm(s),
+      id: nextToday.id, title: nextToday.title, type: widgetArt(nextToday), kind: KIND[typeOf(nextToday)], label: t(going ? "doingNow" : "nextUp"),
+      big: left, small: t("until", { time: hhmm(to) }), mins: mins < 60 ? `${mins}′` : `${Math.round(mins / 60)}h`, at: hhmm(s),
       // The meter is time left, never a share done: running, the block drains to empty at its end; upcoming, it charges over the last
       // hour to the start (empty more than an hour out). It once drained the last half hour only, so anything further read as full.
       fill: going ? Math.max(0, (e - now) / (e - s)) : Math.max(0, 1 - (s - now) / (60 * MIN)),
@@ -43,7 +45,7 @@ export function widgetData(tasks: Task[], now: number, art: WidgetData["art"] = 
     };
   }
   const toRow = (x: Task): WRow => {
-    return { id: x.id, title: x.title, type: widgetArt(x), time: hhmm(x.start!), check: false, done: ticked.includes(x.id), url: url(x.id) };
+    return { id: x.id, title: x.title, type: widgetArt(x), kind: KIND[typeOf(x)], time: hhmm(x.start!), check: false, done: ticked.includes(x.id), url: url(x.id) };
   };
   // Every layout lists three rows at most; a day of daily series once sent twelve per entry and the timeline outgrew the widget (skeletons).
   const rows = today.filter((x) => x.id !== nextToday?.id && x.end! > now).slice(0, ROWS).map(toRow);
@@ -64,7 +66,7 @@ export function widgetData(tasks: Task[], now: number, art: WidgetData["art"] = 
   return {
     weekday: weekday(now), date: `${d.getDate()}/${d.getMonth() + 1}`, short: `${short[(d.getDay() + 6) % 7]} ${d.getDate()}`,
     summary: summary(today),
-    count: brief(today), // medium "5 việc" next to large "5 việc, 1 tiết học"
+    count: brief(today), // medium "5 việc" next to large "5 việc, 1 buổi học"
     next, rows, doneLabel: doneN ? `Xong (${doneN})` : "",
     tomorrow: tm ? `${dayTag(tm.start!, now)}: ${tm.title} ${hhmm(tm.start!)}` : "",
     ahead: rows.length ? [] : ahead.slice(0, ROWS).map(toRow), // shown only once today is empty
@@ -78,7 +80,7 @@ export function widgetData(tasks: Task[], now: number, art: WidgetData["art"] = 
       id: ex.id, title: ex.title.replace(/^Thi\s+/i, ""), big: exDays! < 1 ? hhmm(ex.start!) : `${exDays} ngày`, small: when(ex.start!, now),
       // Four weeks out is empty: 11 days reads as the mockup's 60%.
       fill: Math.max(0, Math.min(1, 1 - exDays! / 28)),
-      n: exDays! < 1 ? hhmm(ex.start!) : `${exDays}`, unit: exDays! < 1 ? "hôm nay" : "ngày nữa", inline: `Thi ${abbr(ex.title.replace(/^Thi\s+/i, ""))} còn ${exDays} ngày`, url: url(ex.id),
+      n: exDays! < 1 ? hhmm(ex.start!) : `${exDays}`, unit: exDays! < 1 ? "hôm nay" : "ngày nữa", inline: `Thi ${abbr(ex.title.replace(/^Thi\s+/i, ""))} ${exDays! < 1 ? hhmm(ex.start!) : `còn ${exDays} ngày`}`, url: url(ex.id),
     },
     art, ticked, home: "zen:///", listen: "zen:///?listen=1",
   };
@@ -91,7 +93,7 @@ function dayTag(ms: number, now: number): string {
   return mondayOf(ms) === mondayOf(now) ? tag : `${tag} ${d.getDate()}/${d.getMonth() + 1}`;
 }
 
-/** "2 việc, 1 tiết học": classes counted apart; "0 việc" only for a day with neither. */
+/** "2 việc, 1 buổi học": classes counted apart; "0 việc" only for a day with neither. */
 function summary(day: Task[]): string {
   const lec = day.filter((x) => typeOf(x) === "lecture").length, n = day.length - lec;
   return [n || !lec ? t("nTasks", { n }) : "", lec ? t("nLectures", { n: lec }) : ""].filter(Boolean).join(", ");
@@ -103,7 +105,7 @@ function upTag(ms: number, now: number): string {
   return tag.includes("/") ? `${d.getDate()}/${d.getMonth() + 1}` : `${tag} ${hhmm(ms)}`;
 }
 
-/** One figure for the medium head however packed the day: "12 việc", or "3 tiết học" on a classes-only day. */
+/** One figure for the medium head however packed the day: "12 việc", or "3 buổi học" on a classes-only day. */
 function brief(day: Task[]): string {
   const lec = day.filter((x) => typeOf(x) === "lecture").length, n = day.length - lec;
   return n || !lec ? t("nTasks", { n }) : t("nLectures", { n: lec });

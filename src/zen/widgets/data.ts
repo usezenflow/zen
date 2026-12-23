@@ -2,10 +2,14 @@
 // The widget runtime cannot import or format, so every string arrives ready to print.
 export type ArtType = "plan" | "lecture" | "exam" | "assignment" | "night" | "clay" | "busy";
 
+/** The app's kinds (type-badge.tsx): colour and glyph. `type` names the art and is not one: chores use the exam art. */
+export type WKind = "lec" | "asg" | "exam" | "study" | "task" | "dnd";
+
 export interface WRow {
   id: string;
   title: string; // "Báo cáo nhóm"
   type: ArtType;
+  kind?: WKind; // absent in a snapshot an older build saved
   time: string; // "16:00"
   check: boolean; // plan/assignment and their preps: hairline circle that ticks in place; others: art swatch
   done: boolean;
@@ -16,6 +20,7 @@ export interface WNext {
   id: string;
   title: string; // "Ôn Giải tích"
   type: ArtType;
+  kind?: WKind; // absent in a snapshot an older build saved
   label: string; // "Tiếp theo"
   big: string; // "10p": minutes to the end while going, else to the start
   small: string; // "đến 14:30": the end while going, else the start
@@ -44,8 +49,8 @@ export interface WidgetData {
   weekday: string; // "T2"
   date: string; // "16/11"
   short: string; // "T2 16"
-  summary: string; // "5 việc, 1 tiết học"
-  count: string; // one figure for the medium head: "5 việc", "3 tiết học" on a classes-only day
+  summary: string; // "5 việc, 1 buổi học"
+  count: string; // one figure for the medium head: "5 việc", "3 buổi học" on a classes-only day
   next?: WNext; // undefined = nothing left today: "Xong hết hôm nay"
   rows: WRow[]; // today after `next`, start order, at most 3
   doneLabel: string; // "Xong (2)", "" when none

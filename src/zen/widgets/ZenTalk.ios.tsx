@@ -9,27 +9,29 @@ const ZenTalk = (p0: WidgetData, env: WidgetEnvironment) => {
   "widget";
   const listen = p0?.listen || "zen:///?listen=1";
   const dark = env.colorScheme === "dark";
-  // currents.css tokens (.ink light, .night dark); copied because the widget bundle cannot import theme.ts.
+  // A tinted home screen paints every opaque shape one colour, which would swallow the glyph: no discs there.
+  const full = (env.widgetRenderingMode ?? "fullColor") === "fullColor";
+  // core/palette.ts UI tokens, copied: a widget component cannot import.
   const c = dark
-    ? { bg: "#04070d", ink: "#e9eef7", muted: "#8f9bb0", line: "#1a2232", chip: "#0b111c", card: "#070c15", ok: "#35e0b0" }
-    : { bg: "#f4f3ef", ink: "#13213a", muted: "#5f6675", line: "#dedcd4", chip: "#ebe9e2", card: "#f8f7f3", ok: "#2f6f5e" };
+    ? { bg: "#141413", ink: "#ECEBE7", muted: "#A6A39C", chip: "#252422" }
+    : { bg: "#F5F3EE", ink: "#1C1B19", muted: "#66625A", chip: "#ECE9E1" };
 
   return (
     <VStack
       spacing={0}
       modifiers={[
-        padding({ vertical: 16, horizontal: 17 }), frame({ maxWidth: Infinity, maxHeight: Infinity }),
+        padding({ vertical: 14, horizontal: 16 }), frame({ maxWidth: Infinity, maxHeight: Infinity }),
         containerBackground(c.bg, "widget"), widgetURL(listen),
       ]}>
       <HStack>
         <Image assetName={dark ? "zen_logo_dark" : "zen_logo"} modifiers={[resizable(), aspectRatio({ contentMode: "fit" }), frame({ width: 22.5, height: 22.5 })]} />
         <Spacer />
-        <Text modifiers={[font({ family: "Lexend-Light", size: 15 }), kerning(-0.5), foregroundStyle(c.muted)]}>zen</Text>
+        <Text modifiers={[font({ family: "Geist-SemiBold", size: 15 }), kerning(-0.2), foregroundStyle(c.muted)]}>zen</Text>
       </HStack>
       <Spacer minLength={0} />
       <ZStack>
-        <Circle modifiers={[foregroundStyle(c.chip), frame({ width: 87.5, height: 87.5 })]} />
-        <Circle modifiers={[foregroundStyle(c.ink), frame({ width: 72.5, height: 72.5 })]} />
+        <Circle modifiers={[foregroundStyle(full ? c.chip : "clear"), frame({ width: 87.5, height: 87.5 })]} />
+        <Circle modifiers={[foregroundStyle(full ? c.ink : "clear"), frame({ width: 72.5, height: 72.5 })]} />
         <Image systemName="mic" modifiers={[font({ size: 30, weight: "regular" }), foregroundStyle(c.bg)]} />
       </ZStack>
     </VStack>
@@ -37,7 +39,7 @@ const ZenTalk = (p0: WidgetData, env: WidgetEnvironment) => {
 };
 
 export const SAMPLE: WidgetData = {
-  weekday: "T2", date: "16/11", short: "T2 16", summary: "5 việc, 1 tiết học", count: "5 việc",
+  weekday: "T2", date: "16/11", short: "T2 16", summary: "5 việc, 1 buổi học", count: "5 việc",
   rows: [], doneLabel: "", tomorrow: "",
   ahead: [], more: [], aheadHead: "", aheadCount: "", doneCount: "", dayName: "T2 16",
   art: "",

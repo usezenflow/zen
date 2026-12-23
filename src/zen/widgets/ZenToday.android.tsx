@@ -1,13 +1,13 @@
 import { Box, Button, Column, Image, Row, Spacer, Text } from "@expo/ui/jetpack-compose";
-import { background, cornerRadius, fillMaxHeight, fillMaxSize, fillMaxWidth, height, padding, size, width } from "@expo/ui/jetpack-compose/modifiers";
+import { background, cornerRadius, fillMaxHeight, fillMaxSize, fillMaxWidth, padding, size, width } from "@expo/ui/jetpack-compose/modifiers";
 import type { JSX } from "react";
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
 import type { WidgetData, WRow } from "./data";
 import { SAMPLE } from "./ZenNext.android";
 
-// Medium: next on its line-field card at the left, the rest of today on the right; the circle ticks in place.
+// Medium: next on its kind fill at the left, the rest of today on the right, each row led by its kind glyph.
 // shortcut: Android gives the layout no size, so the resized (large) widget still shows this medium layout, upgrade when expo-widgets passes the widget size in `environment`.
-// shortcut: Glance (expo-widgets 58) renders 500/600 as Normal and has no line-height, letter-spacing or custom font, so display faces draw Bold and body rows draw Normal in the system font; upgrade when expo-widgets maps custom fonts.
+// shortcut: Glance (expo-widgets 58) has no custom font, line-height or letter-spacing and draws 500/600 as Normal, so Geist falls back to the system font in Normal and Bold; upgrade when expo-widgets maps custom fonts.
 function ZenToday(p0: WidgetData, env: WidgetEnvironment) {
   "widget";
   const base = p0 ?? ({ rows: [], ahead: [], more: [], ticked: [], home: "zen:///", listen: "zen:///?listen=1" } as unknown as WidgetData);
@@ -15,34 +15,31 @@ function ZenToday(p0: WidgetData, env: WidgetEnvironment) {
   const p: WidgetData = due ? { ...base, ...due.p } : base;
   const rows0 = p.rows ?? [], ahead0 = p.ahead ?? [], more0 = p.more ?? [], ticked0 = p.ticked ?? [];
   const dark = env.colorScheme === "dark";
-  // currents.css tokens (.ink light, .night dark); copied because the widget bundle cannot import theme.ts.
+  // core/palette.ts tokens; copied because the widget bundle cannot import it (build.test.ts keeps the copies equal).
   const c = dark
-    ? { bg: "#04070d", ink: "#e9eef7", muted: "#8f9bb0", line: "#1a2232", chip: "#0b111c", card: "#070c15", ok: "#35e0b0" }
-    : { bg: "#f4f3ef", ink: "#13213a", muted: "#5f6675", line: "#dedcd4", chip: "#ebe9e2", card: "#f8f7f3", ok: "#2f6f5e" };
-  const mid: Record<string, string> = {
-    plan: "#0b2f8f", lecture: "#0f8f6a", exam: "#ff4f2a",
-    assignment: "#5c1450", night: "#1e2a8a", clay: "#6e2a16", busy: "#434952",
+    ? { bg: "#141413", ink: "#ECEBE7", muted: "#A6A39C", chip: "#252422", card: "#252422" }
+    : { bg: "#F5F3EE", ink: "#1C1B19", muted: "#66625A", chip: "#ECE9E1", card: "#FFFEFB" };
+  // Kind fill and ink, as TypeBadge draws them.
+  const kinds: Record<string, string[]> = dark
+    ? { lec: ["#2B404D", "#A8D5F0"], asg: ["#40394D", "#D3C6F0"], exam: ["#4E372A", "#F7C0A2"], study: ["#2E4332", "#B0DAB8"], task: ["#483B20", "#E6CA91"], dnd: ["#3F3D37", "#D1CDC3"] }
+    : { lec: ["#C9E2F2", "#295269"], asg: ["#E1D9F2", "#524569"], exam: ["#F5D7C7", "#6D4025"], study: ["#CCE6D0", "#32573A"], task: ["#EDDCB9", "#61481B"], dnd: ["#E0DED7", "#504D44"] };
+  // The app's kind icons (Icons.tsx) in boxes, no drawable ships for them: [left, top, width, height, radius, 1 ink or 0 knocked out] on 14 dp.
+  const shapes: Record<string, number[][]> = {
+    lec: [[1, 2.5, 6.6, 9.5, 1.2, 1], [2.3, 3.8, 4, 6.9, 0, 0], [6.4, 2.5, 6.6, 9.5, 1.2, 1], [7.7, 3.8, 4, 6.9, 0, 0]],
+    asg: [[2.5, 1, 9, 12, 1.5, 1], [3.8, 2.3, 6.4, 9.4, 0.5, 0], [5, 5, 4, 1.2, 0, 1], [5, 8, 4, 1.2, 0, 1]],
+    exam: [[4, 2.8, 6, 1.4, 0.7, 1], [0.5, 4, 13, 2.4, 1, 1], [3.5, 6.4, 7, 4.6, 1.5, 1], [12, 6, 1.2, 5, 0, 1]],
+    study: [[5, 0.5, 4, 2, 1, 1], [5, 3.2, 4, 6, 0, 1], [5.8, 9.2, 2.4, 1.8, 0, 1], [6.4, 11, 1.2, 2, 0, 1]],
+    task: [[1, 1.5, 2.8, 2.8, 0.6, 1], [5.5, 2.2, 7.5, 1.4, 0, 1], [1, 5.6, 2.8, 2.8, 0.6, 1], [5.5, 6.3, 7.5, 1.4, 0, 1], [1, 9.7, 2.8, 2.8, 0.6, 1], [5.5, 10.4, 7.5, 1.4, 0, 1]],
+    dnd: [[1, 1, 12, 12, 6, 1], [2.4, 2.4, 9.2, 9.2, 4.6, 0], [4.2, 6.3, 5.6, 1.4, 0, 1]],
   };
-  // Kind hues: theme.ts HUE, copied for the same reason.
-  const hue: Record<string, string> = dark
-    ? { plan: "#4f8dff", lecture: "#35e0b0", exam: "#ff6a3d", assignment: "#ff5ac8", night: "#9b7bff", clay: "#ff8a5c", busy: "#56607a" }
-    : { plan: "#2f4fa8", lecture: "#2f6f5e", exam: "#c0452a", assignment: "#9a3b6e", night: "#5b45b8", clay: "#b0573a", busy: "#8d8f8c" };
+  const glyph = (kind: string) => (
+    <Box modifiers={[size(14, 14)]}>
+      {shapes[kind].map((s, i) => (
+        <Box key={i} modifiers={[padding(s[0], s[1], 0, 0)]}><Box modifiers={[size(s[2], s[3]), cornerRadius(s[4]), background(kinds[kind][s[5]])]} /></Box>
+      ))}
+    </Box>
+  );
   const tap = (target: string) => ({ target }) as object;
-  const meter = (fill: number, big: string, small: string) => {
-    const h = Math.min(39.4, 43.2 * Math.max(0, Math.min(1, fill)));
-    return (
-      <Row verticalAlignment="center">
-        <Box contentAlignment="bottomCenter" modifiers={[size(15.7, 47.2), cornerRadius(9.2), background(c.line), padding(3.9, 3.9, 3.9, 3.9)]}>
-          {h > 0 ? <Box modifiers={[fillMaxWidth(), height(Math.max(h, 6)), cornerRadius(6.55), background(c.ink)]} /> : null}
-        </Box>
-        <Spacer modifiers={[width(10)]} />
-        <Column>
-          <Text color={c.ink} maxLines={1} style={{ fontSize: 25, fontWeight: "bold" }}>{big}</Text>
-          <Text color={c.muted} maxLines={1} style={{ fontSize: 14.5 }}>{small}</Text>
-        </Column>
-      </Row>
-    );
-  };
   const done = (r: WRow) => r.done || ticked0.includes(r.id);
   const tick = (id: string) => () => ({
     rows: rows0.map((r) => (r.id === id ? { ...r, done: true } : r)),
@@ -50,52 +47,58 @@ function ZenToday(p0: WidgetData, env: WidgetEnvironment) {
     more: more0.map((r) => (r.id === id ? { ...r, done: true } : r)),
     ticked: ticked0.includes(id) ? ticked0 : [...ticked0, id],
   });
+  const kindOf = (k?: string) => (k && kinds[k] ? k : "task");
   const lead = (r: WRow) => {
-    if (!r.check) {
-      return <Box contentAlignment="center" modifiers={[size(23.6, 23.6)]}><Box modifiers={[size(7, 7), cornerRadius(3.5), background(hue[r.type] ?? hue.plan)]} /></Box>;
-    }
     if (done(r)) {
       return (
-        <Box contentAlignment="center" modifiers={[size(23.6, 23.6), cornerRadius(11.8), background(c.chip)]}>
-          <Text color={c.ok} maxLines={1} style={{ fontSize: 14, fontWeight: "bold" }}>✓</Text>
+        <Box contentAlignment="center" modifiers={[size(24, 24), cornerRadius(12), background(c.chip)]}>
+          <Text color={dark ? "#A5F0A9" : "#1F6B2E"} maxLines={1} style={{ fontSize: 14, fontWeight: "bold" }}>✓</Text>
         </Box>
       );
     }
+    if (!r.check) {
+      return <Box contentAlignment="center" modifiers={[size(24, 24), cornerRadius(12), background(kinds[kindOf(r.kind)][0])]}>{glyph(kindOf(r.kind))}</Box>;
+    }
     return (
-      <Button {...tap(`done:${r.id}`)} onClick={tick(r.id)} modifiers={[size(23.6, 39.3)]}>
-        <Box modifiers={[size(23.6, 23.6), cornerRadius(11.8), background(c.line), padding(1.6, 1.6, 1.6, 1.6)]}>
+      <Button {...tap(`done:${r.id}`)} onClick={tick(r.id)} modifiers={[size(24, 38)]}>
+        <Box modifiers={[size(24, 24), cornerRadius(12), background(c.muted), padding(1.6, 1.6, 1.6, 1.6)]}>
           <Box modifiers={[fillMaxSize(), cornerRadius(10.2), background(c.bg)]} />
         </Box>
       </Button>
     );
   };
+  // The time goes under the title, so the title keeps the row's width; the row takes its text's height, whatever the font scale.
   const row = (r: WRow) => (
-    <Row key={r.id} verticalAlignment="center" modifiers={[fillMaxWidth(), height(39.3)]}>
+    <Row key={r.id} verticalAlignment="center" modifiers={[fillMaxWidth(), padding(0, 4, 0, 0)]}>
       {lead(r)}
-      <Spacer modifiers={[width(10.5)]} />
-      <Button {...tap(r.url)} modifiers={[fillMaxWidth(), height(39.3)]}>
-        <Row verticalAlignment="center" modifiers={[fillMaxSize()]}>
-          <Text color={c.muted} maxLines={1} style={{ fontSize: 14 }}>{r.time}</Text>
-          <Spacer modifiers={[width(8)]} />
-          <Text color={done(r) ? c.muted : c.ink} maxLines={1} style={{ fontSize: 15.5, textDecoration: done(r) ? "lineThrough" : "none" }}>{r.title}</Text>
-        </Row>
+      <Spacer modifiers={[width(8)]} />
+      <Button {...tap(r.url)} modifiers={[fillMaxWidth()]}>
+        <Column modifiers={[fillMaxWidth()]}>
+          <Text color={done(r) ? c.muted : c.ink} maxLines={1} style={{ fontSize: 15, textDecoration: done(r) ? "lineThrough" : "none" }}>{r.title}</Text>
+          <Text color={c.muted} maxLines={1} style={{ fontSize: 13 }}>{r.time}</Text>
+        </Column>
       </Button>
     </Row>
   );
 
-  const sand = (type0: string, lab: string, title: string, foot: JSX.Element) => {
-    const type = mid[type0] ? type0 : "plan";
+  const card = (kind: string, lab: string, title: string, big: string, small: string) => {
+    const fill = kinds[kind][0], ink = kinds[kind][1];
     return (
-      <Box modifiers={[fillMaxSize(), cornerRadius(18.5), background(mid[type])]}>
-        <Image source={{ uri: `zen_art_${type}${dark ? "_dark" : ""}` }} contentScale="crop" contentDescription={null} modifiers={[fillMaxSize()]} />
-        <Box modifiers={[fillMaxSize(), padding(15, 13, 15, 13)]}>
-          <Column>
-            <Text color={c.muted} maxLines={1} style={{ fontSize: 11.5 }}>{lab.toUpperCase()}</Text>
-            <Text color={c.ink} maxLines={2} modifiers={[padding(0, 2.5, 0, 0)]} style={{ fontSize: 17, fontWeight: "bold" }}>{title}</Text>
+      <Box modifiers={[fillMaxSize(), cornerRadius(16), background(fill), padding(12, 12, 12, 12)]}>
+        <Column modifiers={[fillMaxWidth()]}>
+          <Row verticalAlignment="center" modifiers={[fillMaxWidth()]}>
+            {glyph(kind)}
+            <Spacer modifiers={[width(6)]} />
+            <Text color={ink} maxLines={1} style={{ fontSize: 13 }}>{lab}</Text>
+          </Row>
+          <Text color={c.ink} maxLines={2} modifiers={[padding(0, 2, 0, 0)]} style={{ fontSize: 16, fontWeight: "bold" }}>{title}</Text>
+        </Column>
+        <Box contentAlignment="bottomStart" modifiers={[fillMaxSize()]}>
+          {/* On the fill, so on a short cell a long title goes under the number and never through it. */}
+          <Column modifiers={[fillMaxWidth(), background(fill)]}>
+            <Text color={c.ink} maxLines={1} style={{ fontSize: 24, fontWeight: "bold" }}>{big}</Text>
+            <Text color={ink} maxLines={1} style={{ fontSize: 13 }}>{small}</Text>
           </Column>
-          <Box contentAlignment="bottomStart" modifiers={[fillMaxSize()]}>
-            {foot}
-          </Box>
         </Box>
       </Box>
     );
@@ -120,12 +123,12 @@ function ZenToday(p0: WidgetData, env: WidgetEnvironment) {
     </Box>
   );
   const ink = (line: string, sub: string) => (
-    <Box modifiers={[fillMaxSize(), cornerRadius(18.5), background(c.card), padding(15, 13, 15, 13)]}>
+    <Box modifiers={[fillMaxSize(), cornerRadius(16), background(c.card), padding(12, 12, 12, 12)]}>
       <Image source={{ uri: dark ? "zen_logo_dark" : "zen_logo" }} contentScale="fit" contentDescription={null} modifiers={[size(24, 24)]} />
       <Box contentAlignment="bottomStart" modifiers={[fillMaxSize()]}>
         <Column>
-          <Text color={c.ink} maxLines={2} style={{ fontSize: 17, fontWeight: "bold" }}>{line}</Text>
-          {sub ? <Text color={c.muted} maxLines={1} style={{ fontSize: 14.5 }}>{sub}</Text> : null}
+          <Text color={c.ink} maxLines={2} style={{ fontSize: 16, fontWeight: "bold" }}>{line}</Text>
+          {sub ? <Text color={c.muted} maxLines={1} style={{ fontSize: 13 }}>{sub}</Text> : null}
         </Column>
       </Box>
     </Box>
@@ -139,41 +142,35 @@ function ZenToday(p0: WidgetData, env: WidgetEnvironment) {
   const TRY = ["Mai 9 giờ ôn Giải tích", "T6 nộp báo cáo nhóm", "Tối nào cũng đọc sách"].slice(rows.length);
   const head = !later ? ["Hôm nay", p.count ?? ""] : p.aheadHead ? [p.aheadHead, p.aheadCount ?? ""] : ["Thử nói", ""];
   return (
-    <Box modifiers={[fillMaxSize(), cornerRadius(28), background(c.bg), padding(17, 13, 17, 13)]}>
+    <Box modifiers={[fillMaxSize(), cornerRadius(28), background(c.bg), padding(12, 12, 12, 12)]}>
       <Row modifiers={[fillMaxSize()]}>
-        <Button {...tap(n ? n.url : free && ex ? ex.url : p.home || "zen:///")} modifiers={[width(126), fillMaxHeight()]}>
-          {n ? sand(n.type, n.at, n.title, meter(n.fill, n.mins, "còn lại"))
-            : free && ex ? sand("assignment", "Sắp thi", ex.title, (
-              <Column>
-                <Text color={c.ink} maxLines={1} style={{ fontSize: 23.6, fontWeight: "bold" }}>{ex.big}</Text>
-                <Text color={c.muted} maxLines={1} style={{ fontSize: 13.8 }}>{ex.small}</Text>
-              </Column>
-            ))
+        <Button {...tap(n ? n.url : free && ex ? ex.url : p.home || "zen:///")} modifiers={[width(118), fillMaxHeight()]}>
+          {n ? card(kindOf(n.kind), n.at, n.title, n.big, "còn lại")
+            : free && ex ? card("exam", "Sắp thi", ex.title, ex.big, ex.small)
             : free ? ink("Hôm nay\ntrống", p.dayName ?? "")
             : ink("Xong hết\nhôm nay", p.doneCount ?? "")}
         </Button>
-        <Spacer modifiers={[width(16)]} />
+        <Spacer modifiers={[width(14)]} />
         <Column modifiers={[fillMaxSize(), padding(0, 4, 0, 0)]}>
           <Button {...tap(p.home || "zen:///")} modifiers={[fillMaxWidth()]}>
             <Row modifiers={[fillMaxWidth()]}>
-              <Text color={c.muted} maxLines={1} style={{ fontSize: 14 }}>{head[0]}</Text>
+              <Text color={c.muted} maxLines={1} style={{ fontSize: 13 }}>{head[0]}</Text>
               <Box contentAlignment="centerEnd" modifiers={[fillMaxWidth()]}>
-                <Text color={c.muted} maxLines={1} style={{ fontSize: 14 }}>{head[1]}</Text>
+                <Text color={c.muted} maxLines={1} style={{ fontSize: 13 }}>{head[1]}</Text>
               </Box>
             </Row>
           </Button>
 
-          {rows.map((r, i) => (i === 0 ? row(r) : [<Box key={`l${r.id}`} modifiers={[fillMaxWidth(), height(1), background(c.line)]} />, row(r)]))}
-          {TRY.map((line, i) => [
-            i || rows.length ? <Box key={`t${i}`} modifiers={[fillMaxWidth(), height(1), background(c.line)]} /> : null,
-            <Button key={line} {...tap(p.listen || "zen:///?listen=1")} modifiers={[fillMaxWidth(), height(39.3)]}>
-              <Row verticalAlignment="center" modifiers={[fillMaxSize()]}>
-                <Box contentAlignment="center" modifiers={[size(23.6, 23.6)]}>{mic(c.muted, c.bg)}</Box>
-                <Spacer modifiers={[width(10.5)]} />
-                <Text color={c.ink} maxLines={1} style={{ fontSize: 15.5 }}>{`“${line}”`}</Text>
+          {rows.map(row)}
+          {TRY.map((line) => (
+            <Button key={line} {...tap(p.listen || "zen:///?listen=1")} modifiers={[fillMaxWidth()]}>
+              <Row verticalAlignment="center" modifiers={[fillMaxWidth(), padding(0, 8, 0, 0)]}>
+                <Box contentAlignment="center" modifiers={[size(24, 24), cornerRadius(12), background(c.chip)]}>{mic(c.muted, c.chip)}</Box>
+                <Spacer modifiers={[width(8)]} />
+                <Text color={c.ink} maxLines={2} style={{ fontSize: 15 }}>{`“${line}”`}</Text>
               </Row>
-            </Button>,
-          ])}
+            </Button>
+          ))}
         </Column>
       </Row>
     </Box>

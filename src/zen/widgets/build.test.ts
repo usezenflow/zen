@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import { UI } from "../../core/palette";
 import type { Task } from "../lib/types";
 import { USES, abbr, instants, slim, widgetData } from "./build";
 
@@ -20,7 +21,7 @@ it("builds the mockup's day", () => {
   const w = widgetData(tasks, at(14, 25), art, ["b"]);
   expect(w.next).toMatchObject({ id: "a", big: "5p", small: "đến 14:30", mins: "5′", fill: 0.5 }); // the running block: the card is the one on now
   expect(w.rows.map((r) => [r.id, r.check, r.done])).toEqual([["b", false, true], ["c", false, false]]); // rows are the day less the next card
-  expect(w.summary).toBe("2 việc, 1 tiết học");
+  expect(w.summary).toBe("2 việc, 1 buổi học");
   expect(w.doneLabel).toBe("Xong (1)");
   expect(w.tomorrow).toBe("Mai: Cấu trúc dữ liệu 7:00");
   expect(widgetData(tasks, at(10, 0, 24), art).tomorrow).toBe("T6: Thi Giải tích 2 8:00");
@@ -64,7 +65,7 @@ it("turns an empty today to the next day with anything", () => {
   const done = widgetData(tasks, at(20), art);
   expect(done.rows).toEqual([]);
   expect(done.doneCount).toBe("1 việc xong");
-  expect([done.aheadHead, done.aheadCount, done.ahead.map((r) => r.id)]).toEqual(["Mai", "1 tiết học", ["e"]]);
+  expect([done.aheadHead, done.aheadCount, done.ahead.map((r) => r.id)]).toEqual(["Mai", "1 buổi học", ["e"]]);
   // A free Thursday: no done count; the 27th's exam is 8 days out, past the week, so the head carries its date.
   const free = widgetData(tasks, at(10, 0, 19), art);
   expect([free.doneCount, free.dayName, free.aheadHead]).toEqual(["", "T5 19", "T6 27/11"]);
@@ -84,7 +85,7 @@ it("the timeline runs through the end of tomorrow, so it never freezes on yester
 });
 
 it("keeps the medium head to one figure however packed the day", () => {
-  // 12 tasks and 4 classes on the 18th: never "12 việc, 4 tiết học", which overflows the ~21-character head.
+  // 12 tasks and 4 classes on the 18th: never "12 việc, 4 buổi học", which overflows the ~21-character head.
   const packed = [
     ...Array.from({ length: 12 }, (_, i) => task(`p${i}`, `Việc ${i}`, at(6 + i, 0, 18), at(6 + i, 30, 18))),
     ...Array.from({ length: 4 }, (_, i) => task(`l${i}`, `Môn ${i}`, at(7 + i, 30, 18), at(8 + i, 0, 18), { fixed: "lecture" })),
@@ -94,7 +95,7 @@ it("keeps the medium head to one figure however packed the day", () => {
   expect(w.ahead).toHaveLength(3);
   expect((w.aheadHead + w.aheadCount).length).toBeLessThanOrEqual(21);
   // A classes-only day reads in classes, not "0 việc".
-  expect(widgetData(packed.filter((x) => x.fixed), at(7, 0, 18), art).count).toBe("4 tiết học");
+  expect(widgetData(packed.filter((x) => x.fixed), at(7, 0, 18), art).count).toBe("4 buổi học");
 });
 
 it("tops the medium list up with next-up from later days, the day in the time column", () => {
@@ -164,14 +165,26 @@ it("maps task kinds and fixed types onto the mobile app's art palettes", () => {
   ]);
 });
 
-// The widget bundles cannot import theme.ts, so each keeps a copy of the app's card colours (a, b, d); this keeps the copies from drifting.
-it("widget card palettes match the app's art", () => {
-  const theme = readFileSync("src/zen/lib/theme.ts", "utf8");
-  for (const f of ["ZenToday", "ZenNext"]) {
-    const src = readFileSync(`src/zen/widgets/${f}.ios.tsx`, "utf8");
-    for (const k of ["plan", "lecture", "exam", "assignment", "night", "clay"]) {
-      const m = theme.match(new RegExp(`\\b${k}: \\{ a: "(#\\w+)", b: "(#\\w+)", c: "#\\w+", d: "(#\\w+)" \\}`))!;
-      expect(src).toContain(`${k}: ["${m[1]}", "${m[2]}", "${m[3]}"]`);
-    }
+it("rows and next carry the app's kind, not the art: chores share the exam art but are a task", () => {
+  const w = widgetData([
+    task("l", "Triết", at(8), at(9), { fixed: "lecture" }), task("c", "Dọn phòng", at(10), at(11), { kind: "chores" }),
+    task("p", "Ôn thi", at(12), at(13), { forId: "dlu:x" }), task("e", "Thi Triết", at(14), at(15), { fixed: "exam" }),
+  ], at(7));
+  expect([w.next!.kind, ...w.rows.map((r) => r.kind)]).toEqual(["lec", "task", "study", "exam"]);
+});
+
+// The widget bundles cannot import the palette, so each keeps a copy; this keeps the copies from drifting.
+it("widget colours are core/palette.ts's, and both Android glyph sets match", () => {
+  const src = (f: string) => readFileSync(`src/zen/widgets/${f}.android.tsx`, "utf8");
+  for (const f of ["ZenNext", "ZenToday", "ZenExam", "ZenScan", "ZenTalk"]) for (const m of [UI.light, UI.dark]) {
+    expect(src(f)).toContain(`bg: "${m.background}", ink: "${m.foreground}", muted: "${m.mutedForeground}"`);
+    expect(src(f)).toContain(`card: "${m.card}"`);
   }
+  for (const m of [UI.light, UI.dark]) {
+    expect(src("ZenExam")).toContain(`["${m.kindExam}", "${m.kindExamInk}"]`);
+    for (const [k, v] of [["lec", "Lec"], ["asg", "Asg"], ["exam", "Exam"], ["study", "Study"], ["task", "Task"], ["dnd", "Dnd"]] as const)
+      for (const f of ["ZenNext.android", "ZenToday.android", "ZenNext.ios", "ZenToday.ios"]) expect(readFileSync(`src/zen/widgets/${f}.tsx`, "utf8")).toContain(`${k}: ["${m[`kind${v}`]}", "${m[`kind${v}Ink`]}"]`);
+  }
+  const shapes = (f: string) => src(f).match(/const shapes[^;]+;/)![0];
+  expect(shapes("ZenNext")).toBe(shapes("ZenToday"));
 });

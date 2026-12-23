@@ -1,4 +1,4 @@
-import { Circle, HStack, ProgressView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
+import { HStack, Image, ProgressView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
   activityBackgroundTint, font, foregroundStyle, frame, lineLimit, monospacedDigit, multilineTextAlignment, padding, progressViewStyle, tint,
 } from "@expo/ui/swift-ui/modifiers";
@@ -20,7 +20,9 @@ const ZenLive = (p: LiveProps, env: LiveActivityEnvironment) => {
     task: ["#483B20", "#E6CA91"], study: ["#2E4332", "#B0DAB8"], asg: ["#40394D", "#D3C6F0"],
   } as const;
   const c = env.colorScheme === "dark" ? DARK : LIGHT;
-  const [fill, ink] = c[p.kind] ?? c.task;
+  const [, ink] = c[p.kind] ?? c.task;
+  // The glyph ZenNext.ios.tsx draws for each kind.
+  const glyphs = { task: "checklist", study: "pencil", asg: "doc.text" } as const;
   const islandInk = DARK[p.kind]?.[1] ?? DARK.task[1];
   const f = (size: number, w: "Regular" | "Medium" | "SemiBold") => font({ family: `Geist-${w}`, size });
   const span = { lower: new Date(p.start), upper: new Date(p.end) };
@@ -30,13 +32,13 @@ const ZenLive = (p: LiveProps, env: LiveActivityEnvironment) => {
     <Text timerInterval={span} countsDown modifiers={[f(size, "SemiBold"), monospacedDigit(), multilineTextAlignment("trailing"), foregroundStyle(color), frame({ width: timerW + (size - 15) * 3, alignment: "trailing" })]} />
   );
   const bar = (color: string) => <ProgressView timerInterval={span} countsDown={false} modifiers={[tint(color)]} />;
-  const dot = (size: number, color: string) => <Circle modifiers={[foregroundStyle(color), frame({ width: size, height: size })]} />;
+  const glyph = (size: number, color: string) => <Image systemName={glyphs[p.kind] ?? glyphs.task} modifiers={[font({ size, weight: "medium" }), foregroundStyle(color)]} />;
 
   return {
     banner: (
       <VStack alignment="leading" spacing={8} modifiers={[padding({ vertical: 14, horizontal: 16 }), activityBackgroundTint(c.card)]}>
         <HStack spacing={8}>
-          <Circle modifiers={[foregroundStyle(fill), frame({ width: 18, height: 18 })]} />
+          {glyph(15, ink)}
           <Text modifiers={[f(15, "Medium"), foregroundStyle(c.muted), lineLimit(1)]}>{p.times}</Text>
           <Spacer />
           <Text modifiers={[f(15, "Medium"), foregroundStyle(c.muted)]}>còn</Text>
@@ -46,10 +48,10 @@ const ZenLive = (p: LiveProps, env: LiveActivityEnvironment) => {
         {bar(ink)}
       </VStack>
     ),
-    compactLeading: dot(10, islandInk),
+    compactLeading: glyph(11, islandInk),
     compactTrailing: left(14, islandInk),
     minimal: <ProgressView timerInterval={span} countsDown={false} modifiers={[progressViewStyle("circular"), tint(islandInk)]} />,
-    expandedLeading: dot(14, islandInk),
+    expandedLeading: glyph(15, islandInk),
     expandedCenter: (
       <VStack alignment="leading" spacing={2} modifiers={[frame({ maxWidth: Infinity, alignment: "leading" })]}>
         <Text modifiers={[f(16, "SemiBold"), foregroundStyle(DARK.ink), lineLimit(1)]}>{p.title}</Text>
