@@ -1,5 +1,50 @@
 # zen
 
+## 27.1.0
+
+### Minor Changes
+
+- Điểm và Học phí theo giao diện mới, nằm trong mục Học tập ở Cài đặt
+- Điểm có màu theo kết quả, môn ngoài chương trình được ghi rõ
+- Thẻ lịch thi ghi còn mấy ngày, vòng tròn cho biết đã ôn đến đâu
+- Lịch theo tuần đánh dấu ngày thi và ngày nghỉ
+- Việc đã xong và buổi đã qua nằm riêng bên dưới
+- Tìm kiếm giữ kết quả khi đang gõ, xem thêm khi có nhiều
+- Thông báo xếp theo ngày, chạm vào là mở đúng nơi, có dấu cho việc cần xử lý
+- Hỏi lại trước khi ngắt kết nối
+- Widget theo giao diện mới của ứng dụng
+- Mỗi loại việc, thông báo và cài đặt có biểu tượng riêng
+- Nói “nhắc trước 1 tiếng” khi thêm việc là zen đặt lời nhắc
+- Chữ ngắn gọn, giãn dòng và màu sắc dễ đọc hơn, hỗ trợ VoiceOver tốt hơn
+
+### Patch Changes
+
+- Vuốt tuần, vuốt ngày chạy theo ngón tay, chạm ngày trước thì trượt về trước, lịch không còn giật
+- Vuốt ở bất kỳ chỗ trống nào dưới lịch để sang ngày khác, cả khi xem theo tháng
+- Đổi giữa tuần và tháng, mở Cài đặt, Thông báo và Tìm kiếm nhanh hơn hẳn
+- Bấm là phản hồi ngay, chỗ nào cần chờ thì hiện khung đang tải
+- Mở app nhanh hơn, không còn dừng ở màn hình chào
+- Thêm việc hiện trạng thái đang đọc ngay khi bấm, không còn đợi thêm 2 giây
+- Tìm kiếm, xóa và hoàn tác, các bước thêm việc đều có chuyển động mượt
+- Nói để sửa một buổi không còn gửi nhầm sang ô nhập phía sau
+- Chưa kết nối tài khoản thì trang chính hướng dẫn kết nối, màn hình lỗi và trống luôn chỉ bước tiếp theo
+- Lịch thi luôn có buổi ôn, dời lịch thi thì buổi ôn dời theo
+- Không còn buổi ôn nằm sau giờ thi
+- Hoàn tác dùng lại được
+- Kết nối hay ngắt kết nối hiện ngay trên mọi màn hình
+- Kết nối lại Online không còn mất lịch học, lịch thi
+- Bấm Thêm một lần là được, không còn lưu trùng
+- Bài tập đang làm không còn biến mất khỏi Hôm nay
+- Tên môn học không còn lẫn ký tự lạ
+- Sửa việc bằng câu nói hiểu đúng hơn, như dời sớm hơn hay kéo dài thêm
+- Đọc đúng giờ và ngày trong câu tiếng Anh
+- Vẫn dùng được zen trong lúc kết nối tài khoản
+- Nhắc nhở không hiện lại việc đã xóa, tắt thông báo là tắt hẳn
+- Lịch trên điện thoại luôn theo thay đổi mới nhất
+- Widget ghi đúng giờ còn lại và ngày thi
+- zen báo khi có bản mới
+- Tắt thống kê ẩn danh là ngừng gửi ngay
+
 ## 27.0.0
 
 ### Major Changes
