@@ -1,5 +1,14 @@
 # zen
 
+## 27.1.2
+
+### Patch Changes
+
+- Sửa tên, địa điểm hay ghi chú của việc lặp lại: chọn chỉ buổi này hoặc cả chuỗi
+- Chạm vào lịch lặp để đổi thứ, ngày kết thúc, số buổi và giờ
+- Hiểu thêm “trong 2 tuần”, “đến cuối tuần sau”, “trừ chủ nhật”, cả khi sửa
+- Android: màn hình thêm việc rõ hơn, nút không còn bị thanh điều hướng che
+
 ## 27.1.1
 
 ### Patch Changes
