@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { asleep, installMetrics, metrics, validateEv, validateEvs, type Ev } from "./metrics";
+import { page } from "./page";
 
 const H = 3600, NOW = 1_800_000_000;
 const VN9 = NOW - 10 * 86400 - ((NOW + 7 * H) % 86400) + 9 * H; // 09:00 Vietnam, ten days back
@@ -77,7 +78,12 @@ it("averages each measure over installs", () => {
   expect(m.installs).toBe(2);
   expect(m.summary.kept_pct.mean).toBe(50); // 100 and 0
   expect(m.tasksCreated).toBe(1);
+  expect(m.events).toMatchObject({ created: 1, kept: 1, moved: 1, done: 0 });
   expect(m.createdPerDay).toHaveLength(30);
+});
+
+it("the page's inline script parses", () => {
+  expect(() => new Function(page().match(/<script>([\s\S]*)<\/script>/)![1])).not.toThrow();
 });
 
 describe("validation", () => {

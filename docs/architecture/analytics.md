@@ -41,7 +41,7 @@ From `services/bandit/evalx/metrics.py` in zenflow. Each is worked out per insta
 | Moves per event | Pieces the steward moved per user action |
 | Completion | % of past placements marked done |
 
-The page also shows tasks created per day, kept % per week, and tasks by kind.
+The page also shows tasks created per day, kept % per week, tasks by kind, and how often each event happened. An interval needs at least two installs.
 
 ## Deploy
 

@@ -104,6 +104,7 @@ export function metrics(rows: Ev[], now: number, policy?: string) {
     tasksCreated: created.length,
     tasksCreated7d: created.filter((r) => r.at >= now - 7 * DAY).length,
     summary,
+    events: Object.fromEntries(EVENTS.map((e) => [e, mine.filter((r) => r.e === e).length])) as Record<Ev["e"], number>,
     createdPerDay: Array.from({ length: 30 }, (_, i) => ({ day: today - 29 + i, n: days.get(today - 29 + i) ?? 0 })),
     weekly: [...weeks].sort((a, b) => a[0] - b[0]).slice(-12).map(([w, x]) => ({ week: w, installs: x.installs.size, kept_pct: x.kept + x.moved ? 100 * (1 - x.moved / (x.kept + x.moved)) : null })),
     kinds: [...new Set(created.map((r) => r.kind))].sort().map((kind) => ({ kind, created: created.filter((r) => r.kind === kind).length })),
