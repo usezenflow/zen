@@ -10,7 +10,7 @@
       "bundleIdentifier": "com.alpha.zen",
       "icon": {
         "light": "./assets/images/icon.png",
-        "dark": "./assets/images/icon-dark.png",
+        "dark": "./assets/images/icon.png",
         "tinted": "./assets/images/icon-tinted.png"
       },
       "infoPlist": {
@@ -19,8 +19,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundImage": "./assets/images/adaptive-bg.png",
+        "foregroundImage": "./assets/images/adaptive-mono.png",
+        "backgroundColor": "#141413",
         "monochromeImage": "./assets/images/adaptive-mono.png"
       },
       "predictiveBackGestureEnabled": false,
