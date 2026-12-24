@@ -41,7 +41,7 @@ function ZenTalk(p0: WidgetData, env: WidgetEnvironment) {
         <Row verticalAlignment="center" modifiers={[fillMaxWidth()]}>
           <Image source={{ uri: dark ? "zen_logo_dark" : "zen_logo" }} contentScale="fit" contentDescription={null} modifiers={[size(24, 24)]} />
           <Box contentAlignment="centerEnd" modifiers={[fillMaxWidth()]}>
-            <Text color={c.muted} maxLines={1} style={{ fontSize: 13 }}>Nói</Text>
+            <Text color={c.muted} maxLines={1} style={{ fontFamily: "Geist-Medium", fontSize: 13 }}>Nói</Text>
           </Box>
         </Row>
         <Box contentAlignment="bottomCenter" modifiers={[fillMaxSize()]}>

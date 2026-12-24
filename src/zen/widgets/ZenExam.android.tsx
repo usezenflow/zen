@@ -25,11 +25,11 @@ function ZenExam(p0: WidgetData, env: WidgetEnvironment) {
           <Row verticalAlignment="center" modifiers={[fillMaxWidth()]}>
             <Image source={{ uri: dark ? "zen_logo_dark" : "zen_logo" }} contentScale="fit" contentDescription={null} modifiers={[size(24, 24)]} />
             <Box contentAlignment="centerEnd" modifiers={[fillMaxWidth()]}>
-              <Text color={c.muted} maxLines={1} style={{ fontSize: 13 }}>{p.short ?? ""}</Text>
+              <Text color={c.muted} maxLines={1} style={{ fontFamily: "Geist-Medium", fontSize: 13 }}>{p.short ?? ""}</Text>
             </Box>
           </Row>
           <Box contentAlignment="bottomStart" modifiers={[fillMaxSize()]}>
-            <Text color={c.ink} maxLines={2} style={{ fontSize: 20, fontWeight: "bold" }}>Chưa có lịch thi</Text>
+            <Text color={c.ink} maxLines={2} style={{ fontFamily: "Geist-SemiBold", fontSize: 20, fontWeight: "bold" }}>Chưa có lịch thi</Text>
           </Box>
         </Box>
       </Button>
@@ -40,15 +40,15 @@ function ZenExam(p0: WidgetData, env: WidgetEnvironment) {
     <Button {...tap(e.url)} modifiers={[fillMaxSize()]}>
       <Box modifiers={[fillMaxSize(), cornerRadius(28), background(fill), padding(14, 14, 14, 14)]}>
         <Column modifiers={[fillMaxWidth()]}>
-          <Text color={ink} maxLines={1} style={{ fontSize: 13 }}>Sắp thi</Text>
-          <Text color={c.ink} maxLines={2} modifiers={[padding(0, 2, 0, 0)]} style={{ fontSize: 17, fontWeight: "bold" }}>{e.title}</Text>
+          <Text color={ink} maxLines={1} style={{ fontFamily: "Geist-Medium", fontSize: 13 }}>Sắp thi</Text>
+          <Text color={c.ink} maxLines={2} modifiers={[padding(0, 2, 0, 0)]} style={{ fontFamily: "Geist-SemiBold", fontSize: 17, fontWeight: "bold" }}>{e.title}</Text>
         </Column>
         <Box contentAlignment="bottomStart" modifiers={[fillMaxSize()]}>
           {/* On the fill, so on a short cell a long title goes under the number and never through it. */}
           <Column modifiers={[fillMaxWidth(), background(fill)]}>
-            <Text color={c.ink} maxLines={1} style={{ fontSize: 28, fontWeight: "bold" }}>{e.n}</Text>
-            <Text color={ink} maxLines={1} style={{ fontSize: 13 }}>{e.unit}</Text>
-            {today ? null : <Text color={ink} maxLines={2} style={{ fontSize: 13 }}>{e.small}</Text>}
+            <Text color={c.ink} maxLines={1} style={{ fontFamily: "Geist-SemiBold", fontSize: 28, fontWeight: "bold" }}>{e.n}</Text>
+            <Text color={ink} maxLines={1} style={{ fontFamily: "Geist-Medium", fontSize: 13 }}>{e.unit}</Text>
+            {today ? null : <Text color={ink} maxLines={2} style={{ fontFamily: "Geist-Medium", fontSize: 13 }}>{e.small}</Text>}
           </Column>
         </Box>
       </Box>

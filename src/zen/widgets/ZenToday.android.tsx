@@ -7,7 +7,7 @@ import { SAMPLE } from "./ZenNext.android";
 
 // Medium: next on its kind fill at the left, the rest of today on the right, each row led by its kind glyph.
 // shortcut: Android gives the layout no size, so the resized (large) widget still shows this medium layout, upgrade when expo-widgets passes the widget size in `environment`.
-// shortcut: Glance (expo-widgets 58) has no custom font, line-height or letter-spacing and draws 500/600 as Normal, so Geist falls back to the system font in Normal and Bold; upgrade when expo-widgets maps custom fonts.
+// Glance has no custom fonts: patches/expo-widgets draws text that names a font from assets/fonts as an image (with-widget-fonts.js ships them).
 function ZenToday(p0: WidgetData, env: WidgetEnvironment) {
   "widget";
   const base = p0 ?? ({ rows: [], ahead: [], more: [], ticked: [], home: "zen:///", listen: "zen:///?listen=1" } as unknown as WidgetData);
@@ -74,8 +74,8 @@ function ZenToday(p0: WidgetData, env: WidgetEnvironment) {
       <Spacer modifiers={[width(8)]} />
       <Button {...tap(r.url)} modifiers={[fillMaxWidth()]}>
         <Column modifiers={[fillMaxWidth()]}>
-          <Text color={done(r) ? c.muted : c.ink} maxLines={1} style={{ fontSize: 15, textDecoration: done(r) ? "lineThrough" : "none" }}>{r.title}</Text>
-          <Text color={c.muted} maxLines={1} style={{ fontSize: 13 }}>{r.time}</Text>
+          <Text color={done(r) ? c.muted : c.ink} maxLines={1} style={{ fontFamily: "Geist-Medium", fontSize: 15, textDecoration: done(r) ? "lineThrough" : "none" }}>{r.title}</Text>
+          <Text color={c.muted} maxLines={1} style={{ fontFamily: "Geist-Medium", fontSize: 13 }}>{r.time}</Text>
         </Column>
       </Button>
     </Row>
@@ -89,15 +89,15 @@ function ZenToday(p0: WidgetData, env: WidgetEnvironment) {
           <Row verticalAlignment="center" modifiers={[fillMaxWidth()]}>
             {glyph(kind)}
             <Spacer modifiers={[width(6)]} />
-            <Text color={ink} maxLines={1} style={{ fontSize: 13 }}>{lab}</Text>
+            <Text color={ink} maxLines={1} style={{ fontFamily: "Geist-Medium", fontSize: 13 }}>{lab}</Text>
           </Row>
-          <Text color={c.ink} maxLines={2} modifiers={[padding(0, 2, 0, 0)]} style={{ fontSize: 16, fontWeight: "bold" }}>{title}</Text>
+          <Text color={c.ink} maxLines={2} modifiers={[padding(0, 2, 0, 0)]} style={{ fontFamily: "Geist-SemiBold", fontSize: 16, fontWeight: "bold" }}>{title}</Text>
         </Column>
         <Box contentAlignment="bottomStart" modifiers={[fillMaxSize()]}>
           {/* On the fill, so on a short cell a long title goes under the number and never through it. */}
           <Column modifiers={[fillMaxWidth(), background(fill)]}>
-            <Text color={c.ink} maxLines={1} style={{ fontSize: 24, fontWeight: "bold" }}>{big}</Text>
-            <Text color={ink} maxLines={1} style={{ fontSize: 13 }}>{small}</Text>
+            <Text color={c.ink} maxLines={1} style={{ fontFamily: "Geist-SemiBold", fontSize: 24, fontWeight: "bold" }}>{big}</Text>
+            <Text color={ink} maxLines={1} style={{ fontFamily: "Geist-Medium", fontSize: 13 }}>{small}</Text>
           </Column>
         </Box>
       </Box>
@@ -127,8 +127,8 @@ function ZenToday(p0: WidgetData, env: WidgetEnvironment) {
       <Image source={{ uri: dark ? "zen_logo_dark" : "zen_logo" }} contentScale="fit" contentDescription={null} modifiers={[size(24, 24)]} />
       <Box contentAlignment="bottomStart" modifiers={[fillMaxSize()]}>
         <Column>
-          <Text color={c.ink} maxLines={2} style={{ fontSize: 16, fontWeight: "bold" }}>{line}</Text>
-          {sub ? <Text color={c.muted} maxLines={1} style={{ fontSize: 13 }}>{sub}</Text> : null}
+          <Text color={c.ink} maxLines={2} style={{ fontFamily: "Geist-SemiBold", fontSize: 16, fontWeight: "bold" }}>{line}</Text>
+          {sub ? <Text color={c.muted} maxLines={1} style={{ fontFamily: "Geist-Medium", fontSize: 13 }}>{sub}</Text> : null}
         </Column>
       </Box>
     </Box>
@@ -154,9 +154,9 @@ function ZenToday(p0: WidgetData, env: WidgetEnvironment) {
         <Column modifiers={[fillMaxSize(), padding(0, 4, 0, 0)]}>
           <Button {...tap(p.home || "zen:///")} modifiers={[fillMaxWidth()]}>
             <Row modifiers={[fillMaxWidth()]}>
-              <Text color={c.muted} maxLines={1} style={{ fontSize: 13 }}>{head[0]}</Text>
+              <Text color={c.muted} maxLines={1} style={{ fontFamily: "Geist-Medium", fontSize: 13 }}>{head[0]}</Text>
               <Box contentAlignment="centerEnd" modifiers={[fillMaxWidth()]}>
-                <Text color={c.muted} maxLines={1} style={{ fontSize: 13 }}>{head[1]}</Text>
+                <Text color={c.muted} maxLines={1} style={{ fontFamily: "Geist-Medium", fontSize: 13 }}>{head[1]}</Text>
               </Box>
             </Row>
           </Button>
@@ -167,7 +167,7 @@ function ZenToday(p0: WidgetData, env: WidgetEnvironment) {
               <Row verticalAlignment="center" modifiers={[fillMaxWidth(), padding(0, 8, 0, 0)]}>
                 <Box contentAlignment="center" modifiers={[size(24, 24), cornerRadius(12), background(c.chip)]}>{mic(c.muted, c.chip)}</Box>
                 <Spacer modifiers={[width(8)]} />
-                <Text color={c.ink} maxLines={2} style={{ fontSize: 15 }}>{`“${line}”`}</Text>
+                <Text color={c.ink} maxLines={2} style={{ fontFamily: "Geist-Medium", fontSize: 15 }}>{`“${line}”`}</Text>
               </Row>
             </Button>
           ))}

@@ -1,3 +1,160 @@
+diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
+index 3df9e4a4d92155a00d3f5652d17d20be10bef1c1..6c703a6b03d803d1ea0060240c81a7bc68c5813f 100644
+--- a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
++++ b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
+@@ -4,7 +4,15 @@ package expo.modules.widgets
+ 
+ import android.annotation.SuppressLint
+ import android.content.Context
++import android.graphics.Bitmap
++import android.graphics.Canvas
+ import android.graphics.Color as AndroidColor
++import android.graphics.Typeface
++import android.text.Layout
++import android.text.StaticLayout
++import android.text.TextPaint
++import android.text.TextUtils
++import android.util.TypedValue
+ import androidx.compose.ui.unit.DpSize
+ import androidx.compose.ui.unit.TextUnit
+ import androidx.compose.ui.unit.dp
+@@ -106,6 +114,7 @@ import androidx.glance.appwidget.lazy.EmittableLazyColumn
+ import androidx.glance.appwidget.lazy.EmittableLazyListItem
+ import androidx.glance.appwidget.lazy.ReservedItemIdRangeEnd
+ import io.github.expo.peek.glance.determinateCircularProgressIndicatorEmittable
++import kotlin.math.ceil
+ import kotlin.math.roundToInt
+ 
+ private val DefaultCheckedColor = ColorProvider(Color(0xff6750a4))
+@@ -115,9 +124,32 @@ private val DefaultUncheckedTrackColor = ColorProvider(Color(0xffe7e0ec))
+ 
+ private class WidgetConverterContext(
+   override val applicationContext: Context,
+-  val widgetSize: DpSize
++  val widgetSize: DpSize,
++  // zen patch: the width text may take here, for wrapping and ellipsis of text drawn by toPeekFontText.
++  val maxWidthDp: Float = widgetSize.width.value
+ ) : ConverterContext {
+   override val runtime: Runtime? = null
++
++  fun withMaxWidth(widthDp: Float) = WidgetConverterContext(applicationContext, widgetSize, widthDp.coerceAtLeast(1f))
++
++  fun inside(modifiers: ModifierList): WidgetConverterContext {
++    var padding = 0f
++    for (modifier in modifiers) {
++      when (modifier["\$type"]?.asString()) {
++        "paddingAll" -> modifier.asRecord<PaddingAllParams>(this)?.let { padding += it.all.toFloat() * 2 }
++        "padding" -> modifier.asRecord<PaddingParams>(this)?.let { padding += it.start.toFloat() + it.end.toFloat() }
++      }
++    }
++    return withMaxWidth((modifiers.fixedWidthDp(this) ?: maxWidthDp) - padding)
++  }
++}
++
++private fun ModifierList.fixedWidthDp(converterContext: ConverterContext): Float? = firstNotNullOfOrNull {
++  when (it["\$type"]?.asString()) {
++    "size" -> it.asRecord<SizeParams>(converterContext)?.width?.toFloat()
++    "width" -> it.asRecord<WidthParams>(converterContext)?.width?.toFloat()
++    else -> null
++  }
+ }
+ 
+ internal fun ReadableMap.toPeekRoot(context: Context, source: InteractionSource, size: DpSize): Emittable {
+@@ -165,7 +197,7 @@ private fun ReadableMap.toPeekBox(converterContext: WidgetConverterContext, sour
+   return EmittableBox().also {
+     it.modifier = props.modifiers.toPeekModifier(converterContext)
+     it.contentAlignment = props.contentAlignment?.toGlanceAlignment() ?: Alignment.TopStart
+-    it.children += children().flatMap { child -> child.toPeekNodes(converterContext, source) }
++    it.children += children().flatMap { child -> child.toPeekNodes(converterContext.inside(props.modifiers), source) }
+   }
+ }
+ 
+@@ -175,7 +207,15 @@ private fun ReadableMap.toPeekRow(converterContext: WidgetConverterContext, sour
+     it.modifier = props.modifiers.toPeekModifier(converterContext)
+     it.horizontalAlignment = props.toPeekHorizontalAlignment()
+     it.verticalAlignment = props.toPeekVerticalAlignment()
+-    it.children += children().flatMap { child -> child.toPeekNodes(converterContext, source) }
++    var inner = converterContext.inside(props.modifiers)
++    it.children += children().flatMap { child ->
++      child.toPeekNodes(inner, source).also {
++        // Later siblings get what fixed-width ones leave.
++        child.props<SpacerProps>(converterContext).modifiers.fixedWidthDp(converterContext)?.let { width ->
++          inner = inner.withMaxWidth(inner.maxWidthDp - width)
++        }
++      }
++    }
+   }
+ }
+ 
+@@ -185,7 +225,7 @@ private fun ReadableMap.toPeekColumn(converterContext: WidgetConverterContext, s
+     it.modifier = props.modifiers.toPeekModifier(converterContext)
+     it.verticalAlignment = props.toPeekVerticalAlignment()
+     it.horizontalAlignment = props.toPeekHorizontalAlignment()
+-    it.children += children().flatMap { child -> child.toPeekNodes(converterContext, source) }
++    it.children += children().flatMap { child -> child.toPeekNodes(converterContext.inside(props.modifiers), source) }
+   }
+ }
+ 
+@@ -196,7 +236,7 @@ private fun ReadableMap.toPeekLazyColumn(converterContext: WidgetConverterContex
+     lazyColumn.modifier = props.modifiers.toPeekModifier(converterContext)
+     lazyColumn.horizontalAlignment = alignment
+     children()
+-      .flatMap { child -> child.toPeekNodes(converterContext, source) }
++      .flatMap { child -> child.toPeekNodes(converterContext.inside(props.modifiers), source) }
+       .forEachIndexed { index, child ->
+         lazyColumn.children += EmittableLazyListItem().also { item ->
+           item.itemId = ReservedItemIdRangeEnd - index
+@@ -213,8 +253,40 @@ private fun ReadableMap.toPeekSpacer(converterContext: ConverterContext): Emitta
+   }
+ }
+ 
+-private fun ReadableMap.toPeekText(converterContext: ConverterContext): EmittableText {
++// zen patch: launchers draw RemoteViews text and never load an app's fonts, so text whose `fontFamily` is in assets/fonts is drawn
++// here and sent as an image that reads its text aloud. Null (no such font) falls back to system text.
++// shortcut: start-aligned plain text only, no spans, letterSpacing or lineHeight; extend when a widget needs them.
++private fun TextProps.toPeekFontText(converterContext: WidgetConverterContext): Emittable? {
++  val content = textContent().ifEmpty { return null }
++  val family = fontFamily ?: return null
++  val context = converterContext.applicationContext
++  // Typeface caches asset fonts itself.
++  val face = runCatching { Typeface.createFromAsset(context.assets, "fonts/$family.ttf") }.getOrNull() ?: return null
++  val metrics = context.resources.displayMetrics
++  val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG or TextPaint.SUBPIXEL_TEXT_FLAG)
++  paint.typeface = face
++  paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, fontSize ?: 16f, metrics)
++  paint.color = color?.toArgb() ?: AndroidColor.BLACK
++  paint.isStrikeThruText = textDecoration == TextDecorationType.LINE_THROUGH
++  val maxWidth = (converterContext.inside(modifiers).maxWidthDp * metrics.density).toInt().coerceAtLeast(1)
++  val layout = StaticLayout.Builder.obtain(content, 0, content.length, paint, maxWidth)
++    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
++    .setMaxLines(maxLines ?: Int.MAX_VALUE)
++    .setEllipsize(TextUtils.TruncateAt.END)
++    .build()
++  val width = ceil((0 until layout.lineCount).maxOf { layout.getLineWidth(it) }).toInt().coerceIn(1, maxWidth)
++  val bitmap = Bitmap.createBitmap(metrics, width, layout.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
++  layout.draw(Canvas(bitmap))
++  return EmittableImage().also {
++    it.provider = ImageProvider(bitmap)
++    it.modifier = textModifier(converterContext).semantics { contentDescription = content }
++    it.contentScale = ContentScale.Fit
++  }
++}
++
++private fun ReadableMap.toPeekText(converterContext: WidgetConverterContext): Emittable {
+   val props = props<TextProps>(converterContext)
++  props.toPeekFontText(converterContext)?.let { return it }
+   val typography = props.typography?.toGlanceTypography()
+   return EmittableText().also {
+     it.text = props.textContent()
+@@ -316,7 +388,7 @@ private fun ReadableMap.toPeekButton(converterContext: WidgetConverterContext, s
+       modifier
+     }
+     it.contentAlignment = Alignment.Center
+-    it.children += children.flatMap { child -> child.toPeekNodes(converterContext, source) }
++    it.children += children.flatMap { child -> child.toPeekNodes(converterContext.inside(props.modifiers), source) }
+   }
+ }
+ 
 diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
 index edabde8f51b3bd9162b634e46f2f09686c3a3b8a..b72c277d191133a592cb30da4afe70afb96240e9 100644
 --- a/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt

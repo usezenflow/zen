@@ -5,7 +5,7 @@ import type { WidgetData } from "./data";
 
 // Small: the next thing on its kind fill, with the time left as a number and a bar.
 // The widget runtime sees nothing at module scope, so tokens and helpers live inside the function.
-// shortcut: Glance (expo-widgets 58) has no custom font, line-height or letter-spacing and draws 500/600 as Normal, so Geist falls back to the system font in Normal and Bold; upgrade when expo-widgets maps custom fonts.
+// Glance has no custom fonts: patches/expo-widgets draws text that names a font from assets/fonts as an image (with-widget-fonts.js ships them).
 function ZenNext(p0: WidgetData, env: WidgetEnvironment) {
   "widget";
   const base = p0 ?? ({ short: "", home: "zen:///", tomorrow: "" } as WidgetData);
@@ -45,13 +45,13 @@ function ZenNext(p0: WidgetData, env: WidgetEnvironment) {
           <Row verticalAlignment="center" modifiers={[fillMaxWidth()]}>
             <Image source={{ uri: dark ? "zen_logo_dark" : "zen_logo" }} contentScale="fit" contentDescription={null} modifiers={[size(24, 24)]} />
             <Box contentAlignment="centerEnd" modifiers={[fillMaxWidth()]}>
-              <Text color={c.muted} maxLines={1} style={{ fontSize: 13 }}>{p.short ?? ""}</Text>
+              <Text color={c.muted} maxLines={1} style={{ fontFamily: "Geist-Medium", fontSize: 13 }}>{p.short ?? ""}</Text>
             </Box>
           </Row>
           <Box contentAlignment="bottomStart" modifiers={[fillMaxSize()]}>
             <Column>
-              <Text color={c.ink} maxLines={2} style={{ fontSize: 20, fontWeight: "bold" }}>{"Xong hết\nhôm nay"}</Text>
-              {p.tomorrow ? <Text color={c.muted} maxLines={2} modifiers={[padding(0, 4, 0, 0)]} style={{ fontSize: 13 }}>{p.tomorrow}</Text> : null}
+              <Text color={c.ink} maxLines={2} style={{ fontFamily: "Geist-SemiBold", fontSize: 20, fontWeight: "bold" }}>{"Xong hết\nhôm nay"}</Text>
+              {p.tomorrow ? <Text color={c.muted} maxLines={2} modifiers={[padding(0, 4, 0, 0)]} style={{ fontFamily: "Geist-Medium", fontSize: 13 }}>{p.tomorrow}</Text> : null}
             </Column>
           </Box>
         </Box>
@@ -66,15 +66,15 @@ function ZenNext(p0: WidgetData, env: WidgetEnvironment) {
           <Row verticalAlignment="center" modifiers={[fillMaxWidth()]}>
             {glyph(kind)}
             <Spacer modifiers={[width(6)]} />
-            <Text color={ink} maxLines={1} style={{ fontSize: 13 }}>{n.label}</Text>
+            <Text color={ink} maxLines={1} style={{ fontFamily: "Geist-Medium", fontSize: 13 }}>{n.label}</Text>
           </Row>
-          <Text color={c.ink} maxLines={2} modifiers={[padding(0, 2, 0, 0)]} style={{ fontSize: 17, fontWeight: "bold" }}>{n.title}</Text>
+          <Text color={c.ink} maxLines={2} modifiers={[padding(0, 2, 0, 0)]} style={{ fontFamily: "Geist-SemiBold", fontSize: 17, fontWeight: "bold" }}>{n.title}</Text>
         </Column>
         <Box contentAlignment="bottomStart" modifiers={[fillMaxSize()]}>
           {/* On the fill, so on a short cell a long title goes under the number and never through it. */}
           <Column modifiers={[fillMaxWidth(), background(fill)]}>
-            <Text color={c.ink} maxLines={1} style={{ fontSize: 28, fontWeight: "bold" }}>{n.big}</Text>
-            <Text color={ink} maxLines={1} style={{ fontSize: 13 }}>{n.small}</Text>
+            <Text color={c.ink} maxLines={1} style={{ fontFamily: "Geist-SemiBold", fontSize: 28, fontWeight: "bold" }}>{n.big}</Text>
+            <Text color={ink} maxLines={1} style={{ fontFamily: "Geist-Medium", fontSize: 13 }}>{n.small}</Text>
             <Spacer modifiers={[height(6)]} />
             <LinearProgressIndicator progress={Math.max(0, Math.min(1, n.fill))} color={ink} trackColor={dark ? c.bg : c.card} modifiers={[fillMaxWidth(), height(6), cornerRadius(3)]} />
           </Column>
