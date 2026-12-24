@@ -728,6 +728,12 @@ const RULES: Rule[] = [
     /(?<![a-z\d])(?:ngay|mung|mong)\s+(\d{1,2})(?![\d/.:,])(?!\s*(?:thang|gio|h|tieng|phut|p|km|trang|tuan|nam|lan|buoi)(?![a-z]))(?![a-z])/g,
     (m) => (+m[1] >= 1 && +m[1] <= 31 ? { k: "dom", d: +m[1] } : null),
   ],
+  // "hạn 26", "hạn chót 26", "deadline 26": a bare number after a deadline word is a day of the month; "hạn 5h", "hạn 8 tối", "deadline 3 bài" are not
+  [
+    "date",
+    /(?<=(?<![a-z])(?<!(?:tieng|gia|thoi) )(?:han(?: (?:chot|nop|cuoi))?|deadline|dl|ddl|due)(?: (?:la|on|vao|den|toi|sang))?\s*:?\s+)(\d{1,2})(?![\d/:-])(?![.,]\d)(?!\s*(?:thang|gio|h|g|tieng|phut|p|am|pm|ruoi|kem|km|trang|tuan|nam|lan|buoi|ngay|hom|bua|bai|mon|cau|chuong|phan|nguoi|cai|sang|trua|chieu|toi|dem|khuya|hours?|days?|weeks?|min(?:ute)?s?)(?![a-z]))(?![a-z])/g,
+    (m) => (+m[1] >= 1 && +m[1] <= 31 ? { k: "dom", d: +m[1] } : null),
+  ],
   // "tuần thứ 2 của tháng 12": the second week of the month
   [
     "date",

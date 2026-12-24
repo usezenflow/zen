@@ -44,6 +44,7 @@ it.each<[string, Partial<ReaderItem>]>([
 	["cuối tuần sau", { notBefore: "2027-01-02 00:00", deadline: "2027-01-03 23:59" }],
 	["trong 2 tuần", { deadline: "2027-01-05 23:59" }],
 	["trước t6", { deadline: "2026-12-24 23:59" }],
+	["chiều mai, hạn 26", { windows: ["AFTERNOON"], days: ["2026-12-24"], deadline: "2026-12-26 23:59" }],
 	["tối", { windows: ["NIGHT"] }],
 	["90 phút", { durationMinutes: 90 }],
 	["chỉ 3 buổi", { durationMinutes: 360, sittingMinutes: 120 }],

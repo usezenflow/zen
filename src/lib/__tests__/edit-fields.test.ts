@@ -15,6 +15,8 @@ describe("editPatch", () => {
 	it("keeps a shift of 15 minutes exact", () => expect(patch({ shift: { minutes: 15 } })).toEqual({ scheduledStartTime: "2026-12-16T14:15:00.000Z" }));
 	it("keeps a typed clock exact", () => expect(patch({ time: 21 * 60 + 21 })).toEqual({ scheduledStartTime: "2026-12-16T14:21:00.000Z" }));
 	it("shifts the start by days at the same clock", () => expect(patch({ shift: { days: 1 } })).toEqual({ scheduledStartTime: "2026-12-17T14:00:00.000Z" }));
+	it("shifts from the named day", () =>
+		expect(patch({ range: { from: "2026-12-18" }, shift: { minutes: 30 } })).toEqual({ scheduledStartTime: "2026-12-18T14:30:00.000Z" }));
 	it("puts a clock on the named day", () =>
 		expect(patch({ time: 540, range: { from: "2026-12-18" } })).toEqual({ scheduledStartTime: "2026-12-18T02:00:00.000Z" }));
 	it("puts a clock on the same day when no day is named", () => expect(patch({ time: 540 })).toEqual({ scheduledStartTime: "2026-12-16T02:00:00.000Z" }));

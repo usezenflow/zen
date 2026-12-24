@@ -94,13 +94,15 @@ function changed(item: ReaderItem, f: EditFields, today: string, nowMin: number)
 		if (f.latest) next.deadline = `${f.range.to ?? f.range.from} 23:59`;
 		else {
 			next.notBefore = f.range.from > today ? `${f.range.from} 00:00` : undefined;
-			next.deadline = `${f.range.to ?? f.range.from} 23:59`;
+			next.deadline = f.deadline ?? `${f.range.to ?? f.range.from} 23:59`;
+			// "chiều mai, hạn 26": done on the day said, due on the other.
+			if (f.deadline) next.days = Array.from({ length: (Date.parse(f.range.to ?? f.range.from) - Date.parse(f.range.from)) / 864e5 + 1 }, (_, i) => addDaysTo(f.range!.from, i));
 		}
 		said("deadline");
 	} else if (f.days?.length) {
 		next.days = f.days;
 		next.notBefore = undefined;
-		next.deadline = `${[...f.days].sort().at(-1)} 23:59`;
+		next.deadline = f.deadline ?? `${[...f.days].sort().at(-1)} 23:59`;
 		said("deadline");
 	}
 	if (f.windows) (next.windows = f.windows), (next.clocks = undefined);

@@ -1,5 +1,6 @@
 // S0 repair: decodes markup, cleans unicode and punctuation, dewraps PDF lines.
 // `map[i]` is the raw index of repaired char i, so every span found later maps back to the input.
+import { repeatRange, SHORT } from "./short";
 import { fold, osa } from "./fold";
 import { findMentions } from "./mentions";
 import { timeOnly } from "./segment";
@@ -965,12 +966,14 @@ function repeats(): [RegExp, (m: RegExpExecArray) => string][] {
 }
 function repairRepeats(src: Repaired): Repaired {
   let r = src;
+  const [range, days] = repeatRange(r.text);
+  r = sub(r, range, days);
   for (const [re, rep] of repeats()) r = sub(r, re, rep);
   return r;
 }
 /** Raw spans a repeat rewrite covers: a reworded repeat is the reader's own wording, not a typo to show. */
 export function repeatSpans(raw: string): [number, number][] {
-  return repeats().flatMap(([re]) => [...raw.matchAll(re)].map((m): [number, number] => [m.index, m.index + m[0].length]));
+  return [...repeats(), ...SHORT, repeatRange(raw)].flatMap(([re]) => [...raw.matchAll(re)].map((m): [number, number] => [m.index, m.index + m[0].length]));
 }
 
 /** Voice: a folded word for anchor checks. */
@@ -1869,6 +1872,8 @@ export function repair(raw: string, source: ReaderSource): Repaired {
   if (source === "voice") r = voiceWords(r);
   // typed in one go, "đá bóng mai 3h chiều rồi 8h tối học tiếng Anh" is two items too, where the second opens with its clock
   if (source === "typed") r = runOn(r, true);
+  // "t2-6", "t2,4,6", "19h-21": spelled out before a "4,6" is taken for a date
+  for (const [re, rep] of SHORT) r = sub(r, re, rep);
   // 5 digits, OCR: typed digits join only with a separator, and a comma after a weekday stays
   r = joinDigits(r, source);
   r = fixOcr(r);

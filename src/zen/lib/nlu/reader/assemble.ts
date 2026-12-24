@@ -2102,6 +2102,9 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
     const resolved: { res: DateRes; f: Found }[] = [];
     for (const d of sorted) {
       const res = resolveDate(d, ctx.ref);
+      const before = resolved.at(-1);
+      // "t3-t5" said on a Thursday: both days are the coming week's, never today back to Tuesday
+      if (res && before && d.v.k === "dow" && before.f.v.k === "dow" && dayNo(res.wc) < dayNo(before.res.wc) && rangeGap(blank, before.f, d)) res.wc = addDays(res.wc, 7);
       if (res)
         resolved.push({
           res: { ...res, how: dateHow === "inherit" ? "inherit" : res.how },

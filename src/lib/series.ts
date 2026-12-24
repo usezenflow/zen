@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { resolveTerm } from "@/lib/dlu/season";
 import { fold } from "@/lib/fold";
 import { addDaysTo, numOf, repeatDaysOf, repeatEnd, repeatStart, spanEnd } from "@/zen/lib/nlu/reader/repeat";
+import { unshort } from "@/zen/lib/nlu/reader/short";
 
 /** What a line says about its series, and the line left for the reader. */
 export interface SeriesWords {
@@ -65,7 +66,7 @@ const FILLER = /^(?:[\s,.;]|\b(?:chi|thoi|lap|lai|nua|di|nhe|nha|con|va|cho|den|
  * sitting; "2 tuần" runs from its first sitting, or from this one when that is over.
  */
 export function seriesWords(text: string, now: Date, sittings?: Sittings): SeriesWords {
-	let raw = text.normalize("NFC");
+	let raw = unshort(text);
 	const ref = { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() };
 	const today = format(now, "yyyy-MM-dd");
 	let cut = false;

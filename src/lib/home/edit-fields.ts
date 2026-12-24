@@ -47,7 +47,9 @@ export function editPatch(f: EditFields, s: Session, tz: string): UpdateSessionI
 		if (day) patch.scheduledStartTime = iso(atDay(day, time));
 	} else if (f.shift && start) {
 		const { minutes = 0, days = 0 } = f.shift;
-		const moved = new Date(start.getFullYear(), start.getMonth(), start.getDate() + days, 0, minutesOf(start) + minutes);
+		// "mai, muộn hơn 30 phút": from the day said
+		const from = first ? atDay(first, 0) : start;
+		const moved = new Date(from.getFullYear(), from.getMonth(), from.getDate() + days, 0, minutesOf(start) + minutes);
 		patch.scheduledStartTime = iso(moved);
 	} else if (first || f.windows || f.after !== undefined || f.before !== undefined) {
 		if (s.deadline || patch.deadline) {

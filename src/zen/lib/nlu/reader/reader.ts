@@ -139,7 +139,48 @@ const stampDay = (r: ReaderWC) => `${r.y}-${String(r.m).padStart(2, "0")}-${Stri
 const ASK_LEAD = /^\s*(?:(?:hay|giup (?:toi|minh|em|tui)|them|tao|(?:len|xep|dat|lap) lich|cho|ghi|add|create|schedule)\s+)+(?:(?:mot|1|a|an|the|cho)\s+)*(?:(?:cong viec|nhiem vu|dau viec|task)(?: la)?|viec(?! (?:nha|nhom|lam|rieng|vat)))\s+(?!(?:nha|nhom|lam them|rieng)(?![a-z]))(?=[a-z])/;
 const remindMin = (n: string, unit: string) => (n === "nua" ? 0.5 : (["mot", "hai", "ba"].indexOf(n) + 1 || +n)) * (unit === "ngay" ? 1440 : unit === "tieng" ? 60 : 1);
 
+/** The deadline words of a line, up to the comma after them. */
+const DUE_CLAUSE = /(?<![a-z])(?<!(?:tieng|gia|thoi) )(?:han(?: (?:chot|nop))?|deadline|dl|ddl|due)(?![a-z])[^,;\n]*/g;
+
+/** "làm bài chiều mai, hạn 26": one task, done on the day said and due on the other, where the clause reader makes one of each date.
+ *  Undefined when the line says anything else: two tasks, a fixed event, a due before the day, words after the deadline that are no date. */
+function dueApart(raw: string, opts: ReadOpts): ReaderItem[] | undefined {
+  if ((opts.source !== "typed" && opts.source !== "voice") || raw.trim().includes("\n")) return undefined;
+  const f = fold(raw), cues = [...f.text.matchAll(DUE_CLAUSE)];
+  if (cues.length !== 1) return undefined;
+  const from = f.map[cues[0].index], to = f.map[cues[0].index + cues[0][0].length] ?? raw.length;
+  const head = `${raw.slice(0, from).replace(/[\s,;]+$/, "")}${raw.slice(to)}`;
+  if (!head.trim() || !findDates(repair(head, opts.source).text).some((m) => m.kind === "date") || /(?<![a-z])(?:truoc|trc|before|by)(?![a-z])/.test(fold(head).text)) return undefined;
+  const due = readLine(`ôn bài ${raw.slice(from, to)}`, opts).items;
+  const own = readLine(head, opts).items;
+  const at = due[0]?.deadline;
+  if (due.length !== 1 || !at || due[0].startsAt || due[0].location || fold(due[0].title).text !== "on bai" || !due[0].inferred.includes("durationMinutes")) return undefined;
+  if (!findDates(repair(raw.slice(from, to), opts.source).text).some((m) => m.kind === "date" || m.kind === "time")) return undefined;
+  if (!own.length || own.some((it) => it.title !== own[0].title || it.startsAt || it.rrule || !it.deadline || it.deadline > at)) return undefined;
+  return own.map((it) => {
+    const last = it.deadline!.slice(0, 10), first = it.notBefore?.slice(0, 10) ?? last;
+    const days = Array.from({ length: Math.min(60, (Date.parse(last) - Date.parse(first)) / 864e5 + 1) }, (_, i) => addDaysTo(first, i));
+    // "mai 3h chiều, hạn 26": a said clock is when it starts, not when it is due
+    const clock = !it.inferred.includes("deadline") && !it.windows?.length ? minutesAt(it.deadline!) : undefined;
+    const end = clock === undefined ? 0 : clock + (it.durationMinutes ?? 60);
+    return {
+      ...it,
+      days,
+      deadline: at,
+      ...(clock !== undefined && end < 1440 && { clocks: [{ from: it.deadline!.slice(11), to: `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}` }] }),
+      inferred: it.inferred.filter((k) => k !== "deadline"),
+    };
+  });
+}
+const minutesAt = (stamp: string) => Number(stamp.slice(11, 13)) * 60 + Number(stamp.slice(14, 16));
+
 export function read(raw: string, opts: ReadOpts): ReaderResult {
+  const res = readLine(raw, opts);
+  const apart = res.items.length > 1 ? dueApart(raw, opts) : undefined;
+  return apart ? { ...res, items: apart } : res;
+}
+
+function readLine(raw: string, opts: ReadOpts): ReaderResult {
   // a reminder is set on the item said before it (the first when it leads); blanked, so it is no length, title or task and offsets hold
   const f = opts.source === "typed" || opts.source === "voice" ? fold(raw) : undefined;
   const rem = f && REMIND.exec(f.text);

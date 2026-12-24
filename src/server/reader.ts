@@ -7,8 +7,9 @@ import { intentOf } from "@/zen/lib/nlu/intent";
 import { fold } from "@/zen/lib/nlu/reader/fold";
 import { findMentions } from "@/zen/lib/nlu/reader/mentions";
 import { read } from "@/zen/lib/nlu/reader/reader";
-import { repeatEnd, spanEnd } from "@/zen/lib/nlu/reader/repeat";
+import { addDaysTo, repeatDaysOf, repeatEnd, spanEnd, weekdayOfDay } from "@/zen/lib/nlu/reader/repeat";
 import { repair } from "@/zen/lib/nlu/reader/repair";
+import { unshort } from "@/zen/lib/nlu/reader/short";
 import type { CalDay } from "@/zen/lib/nlu/reader/daypick";
 import type { ParsedMarks } from "@/zen/lib/dlu/parse/student";
 import * as kv from "@/zen/lib/store";
@@ -85,12 +86,45 @@ const NUDGE = /^(?:(?:doi|chuyen|lui|day|move|a (?:bit|little))\s+)?(?:(?<late>m
 const CLOCKS = /^(?:(?:luc|tu|doi (?:thanh|sang)|from)\s+)?(\d{1,2})\s*(?:h|g|gio|:)\s*(\d{2})?\s*(?:-|den|toi|to)\s*(\d{1,2})\s*(?:h|g|gio|:)\s*(\d{2})?$/;
 const END_AT = /^(?:ket thuc|xong|end(?:s|ing)?|finish(?:es)?)(?: luc| at| by| vao| truoc)?\s+(?=\d)/;
 const DUE = /^(?:han(?: chot| nop)?|deadline|dl|due|(?:nop|xong) truoc)(?![a-z])/;
+/** The deadline part of a line that also says something else: "chiều mai, hạn hết ngày mai". */
+const DUE_PART = /(?<![a-z])(?:han(?: chot| nop)?|deadline|dl|due|(?:nop|xong) truoc)(?![a-z])/;
 const nextDay = (day: string, n: number) => new Date(Date.parse(day) + n * 86400_000).toISOString().slice(0, 10);
+
+/** Between two edits of one line: a comma that is no decimal, a semicolon, a new line, "và", "rồi", "and". */
+const BETWEEN = /\s*(?:,(?!\d)|[;\n])\s*(?:(?:và|rồi|and)\s+)?|\s+(?:và|rồi|and)\s+/iu;
+const REMIND = /^(?:nhac|bao|remind)(?![a-z])/;
+const WHEN = new Set(["range", "days", "latest", "windows", "time", "after", "before", "end", "shift"]);
+
+/** The edits of a line that says several ("chiều mai, hạn 26, 90 phút, ở thư viện"), or undefined when it is one phrase:
+ *  a part that says nothing alone ("tên là toán, lý") or two that say the same field ("1 tiếng và 30 phút"). */
+function severalEdits(req: EditRequest, text: string, now: number): EditFields | undefined {
+  const one = (part: string) => editFields({ ...req, text: part }, now);
+  const parts: string[] = [];
+  for (const part of text.split(BETWEEN).filter((p) => p.trim())) {
+    const last = fold(parts.at(-1) ?? "").text;
+    // "nhắc trước 1 tiếng và 10 phút", "hạn 26, 17h": the second belongs to the first
+    if ((REMIND.test(last) && whole("").test(fold(part).text)) || (DUE.test(last) && Object.keys(one(part)).join() === "time")) parts.push(`${parts.pop()}, ${part}`);
+    else parts.push(part);
+  }
+  if (parts.length < 2) return undefined;
+  const read = parts.map((part) => ({ part, fields: one(part) }));
+  if (read.some(({ fields }) => !Object.keys(fields).length)) return undefined;
+  // the words for when are read together, so "chiều mai, 3h" is 15:00
+  const when = read.filter(({ fields }) => Object.keys(fields).every((k) => WHEN.has(k)));
+  if (when.length === read.length && !when.some(({ fields }) => fields.shift)) return undefined;
+  const rest = read.filter((r) => !when.includes(r)).map((r) => r.fields);
+  const moved = when.length > 1 && !when.some(({ fields }) => fields.shift) ? [one(when.map((r) => r.part).join(" "))] : when.map((r) => r.fields);
+  const all = [...moved, ...rest], keys = all.flatMap((f) => Object.keys(f));
+  return new Set(keys).size === keys.length ? Object.assign({}, ...all) : undefined;
+}
 
 /** One edit line as the fields it changes: an amount ("lùi 30 phút", "thêm 15 phút"), a new name, or a phrase the reader reads ("mai 3h chiều 90 phút"). */
 export function editFields(req: EditRequest, now = Date.now()): EditFields {
   const out: EditFields = {};
   let text = String(req.text ?? "").slice(0, 300).normalize("NFC").trim();
+  const several = severalEdits(req, text, now);
+  if (several) return several;
+  text = unshort(text);
   const it = intentOf(text);
   // "dời đến" and "dời lên" are one letter from "đổi tên", but they move
   const named = it?.verb === "rename" && !/^doi (?:den|len)$/.test(fold(it.lead).text) ? it.rest.replace(/^\s*(?:(?:thành|thanh|sang|là|la|to)\s+|:\s*)/i, "").trim() : "";
@@ -110,6 +144,20 @@ export function editFields(req: EditRequest, now = Date.now()): EditFields {
   if (/^(?:bo|xoa) (?:dia diem|phong|cho)$/.test(f)) return { ...out, location: "" };
   if (/^(?:(?:them|add|xoa|bo) )?(?:note|ghi chu|mo ta)(?![a-z])/.test(f)) return out; // a note's words are no move
   if (/^(?:chi |con |only |them |bot |add |cut )*\w+ (?:buoi|sessions?)(?: thoi| nua)?$/.test(f)) return out; // a count of sittings is no length
+  // "chiều mai hạn 26": the move and the deadline are read apart; "gia hạn", "dời hạn" have no move in front
+  const folded = fold(text), cue = DUE_PART.exec(folded.text);
+  if (cue?.index) {
+    const cut = folded.map[cue.index];
+    const [head, tail] = [text.slice(0, cut), text.slice(cut)].map((part) => editFields({ ...req, text: part.replace(/^[\s,;]+|[\s,;]+$/g, "") }, now));
+    if (Object.keys(head).length && Object.keys(tail).length) return { ...out, ...head, ...tail };
+  }
+  // "t246", "t3-t5 19h" on one session: any of those days, the next of each
+  const on = repeatDaysOf(text, req.ref ?? refOf(now));
+  if (on?.byday && on.byday.length > 1 && on.byday.length < 7 && !/(?<![a-z])(?:moi|hang|every|each|lap)(?![a-z])/.test(f)) {
+    const r = req.ref ?? refOf(now), day0 = `${r.y}-${String(r.m).padStart(2, "0")}-${String(r.d).padStart(2, "0")}`;
+    const left = `${text.slice(0, on.start)} ${text.slice(on.end)}`.replace(/^[\s,;]+|[\s,;]+$/g, "");
+    return { ...out, ...(left && editFields({ ...req, text: left }, now)), days: on.byday.map((d) => addDaysTo(day0, (d - weekdayOfDay(day0) + 7) % 7)).sort() };
+  }
   // "6:00 đến 6:30" is as said, like "6h": no part of the day, no guess at the evening
   const span = CLOCKS.exec(f);
   if (span) {
@@ -155,7 +203,8 @@ export function editFields(req: EditRequest, now = Date.now()): EditFields {
   text = text
     .replace(/^(?:dời|doi|chuyển|chuyen|đổi|hoãn|hoan|lùi|lui|đẩy|day|để|move|reschedule|push|postpone)(?!\p{L})\s*(?:(?:lịch|lich|giờ|gio|ngày|ngay|it|việc này)(?!\p{L})\s*(?!\d))?/iu, "")
     .replace(/^từ\s+.+?\s+(?=(?:sang|qua)\s)/iu, "")
-    .replace(/^(?:sang|qua|vào|vao|đến|den|tới|về|ve|thành|thanh|lại|lai|lên|xuống|to|on)\s+/iu, "");
+    .replace(/^(?:sang|qua|vào|vao|đến|den|tới|về|ve|thành|thanh|lại|lai|lên|xuống|to|on)\s+/iu, "")
+    .replace(/^(hạn(?:\s+(?:chót|nộp))?|han(?:\s+(?:chot|nop))?|deadline|dl)\s+(?:sang|qua|thành|thanh|to)\s+/iu, "$1 ");
   if (!text || /(?<![a-z])hom qua(?![a-z])/.test(fold(text).text)) return out;
   const source = req.source ?? "typed";
   const rest = fold(text).text, dated = findMentions(repair(text, source).text).some((m) => m.kind === "date");
@@ -163,6 +212,8 @@ export function editFields(req: EditRequest, now = Date.now()): EditFields {
   const item = read(`ôn bài ${/^\d{1,2}\s*(?:h|g|gio)\s*\d{0,2}$/.test(rest) ? "lúc " : ""}${text}`, { ref: dated ? ref : { ...ref, h: 5, mi: 0 }, source }).items[0];
   if (!item) return out;
   const isSaid = (k: string) => !item.inferred?.includes(k);
+  // a deadline word with no day or clock read says nothing: the reader's default due day is not the student's
+  if (DUE.test(rest) && !dated && !isSaid("deadline")) return out;
   if (item.durationMinutes && isSaid("durationMinutes")) out.len = item.durationMinutes;
   if (item.location) out.location = item.location;
   if (DUE.test(rest)) { if (item.deadline) out.deadline = item.deadline; return out; }

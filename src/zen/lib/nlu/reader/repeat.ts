@@ -195,7 +195,9 @@ export interface RepeatDays {
 const JOIN = "\\s*(?:,|va|voi|and|&|\\s)\\s*";
 /** "t2 t4 t6", "thứ 2, 4 và 6", "Mon and Wed". */
 const DIGIT = "[2-7](?![\\d:h/]| ?(?:buoi|lan|sessions?|times|gio|tieng|phut|p|ngay|tuan|thang|hours?|min)(?![a-z]))";
-const LIST = `${WD}(?:${JOIN}(?:${WD}|${DIGIT}))*`;
+/** "t3-t5", "thứ 3 đến thứ 5": every day of it. */
+const DAY_SPAN = `${WD} ?(?:-|den|to) ?${WD}`;
+const LIST = `(?:${DAY_SPAN}|${WD})(?:${JOIN}(?:${DAY_SPAN}|${WD}|${DIGIT}))*`;
 const NOT_WEEK = `(?!\\s*(?:tuan ${WEEK}|next week|hoac|or|den|toi|-|to |\\d))`;
 const ONLY = "(?:chi(?: vao| con)?|moi|hang|only(?: on)?|every|each|just|lap(?: lai)?(?: vao)?|repeat(?: on)?|doi (?:thanh|sang))";
 const DROP = "(?:tru|bo|nghi|khong(?: lap| co)?|except|skip|no|without|minus|off)";
@@ -207,11 +209,16 @@ const DROP_DATE = new RegExp(`${L}${DROP}\\s+(?:(?:buoi|ngay|hom|on)\\s+)?(?:${W
 const DROP_DAYS = new RegExp(`${L}${DROP}\\s+(?:(?:cac|cac ngay|cuoi tuan va)\\s+)?(cuoi tuan|weekends?|${LIST})${NOT_WEEK}${R}`);
 const ADD_DAYS = new RegExp(`${L}(?:them|add|plus)\\s+(?:ca\\s+)?(cuoi tuan|weekends?|${LIST})${NOT_WEEK}${R}`);
 const ONLY_DAYS = new RegExp(`${L}${ONLY}\\s+(${LIST})${NOT_WEEK}${R}`);
-const TWO_DAYS = new RegExp(`${L}(${WD}(?:${JOIN}(?:${WD}|${DIGIT}))+)${NOT_WEEK}${R}`);
+const TWO_DAYS = new RegExp(`${L}(?<!(?:doi|chuyen|move) (?:tu )?)(${DAY_SPAN}(?:${JOIN}(?:${DAY_SPAN}|${WD}|${DIGIT}))*|${WD}(?:${JOIN}(?:${DAY_SPAN}|${WD}|${DIGIT}))+)${NOT_WEEK}${R}`);
 
 function listDays(list: string): number[] {
   if (/^(?:cuoi|weekend)/.test(list)) return [6, 0];
-  return [...new Set([...list.matchAll(new RegExp(`${L}(?:${WD}|[2-7])${R}`, "g"))].map((m) => (/^\d$/.test(m[0]) ? +m[0] - 1 : wdOf(m[0]))))];
+  const days = [...list.matchAll(new RegExp(`(?<![a-z\\d/])(?:(${WD}) ?(?:-|den|to) ?(${WD})|${WD}|[2-7])${R}`, "g"))].flatMap((m) => {
+    if (!m[1]) return [/^\d$/.test(m[0]) ? +m[0] - 1 : wdOf(m[0])];
+    const from = wdOf(m[1]);
+    return Array.from({ length: ((wdOf(m[2]) - from + 7) % 7) + 1 }, (_, i) => (from + i) % 7);
+  });
+  return [...new Set(days)];
 }
 
 /** The weekdays an edit line puts a repeat on, or the days it leaves out. "T4 hoặc T5" and "T3 đến T7 tuần sau" place one sitting, so they are neither. */
