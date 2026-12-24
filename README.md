@@ -59,11 +59,22 @@ zen is [zenflow](https://github.com/usezenflow/zenflow) running entirely on the 
 - [Architecture](docs/architecture/), with C4 diagrams
 - [Product](PRODUCT.md) · [Design](DESIGN.md) · [Mind and ears](docs/mind.md) · [Decisions](docs/adr/)
 
+### Build from source
+
 ```bash
 pnpm install
+pnpm expo prebuild    # generates ios/ and android/
 pnpm expo run:ios     # dev build; speech recognition needs native code
 pnpm test
 ```
+
+For Android, use `pnpm expo run:android`. For a release build on your iPhone:
+
+```bash
+pnpm expo run:ios --device --configuration Release
+```
+
+`ios/` and `android/` are generated and ignored by git. Run `pnpm expo prebuild` again after pulling or after changing `app.json` or `plugins/`. Otherwise the build keeps the old native setup, and widgets can lose their fonts, for example. Prebuild recreates both folders, so edits made there by hand are lost; `--no-clean` applies changes to the existing folders instead.
 
 ## License
 
