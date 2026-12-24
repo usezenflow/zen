@@ -1,5 +1,13 @@
 # zen
 
+## 27.1.6
+
+### Patch Changes
+
+- Sửa giờ kết thúc không còn làm lệch giờ bắt đầu: “kết thúc 9:30pm”
+- Gõ tắt giờ kết thúc: “-> 9:30pm”, “> 21h30”, “đến 21h30”
+- Gõ cả hai đầu: “8pm -> 9:30pm”. Chỉ gõ “10pm” là đổi giờ bắt đầu
+
 ## 27.1.5
 
 ### Patch Changes
