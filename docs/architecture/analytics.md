@@ -41,7 +41,7 @@ From `services/bandit/evalx/metrics.py` in zenflow. Each is worked out per insta
 | Moves per event | Pieces the steward moved per user action |
 | Completion | % of past placements marked done |
 
-The page shows 7 days, 30 days, 12 weeks or all time (`/metrics?days=7`, `30`, `84`, anything else is all time). Days start at midnight in Vietnam. An event counts when it happened, and a placement when its planned time ended. Each number has its trend, by day up to 30 days and by week after that, and its change from the same span just before. The big chart draws any one of them. The page also shows tasks by kind and how often each event happened.
+The page shows 7 days, 30 days, 12 weeks or all time (`/metrics?days=7`, `30`, `84`, anything else is all time). Days start at midnight in Vietnam. An event counts when it happened, and a placement when its planned time ended. Each number is a tile with its icon and its change from the same span just before. Picking a tile charts it, by day up to 30 days and by week after that. Green is wanted, terracotta is not. The icons are the app's (`src/components/palette/icon-paths.ts`). The page also shows tasks by kind and how often each event happened.
 
 It uses plain names, averages and phone counts. The 95% CI is in `/metrics` only. It means nothing below two installs: one gives zero width.
 
