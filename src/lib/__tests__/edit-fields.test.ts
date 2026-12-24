@@ -20,6 +20,20 @@ describe("editPatch", () => {
 	it("puts a clock on the named day", () =>
 		expect(patch({ time: 540, range: { from: "2026-12-18" } })).toEqual({ scheduledStartTime: "2026-12-18T02:00:00.000Z" }));
 	it("puts a clock on the same day when no day is named", () => expect(patch({ time: 540 })).toEqual({ scheduledStartTime: "2026-12-16T02:00:00.000Z" }));
+	// 21:00 to 22:00. The start goes along, or the server may place a longer row elsewhere.
+	it.each<[string, EditFields, string, number]>([
+		["keeps the start for a later end", { end: 23 * 60 }, "2026-12-16T14:00:00.000Z", 120],
+		["keeps the start for an earlier end after it", { end: 21 * 60 + 30 }, "2026-12-16T14:00:00.000Z", 30],
+		["moves the start when the end is before it", { end: 20 * 60 }, "2026-12-16T12:00:00.000Z", 60],
+		["moves the start when the end is on it", { end: 21 * 60 }, "2026-12-16T13:00:00.000Z", 60],
+		["reads 9:30 after a 21:00 start as 21:30", { end: 570, endHalf: true }, "2026-12-16T14:00:00.000Z", 30],
+		["reads 8:30 before a 21:00 start as 20:30", { end: 510, endHalf: true }, "2026-12-16T12:30:00.000Z", 60],
+		["ends past midnight", { end: 30 }, "2026-12-16T14:00:00.000Z", 210],
+		["ends at midnight", { end: 1440 }, "2026-12-16T14:00:00.000Z", 180],
+		["counts from a start said with it", { time: 20 * 60, end: 21 * 60 }, "2026-12-16T13:00:00.000Z", 60],
+		["keeps a length said with it", { len: 90, end: 23 * 60 }, "2026-12-16T14:30:00.000Z", 90],
+		["keeps the clock on another day", { range: { from: "2026-12-18" }, end: 23 * 60 }, "2026-12-18T14:00:00.000Z", 120],
+	])("an end %s", (_, f, scheduledStartTime, durationMinutes) => expect({ durationMinutes: 60, ...patch(f) }).toEqual({ scheduledStartTime, durationMinutes }));
 	it("leaves a range on a row with a deadline to the server as days", () =>
 		expect(patch({ range: { from: "2026-12-17", to: "2026-12-19" }, windows: ["NIGHT"], after: 1080, before: 1260 })).toEqual({
 			days: ["2026-12-17", "2026-12-18", "2026-12-19"],
