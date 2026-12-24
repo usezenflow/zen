@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n";
+import type { EditFields } from "@/shared";
 
 /** Edit maths, in minutes since midnight. A sitting starts 06:00 to 23:30. */
 export const G = 30;
@@ -17,6 +18,19 @@ export function gapOn(busy: Busy[], from: number, len: number, floor = DAY0): nu
 	for (let s = at; s + len <= DAY1; s += G) if (free(s)) return s;
 	for (let s = at - G; s >= DAY0; s -= G) if (free(s)) return s;
 	return null;
+}
+
+/**
+ * The start and length an edit with an end gives a row at `start` lasting `len`. The start stays and the length follows;
+ * it moves only when the end is not after it, or a length was said too. "9:30" for a 20:00 row is 21:30, and an end
+ * before 06:00 may be the next day's.
+ */
+export function endAt(f: EditFields & { end: number }, start: number | undefined, len: number): { time: number; len: number } {
+	const from = f.time ?? start;
+	const sameDay = f.endHalf ? [f.end, f.end + DAY1 / 2] : [f.end];
+	const end = from === undefined ? undefined : [...sameDay, ...(f.end < DAY0 ? [f.end + DAY1] : [])].find((m) => m > from);
+	if (from !== undefined && end !== undefined && f.len === undefined && f.by === undefined) return { time: from, len: end - from };
+	return { time: Math.max(0, (end ?? (from === undefined ? f.end : sameDay[sameDay.length - 1])) - len), len };
 }
 
 /** "90 phút" under two hours, else "2 giờ" or "2 giờ 30 phút". */

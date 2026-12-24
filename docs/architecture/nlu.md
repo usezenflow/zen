@@ -57,6 +57,10 @@ A saved series is one row per sitting, because each sitting has its own time and
 
 A new title, place or note on a sitting asks how far it goes: this one, or the whole series. Text goes to every sitting, past ones too. A new time or length goes to the sittings still ahead.
 
+## Start and end, edited
+
+On an edit line a clock alone is the start: "10pm" moves the task there at the same length. An end changes the length and keeps the start: "kết thúc 9:30pm", "-> 9:30pm", "> 21h30", "đến 21h30", "until 9:30pm". The start moves only when the end is not after it, or the line also says a length ("90 phút, -> 9:30pm"). "8pm -> 9:30pm" sets both. "-> 9:30" on a task at 20:00 is 21:30. [`endAt`](../../src/lib/home/edit.ts) holds the rule for the add screen and saved tasks.
+
 ## How it learns from you
 
 Understanding gets more personal with use. Whenever you fix a task by hand, `apply` tells the learner which field you changed. Next time, the reader's guesses for alike tasks lean toward what you did. Everything is kept in one JSON document, `kv['nlu.learn']` ([data.md](data.md)), with a 45-day half-life so old habits fade.

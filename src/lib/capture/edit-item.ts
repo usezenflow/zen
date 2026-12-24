@@ -2,7 +2,7 @@
 import { format } from "date-fns";
 import { type EditFields, type ReaderItem, roundDuration, SESSION_WINDOW_HOURS, seriesWeekdays } from "@/shared";
 import { fold } from "@/lib/fold";
-import { clock, DAY1 } from "@/lib/home/edit";
+import { clock, DAY1, endAt } from "@/lib/home/edit";
 import { type SeriesWords, seriesWords } from "@/lib/series";
 import { addDaysTo, boundRule, codesOf, weekdayOfDay } from "@/zen/lib/nlu/reader/repeat";
 
@@ -62,8 +62,10 @@ function changed(item: ReaderItem, f: EditFields, today: string, nowMin: number)
 	else if (f.deadlineDays !== undefined && item.deadline) (next.deadline = `${addDaysTo(item.deadline.slice(0, 10), f.deadlineDays)} ${item.deadline.slice(11)}`), said("deadline");
 
 	const dayFrom = f.range?.from ?? f.days?.[0];
+	const ends = f.end === undefined ? undefined : endAt({ ...f, end: f.end }, item.startsAt ? minutesOf(item.startsAt) : undefined, next.durationMinutes ?? 60);
+	if (ends && ends.len !== next.durationMinutes) (next.durationMinutes = roundDuration(ends.len)), said("durationMinutes");
 	const minutes = next.durationMinutes ?? 60;
-	const time = f.time ?? (f.end !== undefined ? Math.max(0, f.end - minutes) : undefined);
+	const time = ends?.time ?? f.time;
 	if (item.startsAt) {
 		let day = item.startsAt.slice(0, 10), at = minutesOf(item.startsAt);
 		if (f.shift) {

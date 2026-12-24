@@ -85,6 +85,20 @@ const NAME = /^(?:(?:đặt|sửa|đổi|dat|sua|doi)\s+)?(?:tên|ten(?!\s+(?:mi
 const NUDGE = /^(?:(?:doi|chuyen|lui|day|move|a (?:bit|little))\s+)?(?:(?<late>muon|tre|lui(?: lai)?|later)|(?<early>som|earlier))(?:\s+(?:hon|lai|len|xuong|mot|1|chut|ti|xiu|a|bit|little))*$/;
 const CLOCKS = /^(?:(?:luc|tu|doi (?:thanh|sang)|from)\s+)?(\d{1,2})\s*(?:h|g|gio|:)\s*(\d{2})?\s*(?:-|den|toi|to)\s*(\d{1,2})\s*(?:h|g|gio|:)\s*(\d{2})?$/;
 const END_AT = /^(?:ket thuc|xong|end(?:s|ing)?|finish(?:es)?)(?: luc| at| by| vao| truoc)?\s+(?=\d)/;
+/** The end part of a line that also says something else: "mai kết thúc 9:30pm". */
+const END_PART = /(?<![a-z])(?:ket thuc|xong|end(?:s|ing)?|finish(?:es)?)(?: luc| at| by| vao)?\s+(?=\d)/;
+const CLOCK = "\\d{1,2}(?:(?::\\d{2})?\\s*[ap]m|:\\d{2}|\\s*(?:h|g|giờ|gio)(?:\\s*\\d{2})?(?:\\s*[ap]m)?)(?![\\p{L}\\d])";
+const ARROW = "(?:[-=–—]*>|→)";
+/** "21" at the end of a line, after an arrow. */
+const HOUR = "(?:1?\\d|2[0-4])$";
+/** "8pm -> 9:30pm", "8pm to 9:30pm", "19h > 21": a start and an end. */
+const FROM_TO = new RegExp(`(?<!\\d)(${CLOCK}(?:\\s*(?:sáng|trưa|chiều|tối))?)[\\s,]*(?:${ARROW}|(?:kết thúc|ket thuc|until|till?|to)(?:\\s+(?:lúc|luc|at))?\\s)\\s*(?=${CLOCK}|${HOUR})`, "giu");
+/** "-> 9:30pm" anywhere, "đến 9:30pm" and "until 9:30pm" alone. "tối 8h" and an unaccented "toi 8h" are a start. */
+const TO_END = new RegExp(`(?:${ARROW}\\s*(?=${CLOCK}|${HOUR})|^(?:đến|den|tới|until|till?)\\s+(?=${CLOCK}))`, "giu");
+/** "8 -> 9:30pm": the start is an hour too, 20:00; "11 -> 1pm" starts at 11:00. */
+const BARE_FROM = new RegExp(`^(\\d{1,2})(?=\\s*${ARROW}\\s*(${CLOCK}|${HOUR}))`, "iu");
+/** The ways to say an end, as the "8pm-9:30pm" and "kết thúc 9:30pm" the rules below read. */
+const spellEnd = (text: string) => unshort(text.replace(BARE_FROM, (_, h: string, to: string) => `${h}${/pm$/i.test(to) && +h % 12 < parseInt(to) % 12 ? "pm" : "h"}`).replace(FROM_TO, "$1-").replace(TO_END, " kết thúc ").trim());
 const DUE = /^(?:han(?: chot| nop)?|deadline|dl|due|(?:nop|xong) truoc)(?![a-z])/;
 /** The deadline part of a line that also says something else: "chiều mai, hạn hết ngày mai". */
 const DUE_PART = /(?<![a-z])(?:han(?: chot| nop)?|deadline|dl|due|(?:nop|xong) truoc)(?![a-z])/;
@@ -93,7 +107,7 @@ const nextDay = (day: string, n: number) => new Date(Date.parse(day) + n * 86400
 /** Between two edits of one line: a comma that is no decimal, a semicolon, a new line, "và", "rồi", "and". */
 const BETWEEN = /\s*(?:,(?!\d)|[;\n])\s*(?:(?:và|rồi|and)\s+)?|\s+(?:và|rồi|and)\s+/iu;
 const REMIND = /^(?:nhac|bao|remind)(?![a-z])/;
-const WHEN = new Set(["range", "days", "latest", "windows", "time", "after", "before", "end", "shift"]);
+const WHEN = new Set(["range", "days", "latest", "windows", "time", "after", "before", "end", "endHalf", "shift"]);
 
 /** The edits of a line that says several ("chiều mai, hạn 26, 90 phút, ở thư viện"), or undefined when it is one phrase:
  *  a part that says nothing alone ("tên là toán, lý") or two that say the same field ("1 tiếng và 30 phút"). */
@@ -130,6 +144,7 @@ export function editFields(req: EditRequest, now = Date.now()): EditFields {
   const named = it?.verb === "rename" && !/^doi (?:den|len)$/.test(fold(it.lead).text) ? it.rest.replace(/^\s*(?:(?:thành|thanh|sang|là|la|to)\s+|:\s*)/i, "").trim() : "";
   if (named) return { title: named.slice(0, 60) };
   if (NAME.test(text)) return { title: text.replace(NAME, "").slice(0, 60) };
+  text = spellEnd(text);
   text = text.replace(/(?:\s+(?:đi|nhé|nha|giúp|với|luôn|please))+[.!]*$/iu, "").replace(/[.!]+$/, "");
   // "nhắc trước 1 tiếng và 10 phút": read and cut out, so its minutes are never the length
   const f0 = fold(text);
@@ -168,8 +183,17 @@ export function editFields(req: EditRequest, now = Date.now()): EditFields {
   if (nudge && f !== "lui") return { ...out, shift: { minutes: nudge.groups!.late ? 30 : -30 } };
   const ends = END_AT.exec(f);
   if (ends) {
-    const { time } = editFields({ ...req, text: `lúc ${f.slice(ends[0].length)}` }, now);
-    return time === undefined ? out : { ...out, end: time || 1440 };
+    const tail = f.slice(ends[0].length).replace(new RegExp(`^${HOUR}`), "$&h");
+    const { time, ...more } = editFields({ ...req, text: `lúc ${tail}` }, now);
+    if (time === undefined) return out;
+    const half = time > 0 && time <= 720 && !/^0|[ap]m(?![a-z])|(?<![a-z])(?:sang|trua|chieu|toi|dem|khuya)(?![a-z])/.test(tail);
+    return { ...out, ...more, end: time || 1440, ...(half && { endHalf: true }) };
+  }
+  const endCue = END_PART.exec(folded.text);
+  if (endCue) {
+    const cut = folded.map[endCue.index];
+    const [head, tail] = [text.slice(0, cut), text.slice(cut)].map((part) => editFields({ ...req, text: part.replace(/^[\s,;]+|[\s,;]+$/g, "") }, now));
+    if (Object.keys(head).length && tail.end !== undefined) return { ...out, ...head, ...tail };
   }
   const amount = (re: RegExp, skip = 0) => { const m = re.exec(f); return m ? amountOf(m.slice(1 + skip)) : undefined; };
   const shift = (a: Amount, sign: number): EditFields => ({ ...out, shift: a.days ? { days: sign * a.days } : { minutes: sign * a.minutes } });

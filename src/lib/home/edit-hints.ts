@@ -17,5 +17,6 @@ export function editHints(o: { series: boolean; prep: boolean; place: boolean; u
 		t("early next week"),
 		o.series ? t("add 2 sessions") : "",
 		"20:00",
+		"-> 21:30",
 	].filter(Boolean);
 }

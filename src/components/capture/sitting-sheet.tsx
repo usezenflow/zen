@@ -245,7 +245,7 @@ export function SittingSheet({
 			const kept = item.rrule ? others : others.filter((s) => s.held);
 			let target: Slot;
 			if (patch.scheduledStartTime || !bounds) {
-				const start = patch.scheduledStartTime ? snap(zonedDate(patch.scheduledStartTime, tz)) : own.start;
+				const start = patch.scheduledStartTime && patch.scheduledStartTime !== session.scheduledStartTime ? snap(zonedDate(patch.scheduledStartTime, tz)) : own.start;
 				target = { start, end: addMinutes(start, len), held: true };
 			} else {
 				// The server finds this sitting's room inside the new bounds, around the sittings already held.

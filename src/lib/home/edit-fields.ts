@@ -2,6 +2,7 @@ import { zonedDate, zonedWallClockToUtc } from "@/core";
 import type { Clock, EditFields, Session, UpdateSessionInput } from "@/shared";
 import { roundDuration } from "@/shared";
 import { addDays, format } from "date-fns";
+import { endAt } from "@/lib/home/edit";
 
 const MAX_DAYS = 60;
 const dayKey = (d: Date) => format(d, "yyyy-MM-dd");
@@ -41,7 +42,10 @@ export function editPatch(f: EditFields, s: Session, tz: string): UpdateSessionI
 	if (f.reminders !== undefined) patch.reminderMinutes = f.reminders;
 
 	const first = f.range?.from ?? f.days?.[0];
-	const time = f.time ?? (f.end !== undefined ? f.end - (patch.durationMinutes ?? s.durationMinutes) : undefined);
+	const ends = f.end === undefined ? undefined : endAt({ ...f, end: f.end }, start ? minutesOf(start) : undefined, patch.durationMinutes ?? s.durationMinutes);
+	if (ends && ends.len !== s.durationMinutes) patch.durationMinutes = roundDuration(ends.len);
+	// The start is sent even when it stays: with a length alone the server may place the row again.
+	const time = ends?.time ?? f.time;
 	if (time !== undefined) {
 		const day = first ?? (start ? dayKey(start) : undefined);
 		if (day) patch.scheduledStartTime = iso(atDay(day, time));
