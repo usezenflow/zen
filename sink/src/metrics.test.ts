@@ -82,6 +82,10 @@ it("averages each measure over installs", () => {
   expect(m.createdPerDay).toHaveLength(30);
 });
 
+it("the page shows no planner or statistics jargon", () => {
+  expect(page()).not.toMatch(/\bv9\b|steward|linucb|zenflow|confidence|\bCI\b|\binstalls?'|\.ci\b/i);
+});
+
 it("the page's inline script parses", () => {
   expect(() => new Function(page().match(/<script>([\s\S]*)<\/script>/)![1])).not.toThrow();
 });
