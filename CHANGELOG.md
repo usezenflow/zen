@@ -1,5 +1,15 @@
 # zen
 
+## 27.1.5
+
+### Patch Changes
+
+- Hạn gấp: các buổi được gộp lại và rút ngắn cho vừa, không còn xếp buổi lúc 2h sáng. Thời lượng bạn tự nhập được giữ nguyên
+- Vuốt sang trái để xóa việc, buổi hay thay đổi trước khi lưu
+- Sửa nhiều thứ trong một câu: “chiều mai, hạn 26, 90 phút”
+- Gõ tắt được: “t2-6”, “t246”, “19h-21”, “hạn 26”
+- Dời một buổi ôn thi không còn bị tách thành nhiều buổi
+
 ## 27.1.4
 
 ### Patch Changes
