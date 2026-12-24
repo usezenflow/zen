@@ -9,7 +9,7 @@ zen measures whether its plans work, the same way zenflow does, without learning
 | 1 | Session events → rows | `src/server/telemetry.ts` `rowsOf`: one `created` per task, then `kept`, `moved`, `system_move`, `done`, `deleted`, `edited` |
 | 2 | Phone → Worker | `POST /v`, batches of 500, at most every 6 hours, from app open and the background task. The cursor `stats.sentUntil` moves only when every batch lands |
 | 3 | Worker → D1 `events` | Each row passes `validateEv`, then `INSERT OR IGNORE`, so a resent batch never double counts |
-| 4 | D1 → `/metrics` | zenflow's v9 measures, cached 5 minutes |
+| 4 | D1 → `/metrics` | zenflow's v9 measures for one time range, cached 5 minutes per range |
 | 5 | `/metrics` → `/` | The dashboard page |
 
 ## The row
@@ -41,7 +41,9 @@ From `services/bandit/evalx/metrics.py` in zenflow. Each is worked out per insta
 | Moves per event | Pieces the steward moved per user action |
 | Completion | % of past placements marked done |
 
-The page also shows tasks created per day, kept % per week, tasks by kind, and how often each event happened. It uses plain names, averages and phone counts. The 95% CI is in `/metrics` only, and needs at least two installs.
+The page shows 7 days, 30 days, 12 weeks or all time (`/metrics?days=7`, `30`, `84`, anything else is all time). Days start at midnight in Vietnam. An event counts when it happened, and a placement when its planned time ended. Each number has its trend, by day up to 30 days and by week after that, and its change from the same span just before. The big chart draws any one of them. The page also shows tasks by kind and how often each event happened.
+
+It uses plain names, averages and phone counts. The 95% CI is in `/metrics` only. It means nothing below two installs: one gives zero width.
 
 ## Deploy
 

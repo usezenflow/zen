@@ -39,12 +39,8 @@ function reviews(rows: Ev[]): Ev[] {
   });
 }
 
-/** One install's measures, as evalx's student_metrics and schedule_metrics give one student's. NaN when it has no such case. */
-export function installMetrics(rows: Ev[], now: number) {
-  const n = (e: Ev["e"]) => rows.filter((r) => r.e === e).length;
-  const judged = reviews(rows), kept = n("kept"), moved = judged.length - kept;
-  const user = n("created") + n("moved") + n("edited") + n("deleted") + n("done");
-  const shifted = rows.filter((r) => r.e === "system_move" && (r.reason ?? "moved") === "moved").length;
+/** One install's history, worked out once so any period can be measured from it. Only a placement with a deadline counts. */
+function history(rows: Ev[]) {
   // each session's last known placement; a deleted one has none
   const last = new Map<string, Ev>();
   for (const r of [...rows].sort((a, b) => a.at - b.at)) {
@@ -55,13 +51,30 @@ export function installMetrics(rows: Ev[], now: number) {
     else if (r.e === "edited" && was) last.set(r.sid, { ...was, dur: r.dur }); // an edit row has the new length, no start
   }
   const done = new Set(rows.filter((r) => r.e === "done").map((r) => r.sid));
-  const placed = [...last.values()].filter((r) => r.deadline !== undefined && r.start! + r.dur * 60 <= now);
-  const facts = placed.map((r) => {
+  const placed = [...last.values()].filter((r) => r.deadline !== undefined).map((r) => {
     const end = r.start! + r.dur * 60, windowH = (r.deadline! - r.arrival) / H, leftH = (r.deadline! - end) / H;
-    return { late: end > r.deadline!, windowH, leftH, night: asleep(r.start!, r.dur), pace: r.deadline! > r.arrival ? Math.min(1, Math.max(0, (r.start! - r.arrival) / (r.deadline! - r.arrival))) : NaN, done: done.has(r.sid) };
+    return { end, late: end > r.deadline!, windowH, leftH, night: asleep(r.start!, r.dur), pace: r.deadline! > r.arrival ? Math.min(1, Math.max(0, (r.start! - r.arrival) / (r.deadline! - r.arrival))) : NaN, done: done.has(r.sid) };
   });
+  return { rows, moves: reviews(rows).filter((r) => r.e === "moved"), placed };
+}
+type History = ReturnType<typeof history>;
+
+/** One install's measures over [from, to), as evalx's student_metrics and schedule_metrics give one student's. NaN when it has no such case.
+ *  An event counts when it happened, a placement when its planned time ended. */
+function measure(h: History, from: number, to: number) {
+  const n = Object.fromEntries(EVENTS.map((e) => [e, 0])) as Record<Ev["e"], number>;
+  let shifted = 0;
+  for (const r of h.rows) {
+    if (r.at < from || r.at >= to) continue;
+    n[r.e]++;
+    if (r.e === "system_move" && (r.reason ?? "moved") === "moved") shifted++;
+  }
+  const kept = n.kept, moved = h.moves.filter((r) => r.at >= from && r.at < to).length;
+  const user = n.created + n.moved + n.edited + n.deleted + n.done;
+  const facts = h.placed.filter((f) => f.end >= from && f.end < to);
   return {
-    created: n("created"),
+    events: n,
+    created: n.created,
     suggestions: kept + moved,
     kept_pct: kept + moved ? 100 * (1 - moved / (kept + moved)) : NaN,
     moves_per_event: user ? shifted / user : NaN,
@@ -74,39 +87,58 @@ export function installMetrics(rows: Ev[], now: number) {
     completion_pct: pct(facts.map((f) => f.done)),
   };
 }
+export const installMetrics = (rows: Ev[], now: number) => measure(history(rows), -Infinity, now + 1);
 export type InstallMetrics = ReturnType<typeof installMetrics>;
 export const MEASURES = ["kept_pct", "late_pct", "urgent_late_pct", "soon_late_pct", "night_pct", "last_day_pct", "pace_pct", "moves_per_event", "completion_pct"] as const;
 
-/** Every measure as the mean over installs with a 95% bootstrap CI, plus totals and trends. */
-export function metrics(rows: Ev[], now: number, policy?: string) {
+type Measure = (typeof MEASURES)[number];
+
+/** The ranges the dashboard offers, in days. Anything else means all time. */
+export const RANGES = [7, 30, 84] as const;
+const DAILY_MAX = 30; // a longer range is drawn in weeks
+const MIN_WEEKS = 12, MAX_WEEKS = 104; // all time: wide enough to read, and one row with a wrong clock cannot stretch it
+
+/** Every install over [from, to): each measure's values, and the counts. */
+function period(all: History[], from: number, to: number) {
+  const per = all.map((h) => measure(h, from, to));
+  const events = Object.fromEntries(EVENTS.map((e) => [e, per.reduce((s, p) => s + p.events[e], 0)])) as Record<Ev["e"], number>;
+  return {
+    values: (m: Measure) => per.map((p) => p[m]).filter((v) => !Number.isNaN(v)),
+    events,
+    counts: { active: per.filter((p) => EVENTS.some((e) => p.events[e])).length, created: events.created, done: events.done },
+  };
+}
+const means = (p: ReturnType<typeof period>) =>
+  ({ ...Object.fromEntries(MEASURES.map((m) => [m, mean(p.values(m))])), ...p.counts }) as Record<Measure, number> & typeof p.counts;
+
+/** Every measure as the mean over installs with a 95% bootstrap CI, its trend, and the same span just before. `days` undefined is all time. */
+export function metrics(rows: Ev[], now: number, policy?: string, days?: number) {
   const mine = policy ? rows.filter((r) => r.policy === policy) : rows;
   const byInstall = new Map<string, Ev[]>();
   for (const r of mine) (byInstall.get(r.install) ?? byInstall.set(r.install, []).get(r.install)!).push(r);
-  const per = [...byInstall.values()].map((rs) => installMetrics(rs, now));
-  const summary = Object.fromEntries(MEASURES.map((m, i) => {
-    const vals = per.map((p) => p[m]).filter((v) => !Number.isNaN(v));
-    return [m, { mean: mean(vals), ci: bootstrapCI(vals, 1000, i + 1), n: vals.length }];
-  })) as Record<(typeof MEASURES)[number], { mean: number; ci: [number, number]; n: number }>;
-  const created = mine.filter((r) => r.e === "created");
-  const days = new Map<number, number>();
-  for (const r of created) { const d = Math.floor((r.at + VN) / DAY); days.set(d, (days.get(d) ?? 0) + 1); }
-  const today = Math.floor((now + VN) / DAY);
-  const weeks = new Map<number, { kept: number; moved: number; installs: Set<string> }>();
-  for (const r of mine) {
-    const w = Math.floor((r.at + VN) / (7 * DAY));
-    const x = weeks.get(w) ?? weeks.set(w, { kept: 0, moved: 0, installs: new Set() }).get(w)!;
-    x.installs.add(r.install);
-  }
-  for (const r of reviews(mine)) weeks.get(Math.floor((r.at + VN) / (7 * DAY)))![r.e === "kept" ? "kept" : "moved"]++;
+  const all = [...byInstall.values()].map(history);
+  const today = Math.floor((now + VN) / DAY), midnight = (day: number) => day * DAY - VN;
+  const first = mine.reduce((d, r) => Math.min(d, Math.floor((r.at + VN) / DAY)), today);
+  const step = days && days <= DAILY_MAX ? 1 : 7;
+  const bins = days ? days / step : Math.min(MAX_WEEKS, Math.max(MIN_WEEKS, Math.ceil((today - first + 1) / 7)));
+  const start = today - bins * step + 1, from = days ? midnight(start) : -Infinity, to = now + 1;
+  const current = period(all, from, to);
+  const created = mine.filter((r) => r.e === "created" && r.at >= from && r.at < to);
   return {
     installs: byInstall.size,
-    active7d: new Set(mine.filter((r) => r.at >= now - 7 * DAY).map((r) => r.install)).size,
-    tasksCreated: created.length,
-    tasksCreated7d: created.filter((r) => r.at >= now - 7 * DAY).length,
-    summary,
-    events: Object.fromEntries(EVENTS.map((e) => [e, mine.filter((r) => r.e === e).length])) as Record<Ev["e"], number>,
-    createdPerDay: Array.from({ length: 30 }, (_, i) => ({ day: today - 29 + i, n: days.get(today - 29 + i) ?? 0 })),
-    weekly: [...weeks].sort((a, b) => a[0] - b[0]).slice(-12).map(([w, x]) => ({ week: w, installs: x.installs.size, kept_pct: x.kept + x.moved ? 100 * (1 - x.moved / (x.kept + x.moved)) : null })),
+    ...current.counts,
+    summary: Object.fromEntries(MEASURES.map((m, i) => {
+      const vals = current.values(m);
+      return [m, { mean: mean(vals), ci: bootstrapCI(vals, 1000, i + 1), n: vals.length }];
+    })) as Record<Measure, { mean: number; ci: [number, number]; n: number }>,
+    // shifted by whole days, so a day half gone is compared with the same half
+    previous: days ? means(period(all, from - days * DAY, to - days * DAY)) : null,
+    step,
+    trend: Array.from({ length: bins }, (_, i) => {
+      const day = start + i * step;
+      return { day, ...means(period(all, midnight(day), Math.min(to, midnight(day + step)))) };
+    }),
+    events: current.events,
     kinds: [...new Set(created.map((r) => r.kind))].sort().map((kind) => ({ kind, created: created.filter((r) => r.kind === kind).length })),
   };
 }

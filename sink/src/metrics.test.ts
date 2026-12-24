@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import worker from "./index";
 import { asleep, installMetrics, metrics, validateEv, validateEvs, type Ev } from "./metrics";
 import { page } from "./page";
 
@@ -40,7 +41,7 @@ describe("installMetrics", () => {
   it("a second drag judges the student's own time, until the steward places it again", () => {
     const rows = [ev({ e: "kept", sid: "a" }), ev({ e: "moved", sid: "b" }), ev({ e: "moved", sid: "b", at: VN9 + 60 })];
     expect(installMetrics(rows, NOW).kept_pct).toBe(50); // one kept, one moved
-    expect(metrics(rows, NOW).weekly.map((w) => w.kept_pct)).toEqual([50]);
+    expect(metrics(rows, NOW).trend.map((t) => t.kept_pct).filter((v) => !Number.isNaN(v))).toEqual([50]);
     const again = [...rows, ev({ e: "system_move", sid: "b", at: VN9 + 120, start: VN9 }), ev({ e: "moved", sid: "b", at: VN9 + 180 })];
     expect(installMetrics(again, NOW).kept_pct).toBeCloseTo(100 / 3);
   });
@@ -77,9 +78,57 @@ it("averages each measure over installs", () => {
   const m = metrics(rows, NOW);
   expect(m.installs).toBe(2);
   expect(m.summary.kept_pct.mean).toBe(50); // 100 and 0
-  expect(m.tasksCreated).toBe(1);
+  expect(m.created).toBe(1);
   expect(m.events).toMatchObject({ created: 1, kept: 1, moved: 1, done: 0 });
-  expect(m.createdPerDay).toHaveLength(30);
+});
+
+describe("a time range", () => {
+  const D = 86400, midnight = NOW - ((NOW + 7 * H) % D);
+  it("counts from Vietnam midnight, and compares with the same span before", () => {
+    const rows = [
+      ev({ e: "kept", sid: "a", at: midnight - 6 * D }), // first second of the 7 days
+      ev({ e: "moved", sid: "b", at: midnight - 13 * D }), // first second of the 7 days before
+      ev({ e: "created", sid: "c", at: NOW }),
+      ev({ e: "created", sid: "d", at: NOW - 7 * D + 1 }), // a week ago, but later in the day than now: in neither
+    ];
+    const m = metrics(rows, NOW, "v9", 7);
+    expect(m.summary.kept_pct.mean).toBe(100);
+    expect(m.created).toBe(1);
+    expect(m.previous).toMatchObject({ kept_pct: 0, created: 0, active: 1 });
+    expect(m.trend).toHaveLength(7);
+    expect(m.trend[0].kept_pct).toBe(100);
+    expect(m.trend[6].created).toBe(1);
+    expect(m.trend[3].kept_pct).toBeNaN();
+  });
+  it("counts a placement when its planned time ends, even if it was planned before the range", () => {
+    const rows = [ev({ e: "kept", at: midnight - 20 * D, arrival: midnight - 21 * D, start: midnight - D, deadline: midnight - 2 * D })];
+    expect(metrics(rows, NOW, "v9", 7).summary.late_pct).toMatchObject({ mean: 100, n: 1 });
+  });
+  it("a second drag stays the student's own time when the first is before the range", () => {
+    const rows = [ev({ e: "moved", at: midnight - 10 * D }), ev({ e: "moved", at: midnight - D })];
+    expect(metrics(rows, NOW, "v9", 7).summary.kept_pct.n).toBe(0);
+  });
+  it("sends null, not a number, when the span before has no data", () => {
+    const m = JSON.parse(JSON.stringify(metrics([ev({ at: NOW })], NOW, "v9", 7)));
+    expect(m.summary.kept_pct.mean).toBe(100);
+    expect(m.previous.kept_pct).toBeNull();
+  });
+  it("caches one answer per range, and any other query is all time", async () => {
+    const put = vi.fn();
+    vi.stubGlobal("caches", { default: { match: async () => undefined, put } });
+    const env = { DB: { prepare: () => ({ all: async () => ({ results: [] }) }) } } as unknown as Parameters<typeof worker.fetch>[1];
+    const lengths = [];
+    for (const q of ["?days=7", "?days=7&x=1", "?days=999", ""])
+      lengths.push(((await (await worker.fetch(new Request(`https://sink.test/metrics${q}`), env)).json()) as { trend: unknown[] }).trend.length);
+    vi.unstubAllGlobals();
+    expect(lengths).toEqual([7, 7, 12, 12]);
+    expect(put.mock.calls.map(([k]) => new URL(k.url).search)).toEqual(["?days=7", "?days=7", "?days=all", "?days=all"]);
+  });
+  it("draws 12 weeks and all time in weeks, and a wrong clock cannot stretch all time", () => {
+    expect(metrics([], NOW, "v9", 84).trend).toHaveLength(12);
+    const m = metrics([ev({ at: 1_000_000_001 })], NOW, "v9");
+    expect([m.trend.length, m.step, m.previous]).toEqual([104, 7, null]);
+  });
 });
 
 it("the page shows no planner or statistics jargon", () => {

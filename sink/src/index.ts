@@ -1,5 +1,5 @@
 import { aggregate, validateBatch, type Row, type Stats } from "./core";
-import { metrics, validateEvs, type Ev } from "./metrics";
+import { metrics, RANGES, validateEvs, type Ev } from "./metrics";
 import { page } from "./page";
 
 export interface Env { DB: D1Database }
@@ -35,7 +35,7 @@ async function body(req: Request): Promise<unknown | Response> {
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    const { pathname } = new URL(req.url);
+    const { pathname, searchParams, origin } = new URL(req.url);
     if (req.method === "OPTIONS")
       return new Response(null, { headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST", "access-control-allow-headers": "content-type" } });
     if (req.method === "POST" && pathname === "/e") {
@@ -65,9 +65,11 @@ export default {
       return json({ ok: true, n: v.rows.length });
     }
     if (req.method === "GET" && pathname === "/metrics") {
-      const key = new Request(req.url), hit = await caches.default.match(key);
+      const days = RANGES.find((d) => String(d) === searchParams.get("days"));
+      // keyed by the range alone, so a made-up query cannot get past the cache
+      const key = new Request(`${origin}/metrics?days=${days ?? "all"}`), hit = await caches.default.match(key);
       if (hit) return hit;
-      const res = json(metrics(await loadEvents(env), Math.floor(Date.now() / 1000), "v9"));
+      const res = json(metrics(await loadEvents(env), Math.floor(Date.now() / 1000), "v9", days));
       res.headers.set("cache-control", "public, max-age=300");
       await caches.default.put(key, res.clone());
       return res;
