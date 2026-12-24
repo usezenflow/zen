@@ -19,7 +19,7 @@ export const MODELS: Record<string, ModelDef> = {
     defaults: () => ({
       ...nulls("note", "location", "deadline", "notBefore", "clocks", "scheduledStartTime", "proposedStartTime", "lastMovedAt", "completedAt",
         "upstreamLocation", "prepForSessionId", "externalKey", "scheduleStudyUnitId", "lmsCourseId", "planGroupId", "seriesId"),
-      windows: [], days: [], type: "TASK", source: "USER", deleted: false, reminderMinutes: [], detached: false,
+      windows: [], days: [], type: "TASK", source: "USER", deleted: false, reminderMinutes: [], detached: false, guessed: false,
     }),
     relations: {
       prepForSession: rel("session", "prepForSessionId", "id"),

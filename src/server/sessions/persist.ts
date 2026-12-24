@@ -74,6 +74,7 @@ export async function insertTask(
       planGroupId,
       seriesId,
       detached,
+      guessed: !!dto.durationGuessed,
       ...bounds(dto),
       userId: user.id,
     },

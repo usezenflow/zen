@@ -26,6 +26,8 @@ export interface Session {
   reminderMinutes: number[]; userId: string; lastMovedAt: Date | null; completedAt: Date | null; upstreamLocation: string | null;
   createdAt: Date; updatedAt: Date; prepForSessionId: string | null; externalKey: string | null; scheduleStudyUnitId: string | null;
   lmsCourseId: number | null; planGroupId: string | null; seriesId: string | null; detached: boolean;
+  /** zen: the length was guessed, not said, so a tighter deadline may cut it. */
+  guessed?: boolean;
 }
 export interface SessionEvent {
   id: number; eventType: SessionEventType; oldSnapshot: Prisma.JsonValue | null; newSnapshot: Prisma.JsonValue;

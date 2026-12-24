@@ -8,6 +8,7 @@ import { minutesToUtc } from "../common/utils";
 import { uuid as randomUUID } from "@/server/prisma/store";
 import {
   allowedRanges,
+  floorDuration,
   SLOT_MINUTES,
   taskKindOf,
   URGENT_MS,
@@ -34,6 +35,7 @@ import {
 } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
 import { keptEventData, recordSessionEvent } from "../sessions/session-events";
+import { fitSize } from "../prep/sizing";
 import { FLEX_CAP_DAYS, LEAD_MINUTES, SIT_MAX, SIT_MIN } from "./constants";
 import { PythonClient } from "./python.client";
 import { DAY_MS, MS_PER_MINUTE } from "./time";
@@ -222,6 +224,7 @@ function sittingOf(
     prepForSessionId: src.prepForSessionId,
     lmsCourseId: src.lmsCourseId,
     seriesId: src.seriesId,
+    guessed: src.guessed,
     planGroupId,
     scheduledStartTime: start,
     proposedStartTime: start,
@@ -500,18 +503,35 @@ export class SchedulerService {
         fixed.push({ startMs: startMs(moving), endMs: endMs(moving) });
       const longest = Math.max(...live.map((r) => eff(r).minutes));
       const grid = Math.ceil(longest / SIT_MIN) * SIT_MIN;
+      const work = live.reduce((n, r) => n + eff(r).minutes, 0);
+      // zen: a deadline moved closer sizes the task again, as a new one: longer sittings, and less work when the length was a guess.
+      const leftMin =
+        (deadlineMs - Math.max(at, notBeforeMs)) / MS_PER_MINUTE;
+      const tighter = live.some(
+        (r) => r.id === edit?.id && edit.deadline < (r.deadline as Date),
+      );
+      const fit =
+        tighter && leftMin >= SLOT_MINUTES
+          ? fitSize({ workMinutes: work, maxSit: grid, startDays: 0 }, leftMin)
+          : null;
+      const guess = !!fit && live.every((r) => r.guessed);
+      const workMinutes = guess
+        ? Math.min(fit.workMinutes, floorDuration(leftMin))
+        : work;
       pieces.push({
         id,
         kind: kindFor(live[0], parents),
-        workMinutes: live.reduce((n, r) => n + eff(r).minutes, 0),
+        workMinutes,
+        ...(guess && { minWorkMinutes: Math.min(SIT_MIN, workMinutes) }),
         arrivalMs: Math.min(...live.map((r) => ms(r.createdAt))),
         deadlineMs,
         notBeforeMs: notBeforeMs > at ? notBeforeMs : undefined,
         preferAfterMs:
           preferMs > at && preferMs > notBeforeMs ? preferMs : undefined,
         awayMs: moving ? startMs(moving) : undefined,
-        minSit: SIT_MIN,
-        maxSit: generated ? grid : Math.max(SIT_MAX, grid),
+        // zen: a sitting edited on its own stays one block; with no room it goes late and the sheet says so.
+        minSit: live.length === 1 && live[0].id === edit?.id ? grid : SIT_MIN,
+        maxSit: Math.max(generated ? grid : SIT_MAX, fit?.maxSit ?? grid),
         // Only the edited and listed pieces are re-placed; a later tap places just the sent-away row, so its piece stays closed.
         open:
           live.some(
@@ -607,6 +627,13 @@ export class SchedulerService {
       (to.reason === "late" || to.to.some((s) => end(s) > sent.deadlineMs))
     )
       throw new ConflictException("No free time before the next step");
+    // zen: when fewer sittings are left, the edited row is one of them: it holds the new deadline and the sheet shows it.
+    for (const c of res.changes) {
+      const live = rowsOf.get(c.id);
+      const i = live?.findIndex((r) => r.id === edit?.id) ?? -1;
+      if (live && c.to.length && i >= c.to.length)
+        live.splice(c.to.length - 1, 0, ...live.splice(i, 1));
+    }
     return {
       planId: randomUUID(),
       changes: res.changes.map((c) => ({

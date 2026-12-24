@@ -102,6 +102,54 @@ const settle = async () => { await new Promise((r) => setTimeout(r, 40)); await 
 const prepsOf = (id: string) => s.prisma.session.findMany({ where: { prepForSessionId: id, deleted: false } });
 const HOUR = 3600_000;
 
+it("one prep sitting moved into a busy afternoon stays one sitting of its length", async () => {
+  // 13:00 and 15:00 classes in Vietnam leave no 3 h afternoon gap
+  for (const at of ["2026-10-06T06:00:00.000Z", "2026-10-06T08:00:00.000Z"]) await call("POST", "/sessions", { type: "LECTURE", title: "Lớp", durationMinutes: 60, scheduledStartTime: at });
+  const exam = await call("POST", "/sessions", { type: "EXAM", title: "Thi A", durationMinutes: 90, scheduledStartTime: "2026-10-05T23:00:00.000Z" });
+  await settle();
+  await call("PATCH", `/sessions/${exam.id}`, { scheduledStartTime: "2026-10-08T01:00:00.000Z" });
+  await settle();
+  const before = await prepsOf(exam.id);
+  expect(before).toHaveLength(1);
+  await call("PATCH", `/sessions/${before[0].id}`, { days: ["2026-10-06"], windows: ["AFTERNOON"] });
+  await settle();
+  expect((await prepsOf(exam.id)).map((p) => [p.id, p.durationMinutes])).toEqual([[before[0].id, before[0].durationMinutes]]);
+});
+
+it("a guessed project due tomorrow morning is one sitting, none in the night", async () => {
+  const nine = Date.parse("2026-10-05T14:00:00.000Z"); // 21:00 in Vietnam, due 12 hours later
+  vi.setSystemTime(nine);
+  await call("POST", "/sessions", { type: "TASK", title: "Code web", durationMinutes: 240, sittingMinutes: 60, durationGuessed: true, deadline: new Date(nine + 12 * HOUR).toISOString() });
+  await settle();
+  const rows = await s.prisma.session.findMany({ where: { title: "Code web", deleted: false } });
+  expect(rows).toHaveLength(1);
+  const hour = new Date(rows[0].scheduledStartTime!.getTime() + 7 * HOUR).getUTCHours();
+  expect(hour).toBeGreaterThanOrEqual(6);
+});
+
+it.each([
+  ["guessed", true, [120]],
+  ["said", false, [120, 120]],
+])("a deadline moved to tomorrow morning sizes the task again: %s length", async (_, durationGuessed, lengths) => {
+  vi.setSystemTime(new Date("2026-10-05T14:00:00.000Z")); // 21:00 in Vietnam
+  const due = "2026-10-06T02:00:00.000Z";
+  const made = await call("POST", "/sessions", { type: "TASK", title: "Code web", durationMinutes: 240, sittingMinutes: 60, durationGuessed, deadline: "2026-10-12T14:00:00.000Z" });
+  expect(made.createdIds).toHaveLength(4);
+  // the last sitting: it is the one kept, whichever is edited
+  const id = made.createdIds[3];
+  await call("PATCH", `/sessions/${id}`, { deadline: due });
+  await settle();
+  const rows = await s.prisma.session.findMany({ where: { title: "Code web", deleted: false } });
+  expect(rows.map((r) => r.durationMinutes)).toEqual(lengths);
+  expect(rows.map((r) => r.id)).toContain(id);
+  for (const r of rows) {
+    expect(r.deadline!.toISOString()).toBe(due);
+    expect(r.scheduledStartTime!.getTime() + r.durationMinutes * 60_000).toBeLessThanOrEqual(Date.parse(due));
+    const hour = new Date(r.scheduledStartTime!.getTime() + 7 * HOUR).getUTCHours();
+    expect(hour >= 6 && hour <= 22).toBe(true);
+  }
+});
+
 it("undoes a later tap, and refuses to undo it twice", async () => {
   const t = await call("POST", "/sessions", { type: "TASK", title: "a", durationMinutes: 60, deadline: "2026-10-09T10:00:00.000Z" });
   const { planId } = await call("POST", `/sessions/${t.id}/later`);

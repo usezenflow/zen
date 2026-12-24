@@ -157,6 +157,7 @@ function virtualTaskRow(args: {
     planGroupId: args.planGroupId,
     seriesId: args.seriesId,
     detached: args.detached,
+    guessed: !!item.durationGuessed,
     completedAt: null,
     lastMovedAt: null,
     deleted: false,
@@ -243,7 +244,12 @@ function deadlineFit(item: CreateSessionDto, now: Date): PrepSize | null {
   const left = (due - from) / MS_PER_MINUTE;
   if (left <= 0) return null;
   const fit = fitSize(
-    { workMinutes: item.durationMinutes, maxSit: SIT_MAX, startDays: 0 },
+    {
+      workMinutes: item.durationMinutes,
+      // zen: the reader's guess of a sitting grows from its own size
+      maxSit: (item.durationGuessed && item.sittingMinutes) || SIT_MAX,
+      startDays: 0,
+    },
     left,
   );
   // fitSize counts whole days; under a day the work also fits the time left from its first start: now when urgent, else the next half hour.
@@ -304,7 +310,11 @@ function addOf(
   const work =
     fit && item.durationGuessed ? fit.workMinutes : rest.durationMinutes;
   // A stated sitting length is every sitting's, so the count holds; the hours asked still cap it.
-  const sitting = item.sittingMinutes;
+  // zen: a guessed one gives way when the days are short, as exam prep does: fewer, longer sittings.
+  const sitting =
+    item.durationGuessed && fit && fit.maxSit !== item.sittingMinutes
+      ? undefined
+      : item.sittingMinutes;
   const cap = longestRange(item) ?? Infinity;
   const sit = Math.min(cap, sitting ?? fit?.maxSit ?? SIT_MAX);
   const stated = item.type !== "ASSIGNMENT" && !item.durationGuessed;
@@ -833,7 +843,9 @@ export class SessionsService {
     );
     const oldStart = row.scheduledStartTime;
     const start = next.scheduledStartTime;
-    const durationChanged = next.durationMinutes !== row.durationMinutes;
+    // What the student asked, not what the plan cut the sitting to.
+    const durationChanged =
+      (dto.durationMinutes ?? row.durationMinutes) !== row.durationMinutes;
     const startMoved =
       !!dto.scheduledStartTime &&
       !!oldStart &&
@@ -864,9 +876,21 @@ export class SessionsService {
           ...(replace && { proposedStartTime: start }),
           ...(dto.scheduledStartTime && { proposedStartTime: null }),
           ...(retimed && { detached: true }),
+          ...(dto.durationMinutes && { guessed: false }),
           ...bounds(dto),
         },
       });
+      // zen: a deadline is the task's, so its other sittings take it too.
+      if (dto.deadline && row.source === "USER" && !row.seriesId)
+        await tx.session.updateMany({
+          where: {
+            userId: user.id,
+            planGroupId: row.planGroupId ?? row.id,
+            deleted: false,
+            completedAt: null,
+          },
+          data: { deadline: next.deadline },
+        });
       if (startMoved && oldStart)
         await tx.sessionEvent.create({
           data: moveEventData({
@@ -1006,6 +1030,7 @@ export class SessionsService {
         "A finished session can't be moved or resized",
       );
     let res: PlanResult | null = null;
+    let length = durationMinutes;
     if (replace && deadline) {
       res = await this.scheduler.plan(user, now, {
         edit: {
@@ -1023,6 +1048,11 @@ export class SessionsService {
         },
       });
       start = this.scheduler.startOf(res, row.id) ?? start;
+      // zen: the plan may give this sitting another length; writing the old one back would change the task's total.
+      const slot = this.scheduler
+        .slotsOf(res, res.pieceOf.get(row.id) ?? "")
+        .find((s) => s.startMs === start?.getTime());
+      length = slot?.durationMinutes ?? length;
     } else if (flexible && start && (startChanged || durationChanged))
       res = await this.scheduler.plan(user, now, {
         hold: { id: row.id, start, durationMinutes },
@@ -1034,7 +1064,7 @@ export class SessionsService {
       ...(dto.note !== undefined && { note: dto.note }),
       ...(dto.location !== undefined && { location: dto.location }),
       ...(dto.reminderMinutes && { reminderMinutes: dto.reminderMinutes }),
-      durationMinutes,
+      durationMinutes: length,
       deadline,
       scheduledStartTime: start,
       notBefore,
