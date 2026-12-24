@@ -100,6 +100,8 @@ export function EditSheet(props: EditSheetProps) {
 				onBack={s.closeReview}
 				onDiscard={s.discard}
 				onSave={s.save}
+				onDrop={(field) => void s.drop(field)}
+				droppable={s.droppable}
 				loading={s.loading}
 			/>
 		);

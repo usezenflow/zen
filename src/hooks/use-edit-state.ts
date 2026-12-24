@@ -59,6 +59,15 @@ export function movedIds(sessions: Session[], from: ReadonlyMap<string, string |
 	return new Set(sessions.filter(moved).map((s) => s.id));
 }
 
+/** What of a patch each line of the review stands for. */
+const KEYS: Record<Change["field"], (keyof UpdateSessionInput)[]> = {
+	when: ["scheduledStartTime", "durationMinutes", "days", "windows", "clocks", "notBefore"],
+	due: ["deadline"],
+	title: ["title"],
+	place: ["location"],
+	note: ["note"],
+	remind: ["reminderMinutes"],
+};
 const TEXT = ["title", "note", "location", "reminderMinutes"] as const;
 /** The words of a patch: what a whole series can share. */
 const textOf = (patch: UpdateSessionInput): SeriesText => Object.fromEntries(TEXT.filter((k) => patch[k] !== undefined).map((k) => [k, patch[k]]));
@@ -192,14 +201,18 @@ export function useEditState({
 		const patch = editPatch(fields, base, tz);
 		const shifted = days.join() !== had.join() || !!next?.stop;
 		if (!Object.keys(patch).length && !shifted) return next?.count !== undefined && own + 1 === group.length ? "last" : "same";
-		const merged = { ...pending?.patch, ...patch };
+		return waitWith({ ...pending?.patch, ...patch }, words, days, reach ?? pending?.reach ?? "one");
+	};
+
+	/** Previews the whole change and holds it for Save. */
+	const waitWith = async (merged: UpdateSessionInput, words: SeriesWords | null, days: string[], reach: Reach): Promise<EditMsg> => {
 		const preview = Object.keys(merged).length ? await previewEdit(session.id, merged) : null;
 		// The net change, however many steps it took; the repeat row above names the weekdays.
 		const lines = [
 			...(preview ? saidOf(session, preview.session, tz) : []),
 			...(words?.stop ? [t("Series stopped")] : days.join() !== groupDays.join() ? [spanText(days)] : []),
 		];
-		const held: Pending = { patch: merged, preview, said: lines, words, days, reach: reach ?? pending?.reach ?? "one" };
+		const held: Pending = { patch: merged, preview, said: lines, words, days, reach };
 		if (preview?.late) {
 			setLate(held);
 			return "full";
@@ -208,6 +221,7 @@ export function useEditState({
 		// Back to how it was: nothing waits any more.
 		if (!lines.length && !preview?.moved.length) {
 			setPending(null);
+			setReview(false);
 			return pending ? "" : "same";
 		}
 		setPending(held);
@@ -260,6 +274,28 @@ export function useEditState({
 		setMsg("");
 		try {
 			setMsg(await hold({ scope: "following", stop: false, rest: "", ...rule }, fields, "all"));
+		} catch (error) {
+			fail(error);
+		} finally {
+			busy.current = false;
+			setLoading(null);
+		}
+	};
+
+	/** Takes one line of the review out of the waiting change; the rest is previewed again. */
+	const drop = async (field: Change["field"] | "repeat") => {
+		if (!pending || busy.current) return;
+		if (offline) return setMsg("offline");
+		const patch = { ...pending.patch };
+		if (field !== "repeat") for (const k of KEYS[field]) delete patch[k];
+		const [words, days] = field === "repeat" ? [null, groupDays] : [pending.words, pending.days];
+		if (!Object.keys(patch).length && days.join() === groupDays.join()) return discard();
+		busy.current = true;
+		setLoading("preview");
+		try {
+			const said = await waitWith(patch, words, days, pending.reach);
+			if (said) setReview(false);
+			setMsg(said);
 		} catch (error) {
 			fail(error);
 		} finally {
@@ -446,6 +482,9 @@ export function useEditState({
 		review,
 		openReview: () => setReview(true),
 		closeReview: () => setReview(false),
+		drop,
+		/** Whether the student said this line; a time the new deadline moved is not theirs to take out. */
+		droppable: (field: Change["field"]) => !!pending && KEYS[field].some((k) => k in pending.patch),
 		changes,
 		repeatChanged,
 		repeatSpan: spanText(pending?.days ?? groupDays),

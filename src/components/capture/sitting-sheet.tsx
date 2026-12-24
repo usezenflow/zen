@@ -39,6 +39,12 @@ const sameStart = (a: Slot, b: Slot) => +a.start === +b.start;
 const withTotal = (item: ReaderItem, minutes: number): ReaderItem =>
 	item.rrule ? item : { ...item, durationMinutes: minutes, inferred: item.inferred.filter((k) => k !== "durationMinutes") };
 
+/** The item and its list without sitting `i`. What stays is held, so Add saves exactly the sittings that are listed. */
+export function withoutSitting(item: ReaderItem, list: Slot[], i: number): [ReaderItem, Slot[]] {
+	const rest = list.filter((_, j) => j !== i).map((s) => ({ ...s, held: true }));
+	return [withTotal(item, total(rest)), rest];
+}
+
 /** One sitting of a repeat as a task of its own, to find room for on `days`. */
 const alone = (item: ReaderItem, minutes: number, days: string[]): ReaderItem => ({
 	...item,
@@ -284,11 +290,7 @@ export function SittingSheet({
 		}
 	};
 
-	// What stays is held, so Add saves exactly the sittings that are listed.
-	const drop = () => {
-		const rest = list.filter((_, j) => j !== i).map((s) => ({ ...s, held: true }));
-		onDone(withTotal(item, total(rest)), rest);
-	};
+	const drop = () => onDone(...withoutSitting(item, list, i));
 
 	const note: ReactNode = msg ? (
 		<EditMessage msg={msg as Exclude<EditMsg, "">} />

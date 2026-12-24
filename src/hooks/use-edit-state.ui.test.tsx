@@ -49,3 +49,25 @@ it("a new time reports the row and what moved with it, at their old starts; Undo
 it("a follow-up is new: it and the rows split off it are tagged", () => {
 	expect([...movedIds([row("f", A), row("g", B, { planGroupId: "f" }), row("h", C)], new Map([["f", null]]))]).toEqual(["f", "g"]);
 });
+
+it("a change swiped off the review is not saved; the last one takes the review with it", async () => {
+	const DUE = "2026-11-18T16:59:00.000Z";
+	mocked(editText).mockResolvedValue({ len: 90, deadline: "2026-11-18 23:59", location: "B1" });
+	mocked(previewEdit).mockImplementation(async (_id: string, patch: Partial<Session>) => ({ session: row("a", A, patch), moved: [], late: false }));
+	mocked(updateSession).mockResolvedValue({ ...row("a", A), planId: null });
+	const props = { session: row("a", A), sessions: [row("a", A)], tz: "Asia/Saigon", now: new Date("2026-11-17T03:00:00Z"), onPreview: jest.fn(), onMoved: jest.fn(), onClose: jest.fn() };
+	const { result } = await renderHook(() => useEditState(props));
+	await act(() => result.current.submit("90 phút, hạn mai, ở B1"));
+	await act(async () => result.current.openReview());
+	expect(result.current.changes.map((c) => c.field)).toEqual(["when", "due", "place"]);
+	await act(() => result.current.drop("when"));
+	expect(result.current.changes.map((c) => c.field)).toEqual(["due", "place"]);
+	await act(() => result.current.drop("place"));
+	expect(result.current.review).toBe(true);
+	mocked(updateSession).mockClear();
+	await act(() => result.current.save());
+	expect(updateSession).toHaveBeenCalledWith("a", { deadline: DUE });
+	await act(() => result.current.drop("due"));
+	expect(result.current.review).toBe(false);
+	expect(result.current.pending).toBeNull();
+});

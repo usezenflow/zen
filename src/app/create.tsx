@@ -13,7 +13,7 @@ import { EmptyMark } from "@/components/brand/state-marks";
 import { MicSun, OfflineLine, PhotoCard, usePalette, Wave } from "@/components/capture/capture-views";
 import { ClashSheet } from "@/components/capture/clash-sheet";
 import { PhotoMenu, type PhotoSource } from "@/components/capture/photo-menu";
-import { SittingRow, SittingSheet } from "@/components/capture/sitting-sheet";
+import { SittingRow, SittingSheet, withoutSitting } from "@/components/capture/sitting-sheet";
 import { EditMessage } from "@/components/home/edit-bar";
 import { EditLine } from "@/components/home/edit-line";
 import { RepeatEditor, repeatText, spanText } from "@/components/home/repeat-editor";
@@ -25,6 +25,7 @@ import { Glass } from "@/components/ui/glass";
 import { GlassButton } from "@/components/ui/glass-button";
 import { Check, ListRow, Panel } from "@/components/ui/panel";
 import { StateBlock } from "@/components/ui/state-block";
+import { SwipeRemove } from "@/components/ui/swipe-remove";
 import { Text } from "@/components/ui/text";
 import { KIND_TOKENS, type Kind, TypeBadge } from "@/components/ui/type-badge";
 import { painted, type Slot, squash, useCaptureSubmit } from "@/hooks/use-capture-submit";
@@ -206,6 +207,8 @@ export default function CreateScreen() {
 	const { height } = useWindowDimensions();
 	const [photo, setPhoto] = useState<string | null>(null);
 	const [picked, setPicked] = useState<number[]>([]);
+	/** Found tasks swiped off the list. */
+	const [dropped, setDropped] = useState<number[]>([]);
 	const [msg, setMsg] = useState<EditMsg>("");
 	const [repeatOpen, setRepeatOpen] = useState(false);
 	const [tapping, setTapping] = useState(false);
@@ -365,6 +368,7 @@ export default function CreateScreen() {
 	const [opened, setOpened] = useState<number | null>(null);
 	useEffect(() => {
 		setPicked(review ? review.items.map((_, i) => i) : []);
+		setDropped([]);
 		setPlanned([]);
 		setOpened(null);
 	}, [review]);
@@ -481,44 +485,52 @@ export default function CreateScreen() {
 	const badge = (kind: Kind, icon: UiIconName) => <TypeBadge kind={kind} icon={<UiIcon name={icon} size={28} />} />;
 
 	if (review) {
+		const left = review.items.length - dropped.length;
+		const drop = (i: number) => {
+			if (left === 1) return close();
+			setDropped((d) => [...d, i]);
+			setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : p));
+		};
 		return layer(
 			"review",
 			<>
-				<T v="t2">{t("Found {n} tasks", { n: review.items.length })}</T>
+				<T v="t2">{t("Found {n} tasks", { n: left })}</T>
 				<ScrollView style={{ flex: 1, marginTop: 16 }} showsVerticalScrollIndicator={false}>
 					<Panel>
 						{review.items.map((it, i) => {
+							if (dropped.includes(i)) return null;
 							const repeat = rruleLabel(it.rrule);
 							return (
-								<ListRow
-									key={i}
-									lead={<TypeBadge kind={KIND[it.type]} size="mid" />}
-									title={it.title}
-									sub={
-										it.startsAt ? (
-											<View style={{ gap: 4 }}>
-												<T v="meta" style={{ fontVariant: ["tabular-nums"] }}>
-													{subOf(it, tz)}
-												</T>
-												{repeat ? <T v="meta">{repeat}</T> : null}
-											</View>
-										) : (
-											<PlacedLine
-												plan={planned[i]}
-												picked={picked.includes(i)}
-												due={it.deadline && !it.rrule ? parseStamp(it.deadline, tz) : null}
-												dueText={it.deadline && !it.rrule ? dueLabel(it.deadline, tz) : null}
-												repeat={repeat ? [repeat, repeatRangeLabel(it)].filter(Boolean).join(", ") : null}
-												open={opened === i}
-												onToggle={() => setOpened((o) => (o === i ? null : i))}
-												dark={dark}
-											/>
-										)
-									}
-									right={
-										<Check on={picked.includes(i)} label={it.title} onPress={() => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]))} />
-									}
-								/>
+								<SwipeRemove key={i} onRemove={() => drop(i)}>
+									<ListRow
+										lead={<TypeBadge kind={KIND[it.type]} size="mid" />}
+										title={it.title}
+										sub={
+											it.startsAt ? (
+												<View style={{ gap: 4 }}>
+													<T v="meta" style={{ fontVariant: ["tabular-nums"] }}>
+														{subOf(it, tz)}
+													</T>
+													{repeat ? <T v="meta">{repeat}</T> : null}
+												</View>
+											) : (
+												<PlacedLine
+													plan={planned[i]}
+													picked={picked.includes(i)}
+													due={it.deadline && !it.rrule ? parseStamp(it.deadline, tz) : null}
+													dueText={it.deadline && !it.rrule ? dueLabel(it.deadline, tz) : null}
+													repeat={repeat ? [repeat, repeatRangeLabel(it)].filter(Boolean).join(", ") : null}
+													open={opened === i}
+													onToggle={() => setOpened((o) => (o === i ? null : i))}
+													dark={dark}
+												/>
+											)
+										}
+										right={
+											<Check on={picked.includes(i)} label={it.title} onPress={() => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]))} />
+										}
+									/>
+								</SwipeRemove>
 							);
 						})}
 					</Panel>
@@ -606,7 +618,9 @@ export default function CreateScreen() {
 							<Panel>
 								{shown.map((s, i) => (
 									<Animated.View key={+s.start} entering={unfolded && i >= FOLD ? APPEAR : undefined}>
-										<SittingRow testID={`capture-sit-${i}`} slot={s} kind={kind} now={now} late={isLate(s)} onPress={() => setSit(i)} />
+										<SwipeRemove onRemove={busy || tapping ? undefined : () => setSittings(...withoutSitting(confirm.item, slots, i))}>
+											<SittingRow testID={`capture-sit-${i}`} slot={s} kind={kind} now={now} late={isLate(s)} onPress={() => setSit(i)} />
+										</SwipeRemove>
 									</Animated.View>
 								))}
 								{shown.length < n ? (

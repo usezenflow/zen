@@ -1,10 +1,12 @@
 import { Modal, Pressable, ScrollView, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SaveRow } from "@/components/home/edit-bar";
 import { T } from "@/components/home/t";
 import { UiIcon, type UiIconName } from "@/components/Icons";
 import { Backdrop } from "@/components/ui/backdrop";
 import { DayHead, ListRow, Panel } from "@/components/ui/panel";
+import { SwipeRemove } from "@/components/ui/swipe-remove";
 import { TypeBadge } from "@/components/ui/type-badge";
 import type { MovedLine } from "@/hooks/use-edit-state";
 import type { Change } from "@/lib/home/edit-diff";
@@ -12,7 +14,7 @@ import { t } from "@/lib/i18n";
 import { token } from "@/lib/palette/theme";
 import { useColorScheme } from "@/lib/useColorScheme";
 
-const FIELD: Record<Change["field"] | "repeat", UiIconName> = { when: "week", due: "later", repeat: "repeat" };
+const FIELD: Record<Change["field"] | "repeat", UiIconName> = { when: "week", due: "later", repeat: "repeat", title: "pencil", place: "pin", note: "page", remind: "bell" };
 
 /** The strike-through of an old value, in the muted ink. */
 function Was({ children }: { children: string }) {
@@ -23,7 +25,7 @@ function Was({ children }: { children: string }) {
 	);
 }
 
-/** Every change the line made: the session's fields at their new values, then each task that moves with it. */
+/** Every change the line made: the session's fields at their new values, each dropped by a swipe, then each task that moves with it. */
 export function EditReview({
 	title,
 	changes,
@@ -32,6 +34,8 @@ export function EditReview({
 	onBack,
 	onDiscard,
 	onSave,
+	onDrop,
+	droppable,
 	loading,
 }: {
 	title: string;
@@ -41,6 +45,8 @@ export function EditReview({
 	onBack: () => void;
 	onDiscard: () => void;
 	onSave: () => void;
+	onDrop: (field: Change["field"] | "repeat") => void;
+	droppable: (field: Change["field"]) => boolean;
 	loading?: "preview" | "save" | null;
 }) {
 	const dark = useColorScheme().isDarkColorScheme;
@@ -53,7 +59,8 @@ export function EditReview({
 	);
 	return (
 		<Modal transparent animationType="fade" onRequestClose={onBack}>
-			<View testID="edit.reviewScreen" style={{ flex: 1, paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: Math.max(30, insets.bottom + 12) }}>
+			{/* A modal is its own window: gestures need their own root in it on Android. */}
+			<GestureHandlerRootView testID="edit.reviewScreen" style={{ flex: 1, paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: Math.max(30, insets.bottom + 12) }}>
 				<Backdrop dark={dark} />
 				<View style={{ minHeight: 60, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
 					<Pressable
@@ -72,7 +79,9 @@ export function EditReview({
 					<DayHead name={title} />
 					<Panel>
 						{mine.map((r) => (
-							<ListRow key={r.field} testID={`edit.change.${r.field}`} lead={disc(FIELD[r.field])} title={r.now} sub={r.was ? <Was>{r.was}</Was> : undefined} />
+							<SwipeRemove key={r.field} label={[r.now, r.was].filter(Boolean).join(", ")} onRemove={!loading && (r.field === "repeat" || droppable(r.field)) ? () => onDrop(r.field) : undefined}>
+								<ListRow testID={`edit.change.${r.field}`} lead={disc(FIELD[r.field])} title={r.now} sub={r.was ? <Was>{r.was}</Was> : undefined} />
+							</SwipeRemove>
 						))}
 					</Panel>
 					{moved.length ? (
@@ -102,7 +111,7 @@ export function EditReview({
 					) : null}
 				</ScrollView>
 				<SaveRow onDiscard={onDiscard} onSave={onSave} loading={loading} />
-			</View>
+			</GestureHandlerRootView>
 		</Modal>
 	);
 }

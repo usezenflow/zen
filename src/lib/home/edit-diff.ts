@@ -41,17 +41,22 @@ export function dueText(s: Session, tz: string): string | null {
 
 /** One changed line of the sheet: its new text and the old one. */
 export interface Change {
-	field: "when" | "due";
+	field: "when" | "due" | "title" | "place" | "note" | "remind";
 	now: string;
 	was: string | null;
 }
 
-/** The lines `after` changes against `before`: the time or length, and the deadline. */
+/** The lines `after` changes against `before`, one per field of the sheet. */
 export function changesOf(before: Session, after: Session, tz: string, today: string): Change[] {
 	const out: Change[] = [];
 	if (before.scheduledStartTime !== after.scheduledStartTime || before.durationMinutes !== after.durationMinutes)
 		out.push({ field: "when", now: whenText(after, tz, today), was: whenText(before, tz, today) || null });
 	if (before.deadline !== after.deadline && after.deadline) out.push({ field: "due", now: dueText(after, tz) ?? "", was: dueText(before, tz) });
+	if (before.title !== after.title) out.push({ field: "title", now: after.title, was: before.title });
+	if ((before.location ?? null) !== (after.location ?? null)) out.push({ field: "place", now: after.location ?? t("Place removed"), was: before.location ?? null });
+	if ((before.note ?? null) !== (after.note ?? null)) out.push({ field: "note", now: after.note ? t("Note updated") : t("Note removed"), was: null });
+	const [had, has] = [before, after].map((s) => (s.reminderMinutes ?? []).map(minsText).join(", "));
+	if (had !== has && has) out.push({ field: "remind", now: t("Remind {when} before", { when: has }), was: had ? t("Remind {when} before", { when: had }) : null });
 	return out;
 }
 
