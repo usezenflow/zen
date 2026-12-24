@@ -1,5 +1,11 @@
 # zen
 
+## 27.1.4
+
+### Patch Changes
+
+- Android: chữ trên widget dùng phông Geist như trong ứng dụng, không còn theo phông của máy
+
 ## 27.1.3
 
 ### Patch Changes
