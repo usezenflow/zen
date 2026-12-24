@@ -2,7 +2,7 @@ import { cssInterop } from "nativewind";
 import type { ReactElement } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { PATHS as P } from "@/components/palette/icons";
+import { PATHS as P } from "@/components/palette/icon-paths";
 
 /**
  * Icons drawn from the mockups' own SVG paths (24 unit viewBox, round caps and joins).
