@@ -182,9 +182,29 @@ it("widget colours are core/palette.ts's, and both Android glyph sets match", ()
   }
   for (const m of [UI.light, UI.dark]) {
     expect(src("ZenExam")).toContain(`["${m.kindExam}", "${m.kindExamInk}"]`);
-    for (const [k, v] of [["lec", "Lec"], ["asg", "Asg"], ["exam", "Exam"], ["study", "Study"], ["task", "Task"], ["dnd", "Dnd"]] as const)
+    for (const [k, v] of [["lec", "Lec"], ["asg", "Asg"], ["exam", "Exam"], ["study", "Study"], ["task", "Task"], ["dnd", "Dnd"], ["hol", "Hol"]] as const)
       for (const f of ["ZenNext.android", "ZenToday.android", "ZenNext.ios", "ZenToday.ios"]) expect(readFileSync(`src/zen/widgets/${f}.tsx`, "utf8")).toContain(`${k}: ["${m[`kind${v}`]}", "${m[`kind${v}Ink`]}"]`);
   }
   const shapes = (f: string) => src(f).match(/const shapes[^;]+;/)![0];
   expect(shapes("ZenNext")).toBe(shapes("ZenToday"));
+});
+
+it("an all-day event is a \"Cả ngày\" row after the timed ones, never the countdown or a counted task", () => {
+  const noel = task("n", "Giáng sinh", at(0), at(0, 0, 17), { fixed: "busy" });
+  const w = widgetData([noel, ...tasks], at(14, 25), art);
+  expect(w.next?.id).toBe("a");
+  expect(w.rows.map((r) => [r.id, r.time])).toEqual([["b", "16:00"], ["c", "17:30"], ["n", "Cả ngày"]]);
+  expect(w.rows[2].kind).toBe("hol"); // the all-day badge, not "Giờ bận"
+  expect(w.count).toBe("2 việc");
+  // Alone on the day: nothing to count down, and tomorrow still tops the list up.
+  const alone = widgetData([noel, tasks[4]], at(10), art);
+  expect([alone.next, alone.count, alone.rows.map((r) => r.id), alone.more.map((r) => r.time)]).toEqual([undefined, "", ["n"], ["Mai 7:00"]]);
+  // Seen from the day before: no "0:00" anywhere.
+  const eve = widgetData([noel], at(10, 0, 15), art);
+  expect([eve.tomorrow, eve.aheadCount, eve.ahead[0].time]).toEqual(["Mai: Giáng sinh", "", "Cả ngày"]);
+  expect(widgetData([noel, task("t", "Đọc sách", at(20, 0, 15), at(21, 0, 15)), task("u", "Gym", at(21, 0, 15), at(22, 0, 15))], at(10, 0, 15), art).more[0].time).toBe("Mai");
+});
+
+it("the medium list is headed \"Tiếp theo\", since later days top it up", () => {
+  for (const f of ["ios", "android"]) expect(readFileSync(`src/zen/widgets/ZenToday.${f}.tsx`, "utf8")).toContain('!later ? ["Tiếp theo", p.count ?? ""]');
 });
