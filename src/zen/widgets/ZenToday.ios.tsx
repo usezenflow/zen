@@ -22,10 +22,10 @@ const ZenToday = (p0: WidgetData, env: WidgetEnvironment) => {
     : { bg: "#F5F3EE", ink: "#1C1B19", muted: "#66625A", line: "#E4E2DD", card: "#FFFEFB", ok: "#1F6B2E" };
   // The app's badge per kind (components/ui/type-badge.tsx): fill and ink from core/palette.ts, glyph, name read aloud.
   const fills: Record<string, string[]> = dark
-    ? { lec: ["#2B404D", "#A8D5F0"], asg: ["#40394D", "#D3C6F0"], exam: ["#4E372A", "#F7C0A2"], study: ["#2E4332", "#B0DAB8"], task: ["#483B20", "#E6CA91"], dnd: ["#3F3D37", "#D1CDC3"] }
-    : { lec: ["#C9E2F2", "#295269"], asg: ["#E1D9F2", "#524569"], exam: ["#F5D7C7", "#6D4025"], study: ["#CCE6D0", "#32573A"], task: ["#EDDCB9", "#61481B"], dnd: ["#E0DED7", "#504D44"] };
-  const glyphs = { lec: "book.closed", asg: "doc.text", exam: "graduationcap", study: "pencil", task: "checklist", dnd: "minus.circle" } as const;
-  const names = { lec: "Lịch học", asg: "Hạn", exam: "Kỳ thi", study: "Ôn bài", task: "Việc riêng", dnd: "Giờ bận" };
+    ? { lec: ["#2B404D", "#A8D5F0"], asg: ["#40394D", "#D3C6F0"], exam: ["#4E372A", "#F7C0A2"], study: ["#2E4332", "#B0DAB8"], task: ["#483B20", "#E6CA91"], dnd: ["#3F3D37", "#D1CDC3"], hol: ["#4E3639", "#F5BDC4"] }
+    : { lec: ["#C9E2F2", "#295269"], asg: ["#E1D9F2", "#524569"], exam: ["#F5D7C7", "#6D4025"], study: ["#CCE6D0", "#32573A"], task: ["#EDDCB9", "#61481B"], dnd: ["#E0DED7", "#504D44"], hol: ["#F4D5D9", "#6C3E45"] };
+  const glyphs = { lec: "book.closed", asg: "doc.text", exam: "graduationcap", study: "pencil", task: "checklist", dnd: "minus.circle", hol: "sun.max" } as const;
+  const names = { lec: "Lịch học", asg: "Hạn", exam: "Kỳ thi", study: "Ôn bài", task: "Việc riêng", dnd: "Giờ bận", hol: "Cả ngày" };
   const f = (size: number, w: "Regular" | "Medium" | "SemiBold") => font({ family: `Geist-${w}`, size });
 
   // Hairline circle that ticks in place, or the kind's badge.
@@ -128,11 +128,11 @@ const ZenToday = (p0: WidgetData, env: WidgetEnvironment) => {
   };
 
   const n = p.next, ex = p.exam;
-  const empty = !n && !rows0.length;
+  const empty = !n; // rows may still hold an all-day event
   const later = !rows0.length;
   const list = [...(later ? ahead0 : rows0), ...more0].slice(0, 3);
   const TRY = ["Mai 9 giờ ôn Giải tích", "T6 nộp báo cáo nhóm", "Tối nào cũng đọc sách"].slice(list.length);
-  const head = !later ? ["Hôm nay", p.count ?? ""] : p.aheadHead ? [p.aheadHead, p.aheadCount ?? ""] : ["Thử nói", ""];
+  const head = !later ? ["Tiếp theo", p.count ?? ""] : p.aheadHead ? [p.aheadHead, p.aheadCount ?? ""] : ["Thử nói", ""];
 
   return (
     <HStack spacing={14} modifiers={[padding({ vertical: 11, horizontal: 14 }), frame({ maxWidth: Infinity, maxHeight: Infinity }), containerBackground(c.bg, "widget"), widgetURL(p.home || "zen:///")]}>

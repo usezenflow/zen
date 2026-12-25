@@ -18,8 +18,8 @@ function ZenNext(p0: WidgetData, env: WidgetEnvironment) {
     : { bg: "#F5F3EE", ink: "#1C1B19", muted: "#66625A", chip: "#ECE9E1", card: "#FFFEFB" };
   // Kind fill and ink, as TypeBadge draws them.
   const kinds: Record<string, string[]> = dark
-    ? { lec: ["#2B404D", "#A8D5F0"], asg: ["#40394D", "#D3C6F0"], exam: ["#4E372A", "#F7C0A2"], study: ["#2E4332", "#B0DAB8"], task: ["#483B20", "#E6CA91"], dnd: ["#3F3D37", "#D1CDC3"] }
-    : { lec: ["#C9E2F2", "#295269"], asg: ["#E1D9F2", "#524569"], exam: ["#F5D7C7", "#6D4025"], study: ["#CCE6D0", "#32573A"], task: ["#EDDCB9", "#61481B"], dnd: ["#E0DED7", "#504D44"] };
+    ? { lec: ["#2B404D", "#A8D5F0"], asg: ["#40394D", "#D3C6F0"], exam: ["#4E372A", "#F7C0A2"], study: ["#2E4332", "#B0DAB8"], task: ["#483B20", "#E6CA91"], dnd: ["#3F3D37", "#D1CDC3"], hol: ["#4E3639", "#F5BDC4"] }
+    : { lec: ["#C9E2F2", "#295269"], asg: ["#E1D9F2", "#524569"], exam: ["#F5D7C7", "#6D4025"], study: ["#CCE6D0", "#32573A"], task: ["#EDDCB9", "#61481B"], dnd: ["#E0DED7", "#504D44"], hol: ["#F4D5D9", "#6C3E45"] };
   // The app's kind icons (Icons.tsx) in boxes, no drawable ships for them: [left, top, width, height, radius, 1 ink or 0 knocked out] on 14 dp.
   const shapes: Record<string, number[][]> = {
     lec: [[1, 2.5, 6.6, 9.5, 1.2, 1], [2.3, 3.8, 4, 6.9, 0, 0], [6.4, 2.5, 6.6, 9.5, 1.2, 1], [7.7, 3.8, 4, 6.9, 0, 0]],
@@ -28,6 +28,7 @@ function ZenNext(p0: WidgetData, env: WidgetEnvironment) {
     study: [[5, 0.5, 4, 2, 1, 1], [5, 3.2, 4, 6, 0, 1], [5.8, 9.2, 2.4, 1.8, 0, 1], [6.4, 11, 1.2, 2, 0, 1]],
     task: [[1, 1.5, 2.8, 2.8, 0.6, 1], [5.5, 2.2, 7.5, 1.4, 0, 1], [1, 5.6, 2.8, 2.8, 0.6, 1], [5.5, 6.3, 7.5, 1.4, 0, 1], [1, 9.7, 2.8, 2.8, 0.6, 1], [5.5, 10.4, 7.5, 1.4, 0, 1]],
     dnd: [[1, 1, 12, 12, 6, 1], [2.4, 2.4, 9.2, 9.2, 4.6, 0], [4.2, 6.3, 5.6, 1.4, 0, 1]],
+    hol: [[4, 4, 6, 6, 3, 1], [5.3, 5.3, 3.4, 3.4, 1.7, 0], [6.4, 0.8, 1.2, 2, 0, 1], [6.4, 11.2, 1.2, 2, 0, 1], [0.8, 6.4, 2, 1.2, 0, 1], [11.2, 6.4, 2, 1.2, 0, 1]],
   };
   const glyph = (kind: string) => (
     <Box modifiers={[size(14, 14)]}>

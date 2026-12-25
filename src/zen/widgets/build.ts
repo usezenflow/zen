@@ -22,12 +22,17 @@ const sorted = (tasks: Task[]) => { let s = memo.get(tasks); if (!s) memo.set(ta
 // onDay over the sorted shown list: same rows, same order.
 const onDay = (sh: Task[], day: number) => { const e = addDays(day, 1); return sh.filter((x) => x.start! < e && x.end! > day); };
 
+/** An all-day event (whole days from midnight, mostly from the phone calendar): it names the day and takes no hours, so it is never counted down or counted. */
+const allDay = (x: Task) => x.start !== undefined && x.end! > x.start && (x.end! - x.start) % DAY === 0 && x.start === startOfDay(x.start);
+const timed = (day: Task[]) => day.filter((x) => !allDay(x));
+const timedFirst = (day: Task[]) => [...timed(day), ...day.filter(allDay)];
+
 /** Widget props at time `now`; pure so a timeline can be built from future instants. */
 export function widgetData(tasks: Task[], now: number, art: WidgetData["art"] = "", ticked: string[] = []): WidgetData {
   const day = startOfDay(now), d = new Date(now);
   const sh = sorted(tasks);
-  const today = onDay(sh, day);
-  const nx = pickNow(tasks, now); // the card's pick (apply.ts re-exports it); unscheduled picks have no clock to show
+  const today = timedFirst(onDay(sh, day));
+  const nx = pickNow(timed(tasks), now); // the card's pick (apply.ts re-exports it); unscheduled picks have no clock to show
   const nextToday = nx && nx.start !== undefined && nx.start < addDays(day, 1) ? nx : undefined;
   let next: WidgetData["next"];
   if (nextToday) {
@@ -45,30 +50,30 @@ export function widgetData(tasks: Task[], now: number, art: WidgetData["art"] = 
     };
   }
   const toRow = (x: Task): WRow => {
-    return { id: x.id, title: x.title, type: widgetArt(x), kind: KIND[typeOf(x)], time: hhmm(x.start!), check: false, done: ticked.includes(x.id), url: url(x.id) };
+    return { id: x.id, title: x.title, type: widgetArt(x), kind: allDay(x) && x.fixed === "busy" ? "hol" : KIND[typeOf(x)], time: allDay(x) ? t("allDay") : hhmm(x.start!), check: false, done: ticked.includes(x.id), url: url(x.id) };
   };
   // Every layout lists three rows at most; a day of daily series once sent twelve per entry and the timeline outgrew the widget (skeletons).
   const rows = today.filter((x) => x.id !== nextToday?.id && x.end! > now).slice(0, ROWS).map(toRow);
   let aheadDay = 0, ahead: Task[] = [];
-  for (let i = 1; i <= 7 && !ahead.length; i++) { aheadDay = addDays(day, i); ahead = onDay(sh, aheadDay); }
+  for (let i = 1; i <= 7 && !ahead.length; i++) { aheadDay = addDays(day, i); ahead = timedFirst(onDay(sh, aheadDay)); }
   // A quiet week: reach to the first day past it that has anything, so the widget never shows a blank half.
   const far = ahead.length ? undefined : sh.find((x) => x.start! >= addDays(day, 8));
-  if (far) { aheadDay = startOfDay(far.start!); ahead = onDay(sh, aheadDay); }
+  if (far) { aheadDay = startOfDay(far.start!); ahead = timedFirst(onDay(sh, aheadDay)); }
   const tm = ahead[0];
   // Next-up to top the medium list up to three: what starts after the day it shows (today while rows remain, else the ahead day).
   const after = addDays(rows.length ? day : aheadDay || day, 1);
   const listed = rows.length || Math.min(ROWS, ahead.length); // the layout lists today's rows, else the ahead day's
   const more = sh.filter((x) => x.start! >= after).slice(0, ROWS - listed)
-    .map((x) => ({ ...toRow(x), time: upTag(x.start!, now) }));
+    .map((x) => ({ ...toRow(x), time: upTag(x, now) }));
   const doneN = tasks.filter((x) => x.doneAt && !x.deletedAt && x.start !== undefined && x.start >= day && x.start < addDays(day, 1)).length;
   const ex = tasks.filter((x) => typeOf(x) === "exam" && !x.doneAt && !x.deletedAt && x.start !== undefined && x.start > now).sort((a, b) => a.start! - b.start!)[0];
   const exDays = ex && Math.round((startOfDay(ex.start!) - day) / DAY);
   return {
     weekday: weekday(now), date: `${d.getDate()}/${d.getMonth() + 1}`, short: `${short[(d.getDay() + 6) % 7]} ${d.getDate()}`,
-    summary: summary(today),
+    summary: summary(timed(today)),
     count: brief(today), // medium "5 việc" next to large "5 việc, 1 buổi học"
     next, rows, doneLabel: doneN ? `Xong (${doneN})` : "",
-    tomorrow: tm ? `${dayTag(tm.start!, now)}: ${tm.title} ${hhmm(tm.start!)}` : "",
+    tomorrow: tm ? `${dayTag(tm.start!, now)}: ${tm.title}${allDay(tm) ? "" : ` ${hhmm(tm.start!)}`}` : "",
     ahead: rows.length ? [] : ahead.slice(0, ROWS).map(toRow), // shown only once today is empty
     more,
     // The medium head fits ~21 characters: past this week the short date ("T4 2/12"), and one figure for the count.
@@ -99,15 +104,16 @@ function summary(day: Task[]): string {
   return [n || !lec ? t("nTasks", { n }) : "", lec ? t("nLectures", { n: lec }) : ""].filter(Boolean).join(", ");
 }
 
-/** A next-up row's time column, narrow enough for the medium list: "Mai 07:00", "T4 22:00" this week, just "27/11" past it. */
-function upTag(ms: number, now: number): string {
-  const d = new Date(ms), tag = dayTag(ms, now);
-  return tag.includes("/") ? `${d.getDate()}/${d.getMonth() + 1}` : `${tag} ${hhmm(ms)}`;
+/** A next-up row's time column, narrow enough for the medium list: "Mai 07:00", "T4 22:00" this week, just "27/11" past it, just "Mai" for an all-day event. */
+function upTag(x: Task, now: number): string {
+  const ms = x.start!, d = new Date(ms), tag = dayTag(ms, now);
+  return tag.includes("/") ? `${d.getDate()}/${d.getMonth() + 1}` : allDay(x) ? tag : `${tag} ${hhmm(ms)}`;
 }
 
-/** One figure for the medium head however packed the day: "12 việc", or "3 buổi học" on a classes-only day. */
+/** One figure for the medium head however packed the day: "12 việc", or "3 buổi học" on a classes-only day, "" with nothing timed. */
 function brief(day: Task[]): string {
-  const lec = day.filter((x) => typeOf(x) === "lecture").length, n = day.length - lec;
+  const work = timed(day), lec = work.filter((x) => typeOf(x) === "lecture").length, n = work.length - lec;
+  if (!work.length) return "";
   return n || !lec ? t("nTasks", { n }) : t("nLectures", { n: lec });
 }
 
@@ -126,7 +132,7 @@ export function instants(tasks: Task[], now: number): number[] {
   for (const k of sorted(tasks)) for (const v of [k.start, k.end]) if (v !== undefined && v > now && v <= end) set.add(v);
   // The lock ring fills as a block runs: steps through the running block and the next one starting within 6 h, so it reaches full at the end instead of
   // sitting on a quarter-hour-old frame (at most ~30 steps each; the entries only the ring changes are dropped from the other widgets by slim).
-  for (const k of sorted(tasks).filter((x) => !x.doneAt && !x.fixed && x.end! > now && x.start! < six).slice(0, 2)) {
+  for (const k of timed(sorted(tasks)).filter((x) => !x.doneAt && !x.fixed && x.end! > now && x.start! < six).slice(0, 2)) {
     const step = Math.max(3 * MIN, Math.ceil((k.end! - k.start!) / 30 / MIN) * MIN);
     for (let x = Math.max(k.start!, now) + step; x < k.end!; x += step) if (x < end) set.add(Math.ceil(x / MIN) * MIN);
   }

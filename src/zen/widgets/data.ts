@@ -2,15 +2,16 @@
 // The widget runtime cannot import or format, so every string arrives ready to print.
 export type ArtType = "plan" | "lecture" | "exam" | "assignment" | "night" | "clay" | "busy";
 
-/** The app's kinds (type-badge.tsx): colour and glyph. `type` names the art and is not one: chores use the exam art. */
-export type WKind = "lec" | "asg" | "exam" | "study" | "task" | "dnd";
+/** The app's kinds (type-badge.tsx): colour and glyph. `type` names the art and is not one: chores use the exam art.
+ *  "hol" is any all-day event, as in the app: the synced HOLIDAY type covers birthdays and trips too. */
+export type WKind = "lec" | "asg" | "exam" | "study" | "task" | "dnd" | "hol";
 
 export interface WRow {
   id: string;
   title: string; // "Báo cáo nhóm"
   type: ArtType;
   kind?: WKind; // absent in a snapshot an older build saved
-  time: string; // "16:00"
+  time: string; // "16:00", "Cả ngày" for an all-day event
   check: boolean; // plan/assignment and their preps: hairline circle that ticks in place; others: art swatch
   done: boolean;
   url: string; // "zen:///task/<id>"
@@ -50,9 +51,9 @@ export interface WidgetData {
   date: string; // "16/11"
   short: string; // "T2 16"
   summary: string; // "5 việc, 1 buổi học"
-  count: string; // one figure for the medium head: "5 việc", "3 buổi học" on a classes-only day
+  count: string; // one figure for the medium head: "5 việc", "3 buổi học" on a classes-only day, "" with only all-day events
   next?: WNext; // undefined = nothing left today: "Xong hết hôm nay"
-  rows: WRow[]; // today after `next`, start order, at most 3
+  rows: WRow[]; // today after `next`, start order then all-day events, at most 3
   doneLabel: string; // "Xong (2)", "" when none
   tomorrow: string; // the next day with anything, within a week: "Mai: Cấu trúc dữ liệu 07:00", "T6: …" this week, "T6 27/11: …" past it; "" when none
   // Medium with nothing left today: the next day that has anything, within a week.
