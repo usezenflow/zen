@@ -50,7 +50,7 @@ header{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:0 4px 24px
 .blocks{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:18px;max-width:300px}
 .blocks i{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--btn);color:var(--mutedForeground);font-size:19px}
 .blocks i b{position:absolute;inset:0;display:grid;place-items:center;background:var(--fill);color:var(--fillInk);clip-path:inset(0 calc(100% - var(--full)) 0 0)}
-.about{text-wrap:pretty;max-width:34ch}
+.about{text-wrap:pretty;max-width:34ch}.how{margin-top:8px;font-size:13px;line-height:19px}
 .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px;margin:16px 0}
 .tile{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 14px;min-height:84px;margin:0;padding:12px 14px;border-radius:20px;background:none;color:var(--foreground);text-align:left;font-weight:500;font-size:15px;line-height:20px}
 .tile:hover{opacity:1;background:var(--btn)}.tile[aria-pressed=true]{background:var(--btn);box-shadow:inset 0 0 0 2px var(--foreground)}
@@ -87,8 +87,8 @@ main{transition:opacity .15s}.seg button,.tile{transition:background .2s,color .
 .hb{display:grid;gap:14px;margin-top:20px}.hb li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0 14px}.hb .dial{width:38px;height:38px;grid-row:span 2}.hb .num{font-weight:600}
 .hb i{grid-column:2/-1;height:8px;margin-top:4px;border-radius:4px;overflow:hidden;background:var(--track)}.hb i b{display:block;height:100%;border-radius:4px;background:var(--bar)}.hb .zero{color:var(--mutedForeground)}
 summary{display:grid;place-items:center;width:44px;height:44px;margin-left:auto;border-radius:50%;color:var(--mutedForeground);cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary:hover,[open]>summary{background:var(--btn);color:var(--foreground)}
-.scroll{max-height:260px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--mutedForeground) transparent}
-table{border-collapse:collapse}td,th{padding:5px 28px 5px 0;text-align:left;font-weight:500}th{font-weight:600;color:var(--foreground)}
+.scroll{max-height:340px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--mutedForeground) transparent}
+table{width:100%;border-collapse:collapse;margin-top:8px}td,th{padding:10px 4px;text-align:left;font-weight:500;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}th{font-size:13px;font-weight:500;color:var(--mutedForeground)}td+td,th+th{text-align:right}
 #tip{position:fixed;z-index:1;pointer-events:none;background:var(--primary);color:var(--primaryForeground);border-radius:14px;padding:8px 14px;white-space:nowrap}#tip b{display:block;font-weight:600}
 button{font:600 17px/24px Geist,system-ui,sans-serif;min-height:48px;padding:0 24px;margin-top:20px;border:0;border-radius:99px;background:var(--primary);color:var(--primaryForeground);cursor:pointer}button:hover{opacity:.88}button:active{transform:scale(.97)}
 .sk{height:460px}.fail{display:grid;justify-items:start;gap:4px}.fail>.ico{font-size:32px;margin-bottom:8px}
@@ -160,10 +160,10 @@ function chart(k,m){
  const ys=vals.map(v=>v==null?null:100-100*v/hi),any=vals.some(v=>v!=null);
  const path=linePath(ys),area=path.split('M').slice(1).filter(r=>r.includes('L')).map(r=>{const p=r.split('L');return 'M'+p[0].split(' ')[0]+' 100L'+p.join('L')+'L'+p[p.length-1].split(' ')[0]+' 100Z'}).join('');
  const over=!any?'<div class=empty>'+ico(NUMBERS.find(c=>c[0]===k)[1])+'<span class=sr>No data for this time range</span></div>':count?'':'<svg viewBox="0 0 100 100" preserveAspectRatio=none aria-hidden=true><path d="'+area+'" fill="var(--bar)" opacity=.12 />'+stroke(path)+'</svg>';
- const slots=m.trend.map((t,i)=>({label:date(t.day),v:vals[i]==null?'':value(k,vals[i]),l:name+', '+span(t),
+ const slots=m.trend.map((t,i)=>({label:date(t.day),v:vals[i]==null?'':value(k,vals[i]),l:span(t),
   body:vals[i]==null?'':count?(vals[i]?'<div class=bar style="--i:'+i+';height:'+100*vals[i]/hi+'%"></div>':''):'<div class=dot style="bottom:'+100*vals[i]/hi+'%"></div>'}));
  return plot((count?'bars':'')+(slots.length>15?' dense':''),name+' over time',ticks(hi,step,pct?'%':''),slots,Math.ceil(slots.length/(innerWidth<680?3:8)),over)
-  +table([m.step===1?'Day':'Week',name],m.trend.map((t,i)=>[span(t),vals[i]==null?'No data':value(k,vals[i])]).reverse())}
+  +table([m.step===1?'Day':'Week',name],m.trend.map((t,i)=>[span(t),vals[i]==null?'<span class=mist>No data</span>':value(k,vals[i])]).reverse())}
 // the track is all of them together, so each bar is a share of the whole
 const hbars=rows=>{const all=Math.max(1,rows.reduce((t,r)=>t+r.n,0));return '<ul class=hb>'+rows.map(r=>'<li class="'+(r.side||'')+(r.n?'':' zero')+'"'+(r.hue?' style="--fill:var(--kind'+r.hue+');--fillInk:var(--kind'+r.hue+'Ink);--bar:var(--kind'+r.hue+'Ink)"':'')+'>'+dial(r.icon)+'<span>'+r.label+'</span><span class=num>'+r.n+'</span><i><b style="width:'+100*r.n/all+'%"></b></i></li>').join('')+'</ul>'};
 // the final text is already there, so a page that never paints a frame still shows the right number
@@ -172,12 +172,14 @@ function countUp(el,to,text){
  const t0=performance.now(),frame=t=>{const p=Math.min(1,Math.max(0,(t-t0)/600));el.textContent=text(p<1?to*(1-(1-p)**4):to);if(p<1&&el.isConnected)requestAnimationFrame(frame)};
  requestAnimationFrame(frame)}
 let data,picked='kept_pct';
+// a share is each phone's own, then averaged: say so, or the headline and the chart's points seem not to agree
+const how=(k,m)=>{const n=!isCount(k)&&m.summary[k].n;return n?'<p class="mist about how">Each phone counted once: its own figure over the whole range, averaged over '+n+(n===1?' phone':' phones')+'. Each point on the chart does the same for one '+(m.step===1?'day':'week')+'.</p>':''};
 // the picked number, large, with its chart
 function focus(){
  const [k,icon,label,about,good]=NUMBERS.find(n=>n[0]===picked),v=valueOf(k,data),text=v==null?'':value(k,v);
  $('focus').className='panel focus '+side(good);
  $('focus').innerHTML='<div><h2 class=name>'+ico(icon)+label+'</h2><p class=hero>'+(v==null?'<span class=mist>–</span><span class=sr>No data</span>':isPct(k)?'<span id=big>'+fmt(v,1)+'</span><small>%</small>':'<span id=big>'+text+'</span>')+moveOf(k,data,good)+'</p>'
-  +(isPct(k)?blocks(icon,v||0):'')+'<p class="mist about">'+about+(k==='active'?', of '+data.installs+' in total':'')+'</p></div><div class=graph>'+chart(k,data)+'</div>';
+  +(isPct(k)?blocks(icon,v||0):'')+'<p class="mist about">'+about+(k==='active'?', of '+data.installs+' in total':'')+'</p>'+how(k,data)+'</div><div class=graph>'+chart(k,data)+'</div>';
  if(v!=null)countUp($('big'),v,x=>isPct(k)?fmt(x,1):value(k,isCount(k)?Math.round(x):x));
  $('said').textContent=label+', '+(text||'no data')}
 function render(m){
