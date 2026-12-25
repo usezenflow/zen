@@ -1,6 +1,6 @@
 // Sizes the reader's items by their class (size.ts): the length, sittings, due and repeat the words did not say.
 // A said length, clock, day or due always stays. Pure.
-import type { ReaderItem, ReaderSource, ReaderWC } from "../shared";
+import type { ReaderItem, ReaderSource, ReaderWC, ReaderWindow } from "../shared";
 import { frameOf } from "../frame";
 import { sizeOf } from "../size";
 import { affinityOf } from "./assemble";
@@ -146,23 +146,38 @@ function sizeOne(it: ReaderItem, o: SizeOpts): ReaderItem {
 }
 
 const SPOKEN_N: Record<string, number> = { hai: 2, ba: 3, bon: 4, nam: 5, sau: 6, bay: 7, tam: 8, chin: 9, muoi: 10 };
-/** "ôn thi 5 buổi": a count of sittings, never a rate ("3 buổi một tuần") or a part ("2 buổi sáng"). Folded. */
-const SIT_COUNT = /(?<![\d/.:a-z])(\d{1,2}|hai|ba|bon|nam|sau|bay|tam|chin|muoi) buoi(?![a-z])(?!\s*(?:\/|mot|moi|1)?\s*tuan(?! (?:nay|toi|sau|truoc|nua)))(?! (?:sang|trua|chieu|toi|dem)(?![a-z]))/;
+/** "ôn thi 5 buổi": a count of sittings, never a rate ("3 buổi một tuần"), a label ("bài 3 buổi tối") or a part ("2 buổi sáng", which repair.ts turns round) unless weekdays follow. Folded. */
+const SIT_COUNT = /(?<![\d/.:a-z])(?<!(?<![a-z])(?:bai|chuong|phan|cau|muc|de) )(\d{1,2}|hai|ba|bon|nam|sau|bay|tam|chin|muoi) buoi(?![a-z])(?!\s*(?:\/|mot|moi|1)?\s*tuan(?! (?:nay|toi|sau|truoc|nua)))(?! (?:sang|trua|chieu|toi|dem)(?![a-z])(?! (?:thu \d|t[2-7]|cn|chu nhat)(?![a-z\d])))/;
+
+const PART_WINDOW: Record<string, ReaderWindow> = { sang: "MORNING", trua: "NOON", chieu: "AFTERNOON", toi: "NIGHT" };
+const countOf = (it: ReaderItem) => {
+  const m = SIT_COUNT.exec(fold(it.evidence).text);
+  return m ? (SPOKEN_N[m[1]] ?? +m[1]) : 0;
+};
 
 /**
  * "ôn thi 5 buổi trước 25/11": one task in that many sittings, each the said length ("mỗi buổi 2 tiếng" reads as one
  * sitting's length) or the class's sitting, 60 minutes when it has none. A repeat counts its own sessions.
  */
-function sittings(it: ReaderItem): ReaderItem {
+function sittings(it: ReaderItem, days: ReaderItem[]): ReaderItem {
   if (it.rrule) return it;
-  const m = SIT_COUNT.exec(fold(it.evidence).text);
-  const n = m ? (SPOKEN_N[m[1]] ?? +m[1]) : 0;
+  const n = countOf(it);
+  // "3 buổi tối trước t2": the part is the sessions', never the hour they are due
+  const f = fold(it.evidence).text;
+  const part = /(?<![a-z])buoi (sang|trua|chieu|toi) \d{1,2} buoi(?![a-z])/.exec(f)?.[1];
+  if (part && it.deadline && !it.windows && !/\d ?(?:h|g|gio|:\d\d)(?![a-z])/.test(f)) {
+    it.windows = [PART_WINDOW[part]];
+    it.deadline = `${it.deadline.slice(0, 10)} 23:59`;
+  }
   if (n < 2 || n > 30) return it;
   // "tổng cộng 6 tiếng": a said total is shared out
   const total = /(?<![a-z])tong(?: cong)?(?![a-z])/.test(fold(it.evidence).text);
-  const per = said(it) ? (total ? Math.max(15, Math.round(it.durationMinutes! / n / 15) * 15) : it.durationMinutes!) : (it.sittingMinutes ?? 60);
-  it.sittingMinutes = per;
-  it.durationMinutes = n * per;
+  const per = said(it) ? (total ? Math.max(15, Math.round(it.durationMinutes! / n / 15) * 15) : it.durationMinutes!) : (it.sittingMinutes ?? (it.sized && !it.guessMin ? it.durationMinutes! : 60)); // sized with no guessMin: a practice, its length is one session's
+  // "2 buổi t3 t5": the count is all the days', the first ones taking what is over
+  const mine = Math.max(1, Math.floor(n / days.length) + (days.indexOf(it) < n % days.length ? 1 : 0));
+  if (mine > 1) it.sittingMinutes = per;
+  else delete it.sittingMinutes;
+  it.durationMinutes = mine * per;
   // the count is said: the total stands, never shrunk to one free gap as a guess would be (policy.ts fitGap)
   it.inferred = it.inferred.filter((k) => k !== "durationMinutes");
   it.guessMin = undefined;
@@ -175,9 +190,11 @@ function sittings(it: ReaderItem): ReaderItem {
  */
 export function sizeItems(items: ReaderItem[], o: SizeOpts, linked: Set<ReaderItem>): ReaderItem[] {
   if (o.source !== "typed" && o.source !== "voice") return items;
+  // the rows one clause made, a day or part each
+  const rows = new Map(items.map((it) => [it, items.filter((x) => x === it || (!!it.planKey && x.planKey === it.planKey && x.title === it.title))]));
   return items.flatMap((it) => {
     if ((it.type !== "PLAN" && it.type !== "ASSIGNMENT") || it.startsAt || it.prep) return [it];
     const split = linked.has(it) ? undefined : objectItems(it, o);
-    return (split ?? [it]).map((x) => sittings(sizeOne(x, o)));
+    return (split ?? [it]).map((x) => sittings(sizeOne(x, o), split ? [x] : rows.get(it)!));
   });
 }

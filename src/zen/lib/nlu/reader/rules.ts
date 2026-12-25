@@ -177,17 +177,17 @@ export function thisWeekCount(f: string): number | undefined {
 /** The parts a day holds sessions in, with the minute each ends (adapt.ts END). */
 const PARTS: [ReaderWindow, number][] = [["MORNING", 660], ["AFTERNOON", 1080], ["NIGHT", 1320]];
 /**
- * n sessions over the days left of this week, Sunday last: one a day spread out while the days hold them,
+ * n sessions over the days left of this week, only in the parts `said` when there are any, Sunday last: one a day spread out while the days hold them,
  * else several a day, each in its own part, spread over the parts left. A day offset from today and the part.
  * shortcut: past three a day (or the parts left today) the rest are dropped, since two rows of one day and part are one row.
  */
-export function weekSessions(n: number, ref: ReaderWC, minutes = 60) {
+export function weekSessions(n: number, ref: ReaderWC, minutes = 60, said?: ReaderWindow[]) {
   const now = (ref.h ?? 0) * 60 + (ref.mi ?? 0);
   const left = (7 - dowOf(ref.y, ref.m, ref.d)) % 7;
   // the parts each day still has: today only those with an hour of room left
   const days = Array.from({ length: left + 1 }, (_, off) => ({
     off,
-    parts: PARTS.filter(([, end]) => off > 0 || end - now >= minutes).map(([w]) => w),
+    parts: PARTS.filter(([w, end]) => (!said || said.includes(w)) && (off > 0 || end - now >= minutes)).map(([w]) => w),
   })).filter((d) => d.parts.length);
   // nothing left of the week: one session today, as the plain day reads
   if (!days.length) return [{ off: 0, window: undefined as ReaderWindow | undefined }];

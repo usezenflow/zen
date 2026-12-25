@@ -2847,7 +2847,8 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
       const planKey = `recur${produced.length}`;
       const monthly = recur.v.k === "recur" && recur.v.freq === "MONTHLY";
       const inWeek = thisWeekCount(fpiece);
-      const sessions = inWeek ? weekSessions(inWeek, ctx.ref) : [];
+      const parts = inWeek ? emit("PLAN", ctx.ref, "rel").windows : undefined;
+      const sessions = inWeek ? weekSessions(inWeek, ctx.ref, 60, parts) : [];
       if (sessions.length) {
         // "3 buổi trong tuần này": one row a session in the days left, a day with several keeps them in different parts
         const key = `week${produced.length}`;
@@ -2857,7 +2858,7 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
           it.notBefore = `${day} 00:00`;
           it.deadline = `${day} 23:59`;
           if (window) it.windows = [window];
-          else delete it.windows;
+          else if (!parts) delete it.windows;
           delete it.rrule;
           produced.push(sessions.length > 1 ? { ...it, planKey: key } : it);
         }

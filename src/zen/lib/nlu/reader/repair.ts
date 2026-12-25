@@ -868,7 +868,45 @@ function repeats(): [RegExp, (m: RegExpExecArray) => string][] {
   const HEAD = `(${WD}|${["ngày thường", "cuối tuần", "ngày", "hôm", "tuần", "tháng", "năm"].map(P).join("|")}|${PART}(?:\\s*(?:,|${P("và")}|${P("với")}|${P("hoặc")})?\\s*${PART})*)`;
   const EN = `(${Object.keys(EN_DAY).join("|")})s?`;
   const re = (s: string) => new RegExp(s, "giu");
+  // A number after these is a label, a weekday or a clock: "bài 3 buổi tối mai", "thứ 3 buổi tối", "lúc 8 buổi tối", "8h 30 buổi tối"
+  const COUNT = `(?<![\\p{L}\\d:/.\\-])(?<!(?:${["bài", "chương", "phần", "câu", "mục", "đề", "tập", "tuần", "tiết", "lớp", "nhóm", "ngày", "tháng", "số", "thứ", "buổi", "lúc", "vào", "từ", "đến", "trước", "giờ"].map(P).join("|")}|lab|\\dh|(?:${P("thứ")}|t)\\s*\\d[\\d\\s,]*(?:${P("và")})?)\\s*)${NUM}\\s+${TIMES}`;
+  const WEEK = `${P("tuần")}\\s+(?:sau|này|nay|tới|toi)`;
+  const PARTS = `${PART}(?:\\s*(?:,|${P("và")})\\s*${PART})*${R}`;
+  // "3 buổi tới" is the next three, never evenings
+  const evening = (m: RegExpExecArray, to: string) => (/\stới$/iu.test(m[0]) ? m[0] : to);
+  const DAY = `(?:${["mỗi", "hàng", "hằng"].map(P).join("|")})\\s+${P("ngày")}`;
+  const A_DAY = ["mỗi ngày", "mỗi sáng và tối", "mỗi sáng, chiều và tối"];
+  // shortcut: a day has three parts to repeat in, so four or more a day stay one; until a repeat can hold several times
+  const daily = (m: RegExpExecArray, n: string, rest = "") => (A_DAY[numOf(n) - 1] ? rest + A_DAY[numOf(n) - 1] : m[0]);
+  const EN_NUM = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+  const EN_PART: Record<string, string> = { morning: "buổi sáng ", afternoon: "buổi chiều ", evening: "buổi tối " };
   REPEATS = [
+    [/(?<!\p{L})(?:(?:on|over)\s+)?(this|next)\s+weekend(?!\p{L})/giu, (m) => `cuối tuần ${/next/i.test(m[1]) ? "sau" : "này"}`],
+    [/(?<!\p{L})(?:a\s+(?:few|couple)(?:\s+of)?|several)\s+(?=(?:sessions|mornings|afternoons|evenings)(?!\p{L}))/giu, (m) => (/couple/i.test(m[0]) ? "2 " : "3 ")],
+    // "vài buổi": three, there to change before it is saved
+    [re(`${L}(?:${ONE}\\s+)?(?:${P("vài")}|${P("mấy")})\\s+(${TIMES})${R}(?!\\s+${P("nữa")})`), (m) => `3 ${m[1]}`],
+    // "3 sessions next week", "three evenings a week", "2 sessions of math": as "3 buổi"
+    [
+      new RegExp(`(?<![\\p{L}\\d:/.])(\\d{1,2}|${EN_NUM.join("|")})\\s+(sessions?|mornings|afternoons|evenings)(?:\\s+of(?=\\s))?(?:\\s+(?:(?:on|in|over)\\s+)?(?:(this|next|a|per|each|every)\\s+(week|day))(?!\\p{L}))?(?!\\p{L})`, "giu"),
+      (m) => {
+        const n = /^\d/.test(m[1]) ? +m[1] : EN_NUM.indexOf(m[1].toLowerCase()) + 1;
+        const week = m[3]?.toLowerCase();
+        if (m[4]?.toLowerCase() === "day") return `${n} buổi mỗi ngày`;
+        const when = week ? (week === "next" ? " tuần sau" : week === "this" ? " tuần này" : " một tuần") : "";
+        return `${EN_PART[m[2].toLowerCase().replace(/s$/, "")] ?? ""}${n} buổi${when}`;
+      },
+    ],
+    // "2 buổi sáng 1 buổi tối tuần sau": one line for each count
+    [
+      re(`(?<=^|\\n)([^\\n]*?\\p{L})\\s+(${COUNT}\\s+(?:${P("buổi")}\\s+)?${PART}${R}(?:\\s*(?:,|${P("và")})?\\s*${NUM}\\s+${TIMES}\\s+(?:${P("buổi")}\\s+)?${PART}${R})+)([^\\n]*)`),
+      (m) => [...m[2].matchAll(re(`${NUM}\\s+${TIMES}\\s+(?:${P("buổi")}\\s+)?${PART}${R}`))].map((c) => `${m[1]} ${c[0]}${m.at(-1)}`).join("\n"),
+    ],
+    // "mỗi ngày 2 buổi", "2 buổi/ngày", "mỗi ngày học toán 2 buổi": in as many parts of each day
+    [re(`${L}(?:${DAY}|${P("ngày")})\\s+${NUM}\\s+${P("buổi")}${R}`), (m) => daily(m, m[1])],
+    [re(`${COUNT.replace(TIMES, P("buổi"))}\\s*(?:\\/|${P("một")}|${P("mỗi")}|1)\\s*${P("ngày")}${R}(?!\\s+\\d)`), (m) => daily(m, m[1])],
+    [re(`(?<=^|\\n)${DAY}\\s+([^\\n,;\\d]+?\\s)${COUNT.replace(TIMES, P("buổi"))}${R}(?!\\s+${PART})`), (m) => daily(m, m[2], m[1])],
+    // "mỗi sáng và tối trước t6": until then, as the part is no due hour
+    [re(`${L}(${P("mỗi")}\\s+${P("sáng")}(?:,\\s+${P("chiều")})?\\s+${P("và")}\\s+${P("tối")})\\s+(?:${P("trước")}|trc|${P("hạn")})(?=\\s+(?:${WD}|\\d{1,2}/\\d))`), (m) => `${m[1]} đến`],
     // "2 lần mỗi ngày", "3 lần/ngày": times a day, not a count of days
     [re(`${L}${NUM}\\s+${P("lần")}\\s*(?:\\/|${P("một")}|${P("mỗi")}|${P("trên")}|1)\\s*${P("ngày")}${R}(?!\\s+\\d)`), (m) => `ngày ${numOf(m[1])} lần`],
     // "trong 3 ngày tới": due by the end of the third day
@@ -922,11 +960,24 @@ function repeats(): [RegExp, (m: RegExpExecArray) => string][] {
         return n < 2 ? `mỗi ${u}` : u === "tuần" ? `${n} tuần 1 lần` : `mỗi ${n} ${u}`;
       },
     ],
+    // "6 tiếng chia thành 3 buổi": the hours are the total
+    [re(`${L}chia\\s+(?:${P("đều")}\\s+)?(?:(?:${["thành", "ra", "làm"].map(P).join("|")})\\s+)?${NUM}\\s+${P("buổi")}${R}`), (m) => `tổng cộng ${numOf(m[1])} buổi`],
+    // "3 buổi tuần sau buổi tối", "3 buổi tối tuần sau", "2 buổi sáng mai": the part, with its day, then the count
+    [re(`${COUNT}\\s+((?:${P("trong")}\\s+)?${WEEK})\\s+(?:${P("vào")}\\s+)?(?:${P("buổi")}\\s+)?(${PARTS})`), (m) => evening(m, `buổi ${m[3]} ${numOf(m[1])} buổi ${m[2]}`)],
+    [re(`${COUNT}\\s+(?:${P("vào")}\\s+)?(?:${P("buổi")}\\s+)?(${PARTS}(?:\\s+(?:nay|mai|${P("mốt")}|${P("ngày mai")}|${P("ngày mốt")})${R}(?!\\s*${P("tuần")}))?)(?!\\s+${WD})`), (m) => evening(m, `buổi ${m[2]} ${numOf(m[1])} buổi`)],
+    // "3 buổi 90 phút tuần này": the week stays beside its count
+    [re(`${COUNT}\\s+(\\d{1,3}\\s*(?:${P("phút")}|p|${P("tiếng")}))\\s+((?:${P("trong")}\\s+)?${WEEK})${R}`), (m) => `${numOf(m[1])} buổi ${m[3]} ${m[2]}`],
+    // "3 buổi 8h tối tuần sau"
+    [re(`${COUNT}\\s+(?:${P("lúc")}\\s+)?(\\d{1,2}(?:h|g|:)(?:\\d{2})?(?:\\s+${PART})?)\\s+((?:${P("trong")}\\s+)?${WEEK})${R}`), (m) => `${numOf(m[1])} buổi ${m[3]} lúc ${m[2]}`],
+    // "2 buổi cuối tuần", "cuối tuần 2 buổi": that weekend, never two a week
+    [re(`${L}${NUM}\\s+${TIMES}\\s+(${P("cuối tuần")})${R}`), (m) => `${numOf(m[1])} buổi vào ${m[2]}`],
+    [re(`${L}(?:${P("vào")}\\s+)?(${P("cuối tuần")}(?:\\s+(?:sau|này|nay))?)\\s+${NUM}\\s+${TIMES}${R}`), (m) => `${numOf(m[2])} buổi vào ${m[1]}`],
     // n a week: "tuần 3 buổi", "mỗi tuần 2 lần", "ba buổi một tuần", "2 lần/tuần"
     [
       // never after a count of weeks: "2 tuần 1 lần 10 buổi" is every other week
-      re(`${L}(?<!${NUM.replace("(", "(?:")}\\s+)(?:(?:${P("mỗi")}|${ONE})\\s+)?${P("tuần")}\\s+${NUM}\\s+${TIMES}${R}`),
-      (m) => `${numOf(m[1])} buổi một tuần`,
+      re(`${L}(?<!${NUM.replace("(", "(?:")}\\s+)(?:(?:${P("mỗi")}|${ONE})\\s+)?${P("tuần")}\\s+${NUM}\\s+${TIMES}${R}(?:\\s+(?:${P("buổi")}\\s+)?(${PARTS}))?`),
+      // "tuần sau buổi tối" is next week, never six a week
+      (m) => (/^sau$/i.test(m[1]) ? m[0] : `${m[2] && !/tới$/iu.test(m[2]) ? `buổi ${m[2]} ` : ""}${numOf(m[1])} buổi một tuần`),
     ],
     [
       re(`${L}${NUM}\\s+${TIMES}\\s*(?:\\/|${P("một")}|${P("mỗi")}|${P("trên")}|1)\\s*${P("tuần")}${R}`),
