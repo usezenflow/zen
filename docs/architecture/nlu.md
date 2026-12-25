@@ -57,6 +57,12 @@ A saved series is one row per sitting, because each sitting has its own time and
 
 A new title, place or note on a sitting asks how far it goes: this one, or the whole series. Text goes to every sitting, past ones too. A new time or length goes to the sittings still ahead.
 
+## Sessions, added and dropped
+
+A line that adds or drops sessions ("thêm 1 buổi tối nay", "+2 buổi cuối tuần", "bớt 1 buổi t6") leaves the item where it is. [`sittings.ts`](../../src/zen/lib/nlu/reader/sittings.ts) finds each count and the words that belong to it, `POST /nlu/edit` returns them as `sittings`, and [`home/sittings.ts`](../../src/lib/home/sittings.ts) turns each into one create per session. The server previews their times, and `joins` links the saved rows to the item's repeat, prep or plan. Words after a count describe the new sessions, up to a part that moves, renames or resizes the item. On a repeat, a count alone ("thêm 2 buổi") grows it by its rule.
+
+A new task's count goes through [`repair.ts`](../../src/zen/lib/nlu/reader/repair.ts), which turns each wording into one the rules read: "3 buổi tối tuần sau" is "buổi tối 3 buổi tuần sau", "mỗi ngày 2 buổi" is "mỗi sáng và tối", "vài buổi" is three. "2 buổi sáng 1 buổi tối" becomes two tasks. Beside named days ("2 buổi t3 t5") the count is shared by them, in [`sizing.ts`](../../src/zen/lib/nlu/reader/sizing.ts).
+
 ## Start and end, edited
 
 On an edit line a clock alone is the start: "10pm" moves the task there at the same length. An end changes the length and keeps the start: "kết thúc 9:30pm", "-> 9:30pm", "> 21h30", "đến 21h30", "until 9:30pm". The start moves only when the end is not after it, or the line also says a length ("90 phút, -> 9:30pm"). "8pm -> 9:30pm" sets both. "-> 9:30" on a task at 20:00 is 21:30. [`endAt`](../../src/lib/home/edit.ts) holds the rule for the add screen and saved tasks.
