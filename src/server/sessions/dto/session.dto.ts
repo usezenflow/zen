@@ -114,6 +114,9 @@ export class CreateSessionDto {
 
   /** The lecture, exam or assignment this `TASK` prepares for. */
   prepForSessionId?: string;
+
+  /** zen: the session this is another sitting of. */
+  joins?: string;
 }
 
 /** `POST /sessions/preview/batch`: items in placement order, previewed on one shared snapshot. */

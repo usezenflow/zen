@@ -303,6 +303,8 @@ export type CreateSessionInput = (
 ) & {
   /** The reader capture and item index this create came from. */
   reader?: { captureId: string; index: number };
+  /** zen: the id of a session this one is another sitting of: it joins that one's repeat, prep or plan, and stays where it is put. */
+  joins?: string;
 };
 
 /**

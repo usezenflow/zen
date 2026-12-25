@@ -295,3 +295,25 @@ it("renames a whole series or one sitting, and puts each old word back", async (
   // the words never enter the event log the usage rows are made from
   expect(JSON.stringify(await s.prisma.sessionEvent.findMany({ where: {} }))).not.toContain("Chạy");
 });
+
+it("a session that joins another takes its repeat, prep or plan, and stays put", async () => {
+  const task = { type: "TASK", title: "Ôn", durationMinutes: 60, deadline: "2026-10-14T16:59:00.000Z" };
+  const row = (id: string) => s.prisma.session.findFirst({ where: { id } });
+  const add = async (joins: string) => (await row((await call("POST", "/sessions", { ...task, joins })).id))!;
+  const first = (await call("POST", "/sessions", task)).id;
+  expect(await add(first)).toMatchObject({ planGroupId: first, detached: true });
+  expect((await row(first))!.planGroupId).toBe(first);
+
+  // the sync reads a synced row in a plan as a sitting of its own
+  await s.prisma.session.update({ where: { id: first }, data: { source: "LMS", planGroupId: null } });
+  expect((await add(first)).planGroupId).toBeNull();
+  expect((await row(first))!.planGroupId).toBeNull();
+  await s.prisma.session.update({ where: { id: first }, data: { planGroupId: "plan", prepForSessionId: "exam" } });
+  expect(await add(first)).toMatchObject({ planGroupId: "plan", prepForSessionId: "exam" });
+  await s.prisma.session.update({ where: { id: first }, data: { seriesId: "series" } });
+  expect(await add(first)).toMatchObject({ seriesId: "series", planGroupId: null });
+
+  const before = (await s.prisma.session.findMany({ where: {} })).length;
+  await expect(call("POST", "/sessions", { ...task, joins: "gone" })).rejects.toThrow("404");
+  expect(await s.prisma.session.findMany({ where: {} })).toHaveLength(before);
+});

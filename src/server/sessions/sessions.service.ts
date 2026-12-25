@@ -448,8 +448,27 @@ export class SessionsService {
     user: User,
     now = new Date(),
   ): Promise<CreateSessionResponse> {
-    const made = await this.createRows(input, user, now);
-    return made;
+    // zen: a create that joins another session's repeat, prep or plan
+    if (!input.joins) return this.createRows(input, user, now);
+    return this.locked(user, async () => {
+      const sibling = await findSession(this.prisma, { id: input.joins }, user, input.joins as string);
+      const made = await this.createRows(input, user, now);
+      await this.join(made.createdIds ?? [made.id], sibling);
+      return made;
+    });
+  }
+
+  /** zen: puts new rows in the repeat, prep or plan of `sibling`, held where they are; a one-off becomes a plan of its own id. */
+  private async join(ids: string[], sibling: SessionRow): Promise<void> {
+    const { seriesId, prepForSessionId } = sibling;
+    // A synced row stays out of a plan: the sync reads one as its own sittings.
+    const planGroupId = seriesId ? null : (sibling.planGroupId ?? (sibling.source === "USER" ? sibling.id : null));
+    await this.prisma.session.updateMany({
+      where: { id: { in: ids }, userId: sibling.userId },
+      data: { seriesId, prepForSessionId, planGroupId, detached: true },
+    });
+    if (planGroupId && !sibling.planGroupId)
+      await this.prisma.session.update({ where: { id: sibling.id }, data: { planGroupId } });
   }
 
   private createRows(
