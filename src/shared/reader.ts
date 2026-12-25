@@ -126,8 +126,21 @@ export interface EditRequest {
   note?: string | null;
 }
 
+/** zen: sessions an edit line adds to an item or takes from it; the other fields say when, how long and where. */
+export interface SittingsEdit extends Omit<EditFields, "sittings"> {
+  /** How many; absent is one on each of `days`, else one, and for a drop every one that matches. */
+  n?: number;
+  drop?: true;
+  /** `n` on each day of `range`. */
+  daily?: true;
+  /** The session the line is said on. */
+  here?: true;
+}
+
 /** What an edit line asks to change; every field absent when the line says nothing. */
 export interface EditFields {
+  /** zen: "thêm 1 buổi tối nay". The other fields are about the item itself. */
+  sittings?: SittingsEdit[];
   /** Length change, minutes. */
   by?: number;
   /** New length, minutes. */
