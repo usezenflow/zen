@@ -82,8 +82,8 @@ export function EditSheet(props: EditSheetProps) {
 	const s = useEditState({ ...props, session: fields.session, onClose: close });
 	const ink = token(dark, "foreground");
 	const hints = useMemo(
-		() => editHints({ series: s.hintCtx.series, prep: s.hintCtx.prep, place: s.hintCtx.place, upcoming: s.hintCtx.upcoming, deadline: !!s.session.deadline }),
-		[s.hintCtx.series, s.hintCtx.prep, s.hintCtx.place, s.hintCtx.upcoming, !!s.session.deadline],
+		() => editHints({ series: s.hintCtx.series, prep: s.hintCtx.prep, place: s.hintCtx.place, upcoming: s.hintCtx.upcoming, deadline: !!s.session.deadline, addable: s.hintCtx.addable }),
+		[s.hintCtx.series, s.hintCtx.prep, s.hintCtx.place, s.hintCtx.upcoming, !!s.session.deadline, s.hintCtx.addable],
 	);
 	const [repeatOpen, setRepeatOpen] = useState(false);
 	const [tapping, setTapping] = useState(false);
@@ -95,7 +95,7 @@ export function EditSheet(props: EditSheetProps) {
 			<EditReview
 				title={s.session.title}
 				changes={s.changes}
-				repeat={s.repeatChanged ? s.repeatSpan : null}
+				repeat={s.sittingsChanged}
 				moved={s.moved}
 				onBack={s.closeReview}
 				onDiscard={s.discard}

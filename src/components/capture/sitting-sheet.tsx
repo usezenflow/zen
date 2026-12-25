@@ -233,6 +233,8 @@ export function SittingSheet({
 				source: from,
 				ref: { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate(), h: now.getHours(), mi: now.getMinutes() },
 			});
+			// This sheet is one sitting: adding others is the line's behind it.
+			if (fields.sittings) return setMsg("unclear");
 			// A sitting of a repeat has no deadline, but "buổi sáng" still means a time that day.
 			const part = fields.windows || fields.after !== undefined || fields.before !== undefined;
 			const patch = editPatch(fields, item.rrule && part ? { ...session, deadline: session.scheduledStartTime } : session, tz);

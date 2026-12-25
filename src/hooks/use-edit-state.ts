@@ -1,31 +1,42 @@
 import { zonedDate } from "@/core";
-import type { EditFields, EditPreview, SeriesText, Session, UpdateSessionInput } from "@/shared";
-import { EDIT_NOTE_MAX, MAX_SERIES_ROWS } from "@/shared";
+import type { CreateSessionInput, EditFields, EditPreview, SeriesText, Session, SittingsEdit, UpdateSessionInput } from "@/shared";
+import { EDIT_NOTE_MAX, isFlexible, MAX_SERIES_ROWS } from "@/shared";
 import { isAxiosError } from "axios";
 import { format } from "date-fns";
 import * as Haptics from "expo-haptics";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { editText } from "@/api/nlu";
-import { getSessionDetails, patchSeries, previewEdit, undoPlan, updateSession } from "@/api/tasks";
+import { createSession, getSessionDetails, patchSeries, previewEdit, previewSessionsBatch, removeSession, undoPlan, updateSession } from "@/api/tasks";
 import { repeatText, spanText } from "@/components/home/repeat-editor";
 import type { Reach } from "@/components/home/scope-menu";
 import { useToast } from "@/components/ui/toast";
 import { useOffline } from "@/hooks/use-offline";
-import { useRemoveSessions } from "@/hooks/use-remove-sessions";
+import { removeLater, useRemoveSessions } from "@/hooks/use-remove-sessions";
 import { fallbackText } from "@/lib/fallback-toast";
 import { clock } from "@/lib/home/edit";
 import { type Change, changesOf, deleteScopes, dueText, movedTimes, saidOf, sentence } from "@/lib/home/edit-diff";
 import { editPatch, undoPatch } from "@/lib/home/edit-fields";
-import { kindOf } from "@/lib/home/kind";
+import { isDueMark, kindOf } from "@/lib/home/kind";
+import { allPlaced, dropped, newSittings, nextDays, type Sitting, sittingsText } from "@/lib/home/sittings";
 import { t } from "@/lib/i18n";
 import { type SeriesWords, seriesDays, seriesEdit, seriesWords } from "@/lib/series";
 import { reportError } from "@/lib/palette/errors";
 import { showErrorToast } from "@/lib/task-toasts";
 import { UNDO_WINDOW_MS } from "@/lib/undo";
 import { weekdayOfDay } from "@/zen/lib/nlu/reader/repeat";
+import { unshort } from "@/zen/lib/nlu/reader/short";
+import { sittingsIn } from "@/zen/lib/nlu/reader/sittings";
 
 /** What the sheet says back to the line (mockups/app.js `MSG`), or "" when the line was taken. */
-export type EditMsg = "" | "unclear" | "full" | "same" | "last" | "offline" | "quota";
+export type EditMsg = "" | "unclear" | "full" | "same" | "last" | "none" | "offline" | "quota";
+
+/** A session the line adds: where it lands, and the create that saves it there. */
+interface Added extends Sitting {
+	input: CreateSessionInput;
+}
+const NEW = "new:";
+/** A previewed session that is not saved yet. */
+export const isNewSitting = (id: string) => id.startsWith(NEW);
 
 /** A change that waits for Save: the patch, what the server says it does, and the series part. */
 interface Pending {
@@ -38,6 +49,9 @@ interface Pending {
 	days: string[];
 	/** What a repeat's change of time or words reaches. */
 	reach: Reach;
+	adds: Added[];
+	/** Ids of the sittings that leave. */
+	drops: string[];
 }
 
 export interface MovedLine {
@@ -164,6 +178,10 @@ export function useEditState({
 		showErrorToast(toast, error, "Couldn't save");
 	};
 
+	const sittings = useMemo<Sitting[]>(() => group.map((s) => ({ id: s.id, start: zonedDate(s.scheduledStartTime as string, tz), end: zonedDate(new Date(endOf(s)).toISOString(), tz) })), [group, tz]);
+	/** An exam, a synced class and a due mark have no sittings of the student's to add or drop. */
+	const addable = session.type !== "EXAM" && !(session.type === "LECTURE" && session.source !== "USER") && !isDueMark(session);
+
 	const ahead = group.find((s) => !s.completedAt && endOf(s) > now.getTime()) ?? session;
 	/** The first sitting a series change touches: this one for "từ giờ" and "dừng", the day said, else the first still ahead. */
 	const fromOf = (w: SeriesWords | null) =>
@@ -174,12 +192,57 @@ export function useEditState({
 	/** A change a series could share, so the sheet asks how far it goes. Series words with a time already say. */
 	const askReach = (p: Pending) => !!session.seriesId && (Object.keys(textOf(p.patch)).length > 0 || (!p.words && retimed(p.patch) && sameDay(p.patch)));
 
+	/** The adds and drops that wait once `edits` join them, or what to say. The server finds each new sitting its time. */
+	const sit = async (edits: SittingsEdit[]): Promise<Pick<Pending, "adds" | "drops"> | EditMsg> => {
+		if (!addable) return "unclear";
+		let adds = pending?.adds ?? [];
+		let drops = pending?.drops ?? [];
+		const done = new Set(group.filter((s) => s.completedAt || endOf(s) <= now.getTime()).map((s) => s.id));
+		const open = () => [...sittings.filter((s) => !done.has(s.id) && !drops.includes(s.id)), ...adds].sort((a, b) => +a.start - +b.start);
+		const like = pending?.preview?.session ?? session;
+		const growth = session.seriesId ? nextDays(groupDays, dayOf(startOf(ahead))) : undefined;
+		for (const e of edits) {
+			if (e.drop) {
+				const ids = dropped(e, open(), session.id);
+				if (!ids.length) return "none";
+				adds = adds.filter((a) => !ids.includes(a.id));
+				drops = [...drops, ...ids.filter((id) => !isNewSitting(id))];
+				if (!open().length) return "last";
+				continue;
+			}
+			const probes = newSittings(e, like, [...sittings, ...adds], wall, tz, growth);
+			if (!probes?.length) return "full";
+			if (group.length + adds.length + probes.length > MAX_SERIES_ROWS) return "full";
+			const { items } = await previewSessionsBatch({ items: [...adds.map((a) => a.input), ...probes] });
+			const found = items.slice(adds.length);
+			if (!allPlaced(found)) return "full";
+			const from = 1 + Math.max(-1, ...adds.map((a) => Number(a.id.slice(NEW.length))));
+			adds = [
+				...adds,
+				...found.map(({ slots: [slot] }, i): Added => {
+					const { title, note, location, reminderMinutes, deadline } = probes[i] as CreateSessionInput & { reminderMinutes?: number[]; deadline?: string };
+					const said = { type: session.type, title, note, location, reminderMinutes, durationMinutes: slot.durationMinutes, joins: session.id };
+					const input = (isFlexible(session) ? { ...said, deadline, sittings: [slot] } : { ...said, scheduledStartTime: slot.start }) as CreateSessionInput;
+					return { id: `${NEW}${from + i}`, start: zonedDate(slot.start, tz), end: zonedDate(new Date(Date.parse(slot.start) + slot.durationMinutes * 60_000).toISOString(), tz), input };
+				}),
+			];
+		}
+		return { adds, drops };
+	};
+	const startsOf = (ids: string[]) => sittings.filter((s) => ids.includes(s.id)).map((s) => s.start);
+	const sittingLines = (p: Pick<Pending, "adds" | "drops">) => [
+		...(p.adds.length ? [sittingsText("Add {count} sessions", p.adds.map((a) => a.start))] : []),
+		...(p.drops.length ? [sittingsText("Drop {count} sessions", startsOf(p.drops))] : []),
+	];
+
 	/**
 	 * Previews series words and fields on top of what already waits, and holds them for Save. Returns what to say, "" when taken.
 	 */
-	const hold = async (sw: SeriesWords | null, said: EditFields, reach?: Reach): Promise<EditMsg> => {
+	const hold = async (sw: SeriesWords | null, { sittings: edits, ...said }: EditFields, reach?: Reach): Promise<EditMsg> => {
 		const base = pending?.preview?.session ?? session;
-		let fields = said;
+		const sat = edits ? await sit(edits) : undefined;
+		if (typeof sat === "string") return sat;
+		let fields: EditFields = said;
 		let next = sw;
 		if (next && (fields.range || fields.days)) {
 			// "tất cả sang thứ 5" is the days of the series, "tất cả trước 10/1" its end; neither moves one sitting.
@@ -200,19 +263,26 @@ export function useEditState({
 		}
 		const patch = editPatch(fields, base, tz);
 		const shifted = days.join() !== had.join() || !!next?.stop;
-		if (!Object.keys(patch).length && !shifted) return next?.count !== undefined && own + 1 === group.length ? "last" : "same";
-		return waitWith({ ...pending?.patch, ...patch }, words, days, reach ?? pending?.reach ?? "one");
+		if (!Object.keys(patch).length && !shifted && !sat) return next?.count !== undefined && own + 1 === group.length ? "last" : "same";
+		return waitWith({ ...pending?.patch, ...patch }, words, days, reach ?? pending?.reach ?? "one", sat);
 	};
 
 	/** Previews the whole change and holds it for Save. */
-	const waitWith = async (merged: UpdateSessionInput, words: SeriesWords | null, days: string[], reach: Reach): Promise<EditMsg> => {
+	const waitWith = async (
+		merged: UpdateSessionInput,
+		words: SeriesWords | null,
+		days: string[],
+		reach: Reach,
+		{ adds, drops }: Pick<Pending, "adds" | "drops"> = { adds: pending?.adds ?? [], drops: pending?.drops ?? [] },
+	): Promise<EditMsg> => {
 		const preview = Object.keys(merged).length ? await previewEdit(session.id, merged) : null;
 		// The net change, however many steps it took; the repeat row above names the weekdays.
 		const lines = [
 			...(preview ? saidOf(session, preview.session, tz) : []),
 			...(words?.stop ? [t("Series stopped")] : days.join() !== groupDays.join() ? [spanText(days)] : []),
+			...sittingLines({ adds, drops }),
 		];
-		const held: Pending = { patch: merged, preview, said: lines, words, days, reach };
+		const held: Pending = { patch: merged, preview, said: lines, words, days, reach, adds, drops };
 		if (preview?.late) {
 			setLate(held);
 			return "full";
@@ -239,19 +309,28 @@ export function useEditState({
 		setMsg("");
 		try {
 			const had = pending?.days ?? groupDays;
+			const read = (line: string) =>
+				editText({
+					text: line,
+					source: from,
+					title: base.title,
+					note: base.note?.slice(0, EDIT_NOTE_MAX) ?? null,
+					ref: { y: wall.getFullYear(), m: wall.getMonth() + 1, d: wall.getDate(), h: wall.getHours(), mi: wall.getMinutes() },
+				});
+			const base = pending?.preview?.session ?? session;
+			// "thêm 2 buổi" grows a repeat by its rule; with a day, a time or a length it is those sittings only.
+			const asked = session.seriesId ? sittingsIn(unshort(words)) : undefined;
+			if (asked?.said.every((s) => !s.weak) && asked.said.some((s) => s.text || s.here || s.daily)) {
+				const fields = await read(words);
+				if (!fields.sittings) return setMsg("unclear");
+				const said = await hold(null, fields);
+				if (said) return setMsg(said);
+				return setText("");
+			}
 			const sw = session.seriesId ? seriesWords(words, wall, { total: had.length, own: Math.min(own + 1, had.length), days: had }) : null;
 			const viaSeries = !!sw && (sw.scope !== "one" || sw.stop);
 			const rest = sw ? sw.rest : words;
-			const base = pending?.preview?.session ?? session;
-			const fields = rest
-				? await editText({
-						text: rest,
-						source: from,
-						title: base.title,
-						note: base.note?.slice(0, EDIT_NOTE_MAX) ?? null,
-						ref: { y: wall.getFullYear(), m: wall.getMonth() + 1, d: wall.getDate(), h: wall.getHours(), mi: wall.getMinutes() },
-					})
-				: {};
+			const fields = rest ? await read(rest) : {};
 			if (!viaSeries && !Object.keys(fields).length) return setMsg("unclear");
 			// "tất cả tên là …": the scope is said, so the words go to the whole series too.
 			const said = await hold(viaSeries ? sw : null, fields, viaSeries ? "all" : undefined);
@@ -289,11 +368,12 @@ export function useEditState({
 		const patch = { ...pending.patch };
 		if (field !== "repeat") for (const k of KEYS[field]) delete patch[k];
 		const [words, days] = field === "repeat" ? [null, groupDays] : [pending.words, pending.days];
-		if (!Object.keys(patch).length && days.join() === groupDays.join()) return discard();
+		const { adds, drops } = field === "repeat" ? { adds: [], drops: [] } : pending;
+		if (!Object.keys(patch).length && days.join() === groupDays.join() && !adds.length && !drops.length) return discard();
 		busy.current = true;
 		setLoading("preview");
 		try {
-			const said = await waitWith(patch, words, days, pending.reach);
+			const said = await waitWith(patch, words, days, pending.reach, { adds, drops });
 			if (said) setReview(false);
 			setMsg(said);
 		} catch (error) {
@@ -329,24 +409,29 @@ export function useEditState({
 		kind: kindOf({ ...session, type: m.type, prepForSessionId: null }),
 		...movedTimes(m, tz),
 	}));
-	const count = changes.length + (repeatChanged ? 1 : 0) + movedLines.length;
+	const sittingsChanged = pending ? sentence([...(repeatChanged ? [spanText(pending.days)] : []), ...sittingLines(pending)]) || null : null;
+	const count = changes.length + (sittingsChanged ? 1 : 0) + movedLines.length;
 
 	// The day behind the sheet shows the change: this row and every row that moves with it.
 	useEffect(() => {
-		if (!preview) return onPreview(null);
+		const news = (pending?.adds ?? []).map(({ id, input }): Session => {
+			const { title, durationMinutes, scheduledStartTime, sittings: held } = input as CreateSessionInput & { scheduledStartTime?: string; sittings?: { start: string }[] };
+			return { ...session, id, title, durationMinutes, scheduledStartTime: scheduledStartTime ?? held?.[0].start ?? null, completedAt: null };
+		});
+		if (!preview) return onPreview(news.length ? news : null);
 		const moved = preview.moved.flatMap((m) => {
 			const s = sessions.find((x) => x.id === m.id);
 			return s ? [{ ...s, scheduledStartTime: m.to }] : [];
 		});
-		onPreview([preview.session, ...moved]);
-	}, [preview]);
+		onPreview([preview.session, ...moved, ...news]);
+	}, [pending]);
 	useEffect(() => () => onPreview(null), []);
 
 	const save = async () => {
 		if (!pending || busy.current) return;
 		busy.current = true;
 		setLoading("save");
-		const { patch, said } = pending;
+		const { patch, said, adds, drops } = pending;
 		const all = !!session.seriesId && pending.reach === "all";
 		const words = pending.words ?? (all && retimed(patch) && sameDay(patch) ? { scope: "following" as const, stop: false, rest: "" } : null);
 		const row: UpdateSessionInput = { ...patch };
@@ -364,7 +449,9 @@ export function useEditState({
 		/** Newest first: what Undo runs, and what a half-done save takes back. */
 		const undo: (() => Promise<unknown>)[] = [];
 		const takeBack = async () => {
-			for (const step of undo) await step();
+			const failed: unknown[] = [];
+			for (const step of undo) await step().catch((error) => failed.push(error));
+			if (failed.length) throw failed[0];
 		};
 		const id = session.seriesId as string;
 		try {
@@ -378,6 +465,17 @@ export function useEditState({
 				undo.unshift(() => undoPlan(planId));
 			}
 			const saved = Object.keys(row).length ? await updateSession(session.id, row) : null;
+			if (saved) undo.unshift(...(saved.planId ? [() => undoPlan(saved.planId as string)] : []), () => updateSession(session.id, was));
+			const made: string[] = [];
+			for (const { input } of adds) {
+				const { id: added } = await createSession(input);
+				made.push(added);
+				undo.unshift(() => removeSession(added));
+			}
+			if (drops.length) {
+				const back = removeLater(drops, (error) => showErrorToast(toast, error, "Couldn't delete"));
+				undo.unshift(async () => back());
+			}
 			void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 			const fell = preview
 				? fallbackText([
@@ -397,17 +495,14 @@ export function useEditState({
 				action: {
 					label: t("Undo"),
 					onPress: () =>
-						void (async () => {
-							if (saved?.planId) await undoPlan(saved.planId);
-							if (saved) await updateSession(session.id, was);
-							await takeBack();
-						})().catch(() => toast({ title: t("Couldn't save"), variant: "destructive" })),
+						void takeBack().catch(() => toast({ title: t("Couldn't save"), variant: "destructive" })),
 				},
 			});
 			// `sessions` carries the preview, so a row the plan moved takes its old start from the plan.
 			const from = new Map<string, string | null>();
 			if (series?.startTime) for (const s of group) from.set(s.id, s.scheduledStartTime ?? null);
 			if (series?.startTime || (saved && at(saved.scheduledStartTime) !== at(session.scheduledStartTime))) from.set(session.id, session.scheduledStartTime ?? null);
+			for (const added of made) from.set(added, null);
 			for (const m of preview?.moved ?? []) if (at(m.from) !== at(m.to)) from.set(m.id, m.from);
 			if (from.size) onMoved(from);
 			onClose();
@@ -486,8 +581,8 @@ export function useEditState({
 		/** Whether the student said this line; a time the new deadline moved is not theirs to take out. */
 		droppable: (field: Change["field"]) => !!pending && KEYS[field].some((k) => k in pending.patch),
 		changes,
-		repeatChanged,
-		repeatSpan: spanText(pending?.days ?? groupDays),
+		/** The repeat and the sittings it gains or loses, in words; null when they stay. */
+		sittingsChanged,
 		moved: movedLines,
 		info: rowsInfo,
 		fresh,
@@ -503,6 +598,7 @@ export function useEditState({
 			series: !!session.seriesId,
 			prep: !!session.prepForSessionId,
 			place: !!session.location,
+			addable,
 			upcoming: group.filter((s) => endOf(s) > now.getTime() && !s.completedAt).length,
 		},
 	};

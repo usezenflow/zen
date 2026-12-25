@@ -176,3 +176,129 @@ it("a repeat set by hand keeps its sittings in the list with a second task", asy
 	expect(await rowsOf("Nhảy dây")).toEqual(shown.map((s) => [+s.start, 30]));
 	await unmount();
 });
+
+it("sessions added to the plan keep the ones listed, stay through a later change, and are saved as shown", async () => {
+	const { result, unmount } = await renderHook(() => useCaptureSubmit({ tz: "Asia/Saigon", setTyping: () => {} }));
+	const run = async <X,>(go: () => Promise<X>) => {
+		let out: X | undefined;
+		await act(async () => {
+			const p = go();
+			await jest.advanceTimersByTimeAsync(1000);
+			out = await p;
+		});
+		return out;
+	};
+	const add = (words: string) => run(() => result.current.resend(result.current.sent.current.text + words, "typed"));
+	const starts = () => result.current.confirm!.slots.map((s) => +s.start);
+	await run(() => result.current.submit("viết luận sử 1 tiếng sáng mai"));
+	const first = starts();
+	expect(first).toHaveLength(1);
+
+	expect(await add(", them 1 buoi toi nay")).toBe("");
+	const { slots, item } = result.current.confirm!;
+	expect(slots).toHaveLength(2);
+	expect(starts()).toContain(first[0]);
+	expect(slots[0].start.getDate()).toBe(new Date().getDate());
+	expect(slots[0].start.getHours()).toBeGreaterThanOrEqual(18);
+	expect(item.durationMinutes).toBe(120);
+
+	const tonight = +slots[0].start;
+	expect(await add(", ở thư viện")).toBe("");
+	expect(result.current.confirm!.item.location).toBe("thư viện");
+	expect(starts()).toEqual([tonight, first[0]]);
+
+	expect(await add(", bớt 1 buổi sáng mai")).toBe("");
+	expect(starts()).toEqual([tonight]);
+	expect(await add(", bớt 1 buổi")).toBe("last");
+	expect(starts()).toEqual([tonight]);
+
+	// The whole line at once, as pasted or dictated.
+	await run(() => result.current.submit("viết luận địa 1 tiếng sáng mai, thêm 1 buổi tối nay"));
+	expect(result.current.review).toBeNull();
+	expect(starts()).toEqual([tonight, first[0]]);
+	expect(result.current.confirm!.item.title).toMatch(/địa$/);
+
+	const title = result.current.confirm!.item.title;
+	await act(async () => {
+		result.current.confirmOne();
+		await jest.advanceTimersByTimeAsync(2000);
+	});
+	expect(await rowsOf(title)).toEqual([[tonight, 60], [first[0], 60]]);
+	await unmount();
+});
+
+it("a repeat takes one more tonight; its other days stay", async () => {
+	const { result, unmount } = await renderHook(() => useCaptureSubmit({ tz: "Asia/Saigon", setTyping: () => {} }));
+	const run = async (text: string) => {
+		let out: string | unknown;
+		await act(async () => {
+			const p = result.current.confirm ? result.current.resend(text, "typed") : result.current.submit(text);
+			await jest.advanceTimersByTimeAsync(1000);
+			out = await p;
+		});
+		return out;
+	};
+	const line = "Chạy bộ mỗi ngày lúc 6:00 đến 6:30 trong 1 tuần";
+	await run(line);
+	const before = result.current.confirm!.slots.map((s) => +s.start);
+	expect(await run(`${line}, thêm 1 buổi 8h tối nay`)).toBe("");
+	const after = result.current.confirm!.slots.map((s) => +s.start);
+	expect(after).toHaveLength(before.length + 1);
+	expect(after.slice(1)).toEqual(before);
+	expect(format(after[0], "HH:mm")).toBe("20:00");
+	await unmount();
+});
+
+it("a new task's count is that many sessions, in the part and days said with it", async () => {
+	const { result, unmount } = await renderHook(() => useCaptureSubmit({ tz: "Asia/Saigon", setTyping: () => {} }));
+	// Tuesday 17/11: next week is 23–29/11, this weekend 21–22/11.
+	for (const [text, count, minutes, from, to, hour, days] of [
+		["học toán 3 buổi tối tuần sau", 3, 60, 23, 29, 18, 3],
+		["tuần sau học toán 3 buổi tối", 3, 60, 23, 29, 18, 3],
+		["học toán 3 buổi tối tuần sau, mỗi buổi 45 phút", 3, 45, 23, 29, 18, 3],
+		["học toán 3 buổi tối trước cn", 3, 60, 17, 22, 18, 3],
+		["học toán 2 buổi cuối tuần", 2, 60, 21, 22, 0, 2],
+		["study math 3 evenings next week", 3, 60, 23, 29, 18, 3],
+	] as const) {
+		await act(async () => {
+			const p = result.current.submit(text);
+			await jest.advanceTimersByTimeAsync(1000);
+			await p;
+		});
+		const slots = result.current.confirm?.slots ?? [];
+		expect([text, slots.length, new Set(slots.map((s) => s.start.getDate())).size]).toEqual([text, count, days]);
+		for (const s of slots) {
+			expect((+s.end - +s.start) / 60_000).toBe(minutes);
+			expect(s.start.getDate()).toBeGreaterThanOrEqual(from);
+			expect(s.start.getDate()).toBeLessThanOrEqual(to);
+			expect(s.start.getHours()).toBeGreaterThanOrEqual(hour);
+		}
+	}
+	await unmount();
+});
+
+it("a line with a count for each part is placed as one task a part", async () => {
+	const { result, unmount } = await renderHook(() => useCaptureSubmit({ tz: "Asia/Saigon", setTyping: () => {} }));
+	const run = async <X,>(go: () => Promise<X>) => {
+		let out: X | undefined;
+		await act(async () => {
+			const p = go();
+			await jest.advanceTimersByTimeAsync(1000);
+			out = await p;
+		});
+		return out;
+	};
+	for (const [text, want] of [["học toán 2 buổi sáng 1 buổi tối tuần sau", [1, 2]], ["học toán mỗi ngày 2 buổi trong 1 tuần", [6, 7]]] as const) {
+		await run(() => result.current.submit(text));
+		const { items } = result.current.review!;
+		const placed = (await run(() => result.current.peekBatch(items))) as { start: Date }[][];
+		expect([text, placed.map((slots) => slots.length).sort()]).toEqual([text, want]);
+		for (const slots of placed) expect(new Set(slots.map((s) => s.start.getHours() < 12)).size).toBe(1);
+		// At 10:00 this morning has no hour left: mornings start tomorrow, evenings tonight.
+		if (want[1] === 7) {
+			const days = placed.map((slots) => slots.map((s) => s.start.getDate())).sort((a, b) => a.length - b.length);
+			expect(days).toEqual([[18, 19, 20, 21, 22, 23], [17, 18, 19, 20, 21, 22, 23]]);
+		}
+	}
+	await unmount();
+});

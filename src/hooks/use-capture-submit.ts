@@ -1,5 +1,5 @@
 import { zonedDate, zonedNow, zonedWallClockToUtc } from "@/core";
-import { AGENT_TEXT_MAX, type EditFields, type CreateSessionInput, MAX_SITTINGS, type ReaderItem, type ReaderResult, type SessionPreview } from "@/shared";
+import { AGENT_TEXT_MAX, type EditFields, type CreateSessionInput, MAX_SITTINGS, type ReaderItem, type ReaderResult, type SessionPreview, type SittingsEdit } from "@/shared";
 import { isAxiosError } from "axios";
 import * as Haptics from "expo-haptics";
 import { type Href, useRouter } from "expo-router";
@@ -19,8 +19,11 @@ import { fallbackItem, nowWC, prepTaskOf, understoodOfItem } from "@/lib/extract
 import { deadlineOf, fixedStartOf, notBeforeOf, type Understood } from "@/lib/extract/placement";
 import { fallbackText } from "@/lib/fallback-toast";
 import { format, t, weekdayShort } from "@/lib/i18n";
+import { allPlaced, dropped, newSittings, nextDays } from "@/lib/home/sittings";
 import { reportError } from "@/lib/palette/errors";
 import type { SeriesWords } from "@/lib/series";
+import { unshort } from "@/zen/lib/nlu/reader/short";
+import { laterSittings, sittingsIn } from "@/zen/lib/nlu/reader/sittings";
 import { emptyState, medianMinutes, merge, type PaletteState, record, seed } from "@/lib/palette/history";
 import { buildItems, bulkInChunks, fixedTypeOf, type Line, sittingsOf } from "@/lib/palette/items";
 import { paletteDisk } from "@/lib/palette/palette-disk";
@@ -172,6 +175,10 @@ const slotsFromPreview = (preview: SessionPreview, tz: string, kept = new Set<nu
 			...(preview.early ? { early: true } : {}),
 		}))
 		.sort((a, b) => +a.start - +b.start);
+
+/** The local days the sittings are on, in order. */
+const daysIn = (slots: Slot[]) => [...new Set(slots.map((s) => format(s.start, "yyyy-MM-dd")))].sort();
+const minutesIn = (slots: Slot[]) => slots.reduce((n, s) => n + (+s.end - +s.start) / 60_000, 0);
 
 /** The first failed item's title and reason, else the plain line. */
 const whyNot = (results: BulkCreateItemResult[], items: BulkCreateItem[], extra?: { title: string; message: string }): string => {
@@ -422,9 +429,16 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 	/** The read of `body` and the preview of what it found; ends in the review, the confirm screen or a reason. */
 	const readAndPlace = async (body: string, via?: Via) => {
 		let res: ReaderResult;
+		// "viết luận sáng mai, thêm 1 buổi tối nay": the task is read first, then the sessions join it.
+		const cut = via === "ocr" ? undefined : laterSittings(body);
+		let more: SittingsEdit[] | undefined;
 		try {
+			if (cut) {
+				const { sittings, ...own } = await editText({ text: cut[1], source: via ?? "typed", ref: nowWC(zonedNow(tz)) });
+				if (!Object.keys(own).length) more = sittings;
+			}
 			res = await readText({
-				text: body,
+				text: cut && more ? cut[0] : body,
 				source: via ?? (body.includes("\n") || body.length > 140 ? "paste" : "typed"),
 				ref: nowWC(zonedNow(tz)),
 			});
@@ -474,12 +488,21 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			setConfirm(null);
 			return setOutcome("preview");
 		}
+		let plan: Plan = { item: items[0], slots, at: previewAt };
+		if (more && slots.length) {
+			const made = await resit(plan, more, daysIn(slots), zonedNow(tz)).catch((e) => {
+				toast({ title: t("Request failed"), description: reportError("add", e), variant: "destructive" });
+				return null;
+			});
+			if (typeof made === "string") toast({ title: made === "full" ? t("That time doesn't fit") : t("Didn't get that"), description: cut![1], variant: "warning" });
+			else if (made) plan = { ...made, at: previewAt };
+		}
 		setBusy(null);
-		setConfirm((c) => textPlan(c, { item: items[0], slots, at: previewAt }));
+		setConfirm((c) => textPlan(c, plan));
 	};
 
 	/** Previews the confirmed item as `make` changes it; the old plan stays until the new one has room. With `said` the text changes its own plan, else a control changes the one shown. */
-	const remake = async (make: (c: Plan, days: string[], now: Date) => Promise<ReaderItem | null | "unclear">, said?: { text: string; via?: Via }): Promise<EditMsg> => {
+	const remake = async (make: (c: Plan, days: string[], now: Date) => Promise<ReaderItem | Plan | null | EditMsg>, said?: { text: string; via?: Via }): Promise<EditMsg> => {
 		if (!confirm || busy || reading.current) return "";
 		if (offline) return "offline";
 		reading.current = true;
@@ -488,13 +511,19 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			await painted();
 			const at = new Date();
 			const from = said ? (confirm.byText ?? confirm) : confirm;
-			const days = [...new Set(from.slots.map((s) => format(s.start, "yyyy-MM-dd")))].sort();
-			const item = await make(from, days, zonedNow(tz));
-			if (item === "unclear") return "unclear";
-			if (!item) return "same";
-			const slots = await peek(item, [], [], at);
-			if (!slots.length) return "full";
-			const plan = { item, slots, at };
+			const days = daysIn(from.slots);
+			const made = await make(from, days, zonedNow(tz));
+			if (typeof made === "string") return made;
+			if (!made) return "same";
+			let plan: Plan;
+			if ("slots" in made) plan = { ...made, at };
+			else {
+				// Sessions the text added stay where they were put; the rest of the work is placed around them.
+				const kept = said && !made.rrule ? from.slots.filter((s) => s.held) : [];
+				const slots = await peek(made, minutesIn(kept) <= (made.durationMinutes ?? 0) ? kept : [], [], at);
+				if (!slots.length) return "full";
+				plan = { item: made, slots, at };
+			}
 			setConfirm((c) => c && (said ? textPlan(c, plan) : { ...plan, byText: c.byText ?? planOf(c) }));
 			if (said) sent.current = said;
 			return "";
@@ -507,13 +536,53 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			setBusy(null);
 		}
 	};
+	/** The draft with the sessions a line adds or drops: "thêm 1 buổi tối nay" leaves the ones listed where they are. */
+	const resit = async (c: Plan, edits: SittingsEdit[], days: string[], now: Date): Promise<Plan | EditMsg> => {
+		const { item } = c;
+		if (item.startsAt && !item.rrule) return "unclear"; // one fixed event has no list of sessions to join
+		const like = {
+			type: item.startsAt ? item.type : ("TASK" as const),
+			title: item.title,
+			note: item.note ?? null,
+			location: item.location ?? null,
+			reminderMinutes: item.reminderMinutes ?? [],
+			durationMinutes: item.sittingMinutes ?? minutesIn(c.slots.slice(0, 1)),
+			deadline: item.deadline ? zonedWallClockToUtc(new Date(item.deadline.replace(" ", "T")), tz).toISOString() : null,
+		};
+		const growth = item.rrule ? nextDays(days, days[0]) : undefined;
+		let slots = c.slots;
+		for (const e of edits) {
+			const named = slots.map((s, i) => ({ ...s, id: String(i) }));
+			if (e.drop) {
+				const ids = dropped(e, named, "0");
+				if (!ids.length) return "none";
+				slots = slots.filter((_, i) => !ids.includes(String(i))).map((s) => ({ ...s, held: true }));
+				if (!slots.length) return "last";
+				continue;
+			}
+			const probes = newSittings(e, like, named, now, tz, growth);
+			if (!probes?.length || slots.length + probes.length > MAX_SITTINGS) return "full";
+			const { items } = await previewSessionsBatch({ items: probes.map((p) => ({ ...p, taken: sittingsOf(slots, tz) }) as CreateSessionInput) });
+			if (!allPlaced(items)) return "full";
+			slots = [...slots, ...items.flatMap((x) => slotsFromPreview(x, tz)).map((s) => ({ ...s, held: true }))].sort((a, b) => +a.start - +b.start);
+		}
+		// A repeat keeps the length of one sitting, a task the length of them all.
+		return { item: item.rrule ? item : { ...item, durationMinutes: minutesIn(slots), inferred: item.inferred.filter((k) => k !== "durationMinutes") }, slots };
+	};
 	const edit = (line: string, said: { text: string; via?: Via }, via: "typed" | "voice") =>
 		remake(async (c, days, now) => {
+			const asked = sittingsIn(unshort(line))?.said;
+			// "thêm 2 buổi" on a repeat is its count; a repeat's rule can say that, not "thêm 1 buổi tối nay".
+			if (asked?.every((s) => !s.weak) && (!c.item.rrule || asked.some((s) => s.text || s.here || s.daily))) {
+				const { sittings, ...own } = await editText({ text: line, source: via, title: c.item.title, ref: nowWC(now) });
+				return sittings && !Object.keys(own).length ? resit(c, sittings, days, now) : "unclear";
+			}
 			const { words, days: picked } = wordsOf(line, c.item, days, now);
 			const read = words.rest ? await editText({ text: words.rest, source: via, title: c.item.title, ref: nowWC(now) }) : {};
 			// "và học lý 8h tối" names a second task: its time is not a change to the first. "buổi tối" and "muộn hơn" are all change.
 			if (words.rest && !read.shift) {
-				const { items } = await readText({ text: said.text.slice(0, -line.length) + words.rest, source: via, ref: nowWC(now) });
+				const before = said.text.slice(0, -line.length), task = laterSittings(before)?.[0];
+				const { items } = await readText({ text: (task ? `${task}, ` : before) + words.rest, source: via, ref: nowWC(now) });
 				const titles = new Set(items.map((i) => i.title.toLowerCase()));
 				if (titles.size > 1 && !(Object.keys(read).length && titles.has(words.rest.toLowerCase()))) return "unclear";
 			}

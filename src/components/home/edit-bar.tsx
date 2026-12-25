@@ -25,6 +25,8 @@ function lines(msg: Exclude<EditMsg, "">): { kind: Kind; icon: "warn" | "offline
 			return { kind: "exam", icon: "warn", title: t("That time doesn't fit"), body: t("Try another day") };
 		case "same":
 			return { kind: "task", icon: "warn", title: t("Nothing changes"), body: t("Try something else") };
+		case "none":
+			return { kind: "task", icon: "warn", title: t("No session then"), body: t("Try another day") };
 		case "last":
 			return { kind: "task", icon: "warn", title: t("Only 1 session left"), body: t("Keep the last one") };
 		case "offline":

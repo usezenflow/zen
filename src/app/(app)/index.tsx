@@ -28,7 +28,7 @@ import { StateBlock } from "@/components/ui/state-block";
 import { useToast } from "@/components/ui/toast";
 import { TopBar } from "@/components/ui/top-bar";
 import { useCalendarSessions } from "@/hooks/use-calendar-sessions";
-import { movedIds } from "@/hooks/use-edit-state";
+import { isNewSitting, movedIds } from "@/hooks/use-edit-state";
 import { useLanguage } from "@/hooks/use-language";
 import { useNow } from "@/hooks/use-now";
 import { useRemoveSessions } from "@/hooks/use-remove-sessions";
@@ -118,7 +118,9 @@ export default function HomeScreen() {
 	const { sessions, busy, failed, monthKey, reload } = useCalendarSessions({ monthDate, from, to, today, tz, offline });
 	const span = useSiblingSessions(today, sessions !== null);
 
-	const overlay = (list: Session[]) => (preview ? list.map((s) => preview.find((p) => p.id === s.id) ?? s) : list);
+	// Sessions the sheet is about to add are in no list yet.
+	const overlay = (list: Session[]) =>
+		preview ? [...list.map((s) => preview.find((p) => p.id === s.id) ?? s), ...preview.filter((p) => isNewSitting(p.id))] : list;
 	// A deleted row leaves at once; the server delete waits out the Undo.
 	const hidden = useHidden();
 	const shown = useMemo(() => filterHidden(overlay(sessions ?? [])), [sessions, preview, hidden]);
