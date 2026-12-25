@@ -1,5 +1,11 @@
 # zen
 
+## 27.1.7
+
+### Patch Changes
+
+- Widget: sự kiện cả ngày không còn bị đếm ngược như giờ bận, danh sách ghi “Tiếp theo” vì có cả việc ngày mai
+
 ## 27.1.6
 
 ### Patch Changes
