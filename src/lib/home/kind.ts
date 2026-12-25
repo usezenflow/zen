@@ -20,7 +20,7 @@ export const isDueMark = (s: Pick<Session, "type" | "deadline" | "scheduledStart
 	s.type === "ASSIGNMENT" && (!s.deadline || Date.parse(s.deadline) === Date.parse(s.scheduledStartTime ?? ""));
 
 export function kindLabel(k: Kind): string {
-	const labels: Record<Kind, string> = { lec: "Classes", asg: "Due", exam: "Exam", study: "Revise", task: "Personal task", dnd: "Busy", hol: "Day off", danger: "", plain: "" }; // the last two are badge looks, never a session
+	const labels: Record<Kind, string> = { lec: "Classes", asg: "Due", exam: "Exam", study: "Revise", task: "Personal task", dnd: "Busy", hol: "All day", danger: "", plain: "" }; // the last two are badge looks, never a session
 	return t(labels[k]);
 }
 

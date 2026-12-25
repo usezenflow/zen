@@ -216,7 +216,7 @@ export function HolidayRow({
 						{title}
 					</FadeTitle>
 					<Text className="text-[12px] font-bold" style={{ color: ink }}>
-						{t("Holiday")}
+						{t("All day")}
 					</Text>
 				</View>
 				<Text className="text-[14px] font-bold text-foreground/80" style={{ fontVariant: ["tabular-nums"] }}>

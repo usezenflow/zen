@@ -32,7 +32,7 @@ export const SESSION_TYPE_META: Record<SessionType, SessionTypeMeta> = {
   EXAM: meta("Exam", "EXAM"),
   LECTURE: meta("Lecture", "LECTURE"),
   DND: meta("Busy", "DND"),
-  HOLIDAY: meta("Holiday", "HOLIDAY"),
+  HOLIDAY: meta("All day", "HOLIDAY"),
 };
 
 /** Canonical display order for a set of session types — insertion order of

@@ -57,7 +57,7 @@ const DayCell = memo(function DayCell({
 		<Pressable
 			testID={`day.${key}`}
 			accessibilityRole="button"
-			accessibilityLabel={[formatTitle(d, "EEEE, d MMMM"), isToday && t("Today"), exam && t("Exam"), hol && t("Day off"), load > 0 && t("{count} items", { count: load })].filter(Boolean).join(", ")}
+			accessibilityLabel={[formatTitle(d, "EEEE, d MMMM"), isToday && t("Today"), exam && t("Exam"), hol && t("All day"), load > 0 && t("{count} items", { count: load })].filter(Boolean).join(", ")}
 			accessibilityState={{ selected: sel }}
 			onPress={() => onPick(new Date(ms))}
 			style={{
