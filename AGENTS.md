@@ -62,6 +62,7 @@ Skills in `.claude/skills`, agents in `.claude/agents`, the agent contract in `.
 | `review` | Gate, then one `zen-reviewer` per dimension in `review/rubric.md` |
 | `commit` | Focused Conventional Commits from explicit paths |
 | `pr` | Open a PR with `gh`, after asking |
+| `release` | Class the change, write the changelog entry, bump the version |
 | `docs` | Write or tighten docs and ADRs |
 | `copy` | App strings in EN and VI, and prose without machine tells |
 | `humanizer` | Rewrite prose that still sounds generated |
