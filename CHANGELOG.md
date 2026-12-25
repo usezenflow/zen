@@ -5,6 +5,9 @@
 ### Patch Changes
 
 - Widget: sự kiện cả ngày không còn bị đếm ngược như giờ bận, danh sách ghi “Tiếp theo” vì có cả việc ngày mai
+- Sửa việc: “thêm 1 buổi tối nay” thêm một buổi mới, việc cũ giữ nguyên giờ. “bớt 1 buổi t6” bỏ buổi hôm đó
+- Thêm việc hiểu số buổi: “học toán 3 buổi tối tuần sau” xếp đủ 3 tối, “2 buổi sáng 1 buổi tối” hay “mỗi ngày 2 buổi” cũng được
+- “3 buổi tuần này” và “2 buổi t3 t5” không còn bị nhân lên thành quá nhiều giờ
 
 ## 27.1.6
 
