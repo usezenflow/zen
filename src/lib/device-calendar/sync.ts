@@ -15,6 +15,8 @@ export interface CalendarAdapter {
 	 * is gone; undefined when it could not be read this time.
 	 */
 	readEvent(eventId: string): Promise<PhoneTimes | null | undefined>;
+	/** The events of one Zenflow calendar. Rejects when the calendar is gone. */
+	listEvents(calendarId: string, from: Date, to: Date): Promise<{ id: string; title: string; startMs: number }[]>;
 	/** Rejects when the event no longer exists. */
 	updateEvent(eventId: string, spec: DeviceEventSpec): Promise<void>;
 	deleteEvent(eventId: string): Promise<void>;
@@ -46,6 +48,42 @@ export interface SyncResult {
 	failed: number;
 }
 
+/** The links without those of `kind`: its calendar was deleted on the phone, and its events with it. */
+export function withoutKind(links: DeviceLinks, kind: CalendarKind): DeviceLinks {
+	return Object.fromEntries(Object.entries(links).filter(([, link]) => (link.kind ?? "TASK") !== kind));
+}
+
+/**
+ * What the phone holds for the linked `sessions`, by event id. An event is null only when its calendar is there without it:
+ * the phone may give an event a new id, which the returned links follow.
+ */
+export async function readPhone(
+	adapter: CalendarAdapter,
+	calendarIds: DeviceCalendarState["calendarIds"],
+	links: DeviceLinks,
+	sessions: Map<string, Session>,
+	window: Pick<PlanContext, "from" | "to">,
+): Promise<{ phone: Record<string, PhoneTimes | null | undefined>; links: DeviceLinks }> {
+	const next = { ...links };
+	const entries = Object.entries(links).filter(([key]) => sessions.has(key));
+	const times = await Promise.all(entries.map(([, link]) => adapter.readEvent(link.eventId)));
+	const phone = Object.fromEntries(entries.map(([, link], index) => [link.eventId, times[index]]));
+	const linked = new Set(Object.values(links).map((link) => link.eventId));
+	for (const [key, link] of entries) {
+		const calendarId = calendarIds[link.kind ?? "TASK"];
+		if (phone[link.eventId] !== null || !calendarId) continue;
+		const events = await adapter.listEvents(calendarId, window.from, window.to).catch(() => null);
+		const title = sessions.get(key)?.title;
+		const eventId = events?.find((e) => e.id === link.eventId || (!linked.has(e.id) && (e.startMs === link.startMs || e.title === title)))?.id;
+		if (events && !eventId) continue;
+		phone[link.eventId] = undefined;
+		if (!eventId) continue;
+		linked.add(eventId);
+		next[key] = { ...link, eventId };
+	}
+	return { phone, links: next };
+}
+
 /** Makes the phone's Zenflow calendars match `sessions`; one failed event does not stop the rest. */
 export async function syncDeviceCalendar(
 	adapter: CalendarAdapter,
@@ -57,14 +95,11 @@ export async function syncDeviceCalendar(
 	onCreate?: (links: DeviceLinks) => void,
 ): Promise<SyncResult> {
 	const calendarIds: Record<CalendarKind, string> = { TASK: "", EXAM: "", ASSIGNMENT: "", LECTURE: "", DND: "" };
-	const links: DeviceLinks = { ...state.links };
+	let links: DeviceLinks = { ...state.links };
 	for (const kind of CALENDAR_KINDS) {
 		const before = state.calendarIds[kind];
 		calendarIds[kind] = await adapter.ensureCalendar(kind, before);
-		// A new calendar id means the old one was deleted on the phone, and its events with it.
-		if (before && before !== calendarIds[kind]) {
-			for (const [key, link] of Object.entries(links)) if ((link.kind ?? "TASK") === kind) delete links[key];
-		}
+		if (before && before !== calendarIds[kind]) links = withoutKind(links, kind);
 	}
 	const specs = buildSpecs(sessions, ctx);
 	// Exams and assignments used to share the task calendar: move them to their own.

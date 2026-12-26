@@ -6,8 +6,15 @@ import { withTimeout } from "@/lib/with-timeout";
 import { CALENDAR_KINDS, type CalendarKind, type DeviceEventSpec } from "./plan";
 import type { CalendarAdapter } from "./sync";
 
-/** The phone says "not found" for an event that was deleted; anything else is a read that failed. */
-const GONE = /not found|does not exist|no such/i;
+/** The event, or null when it was deleted: iOS rejects with a code, Android answers null, which expo's wrapper turns into a TypeError. */
+async function getEvent(eventId: string): Promise<Calendar.ExpoCalendarEvent | null> {
+	try {
+		return await Calendar.ExpoCalendarEvent.get(eventId);
+	} catch (error) {
+		if (error instanceof TypeError || (error as { code?: unknown } | null)?.code === "ERR_EVENT_NOT_FOUND") return null;
+		throw error;
+	}
+}
 
 /** The phone colours a calendar, so each type gets its own. Colours are the session tones. */
 const tone = (kind: CalendarKind) => SESSION_TONES[SESSION_TYPE_TONE[kind]].base.light;
@@ -87,7 +94,8 @@ export const expoCalendarAdapter: CalendarAdapter = {
 
 	async readEvent(eventId) {
 		try {
-			const event = await Calendar.ExpoCalendarEvent.get(eventId);
+			const event = await getEvent(eventId);
+			if (!event) return null;
 			const alarms = (event.alarms ?? []).flatMap((alarm) =>
 				typeof alarm.relativeOffset === "number" ? [Math.max(0, Math.round(-alarm.relativeOffset))] : [],
 			);
@@ -96,11 +104,15 @@ export const expoCalendarAdapter: CalendarAdapter = {
 				endMs: new Date(event.endDate).getTime(),
 				alarms: [...new Set(alarms)].sort((a, b) => b - a),
 			};
-		} catch (error) {
-			// Only a deleted event is rewritten; a read that failed is left alone this time.
-			// shortcut: relies on the platform's "not found" wording, check it on both OSes.
-			return GONE.test(String((error as Error)?.message ?? "")) ? null : undefined;
+		} catch {
+			return undefined;
 		}
+	},
+
+	async listEvents(calendarId, from, to) {
+		const calendar = await Calendar.ExpoCalendar.get(calendarId);
+		const events = await calendar.listEvents(from, to);
+		return events.map((event) => ({ id: event.id, title: event.title, startMs: new Date(event.startDate).getTime() }));
 	},
 
 	async updateEvent(eventId, spec) {

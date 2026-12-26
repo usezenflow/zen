@@ -4,15 +4,15 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 import { create } from "zustand";
 import { setCalendarTarget, syncDeviceEvents } from "@/api/device-calendar";
-import { listSessions, updateSession } from "@/api/tasks";
+import { listSessions, removeSession, updateSession } from "@/api/tasks";
 import { useUserStore } from "@/hooks/use-user-store";
 import { useConnectivity } from "@/lib/connectivity";
 import { debugLog } from "@/lib/debug-log";
 import { expoCalendarAdapter } from "@/lib/device-calendar/expo-adapter";
 import { mapPhoneEvents } from "@/lib/device-calendar/import";
-import { type PhoneTimes, reviewDeviceEvents } from "@/lib/device-calendar/moves";
+import { reviewDeviceEvents } from "@/lib/device-calendar/moves";
 import { CALENDAR_KINDS, type DeviceLinks, listRanges, type PlanContext } from "@/lib/device-calendar/plan";
-import { type DeviceCalendarState, EMPTY_STATE, removeDeviceCalendar, syncDeviceCalendar } from "@/lib/device-calendar/sync";
+import { type DeviceCalendarState, EMPTY_STATE, readPhone, removeDeviceCalendar, syncDeviceCalendar, withoutKind } from "@/lib/device-calendar/sync";
 import { deviceCalendarStore } from "@/lib/device-calendar-store";
 import { locale, t } from "@/lib/i18n";
 import { notifySessionsMutated, subscribeToSessionMutations } from "@/lib/session-cache";
@@ -61,18 +61,19 @@ export async function fetchWindow(now: Date): Promise<Session[]> {
 }
 
 /**
- * Applies phone edits before the push: a moved task is a MOVE the server records; everything else the phone changed is rewritten.
+ * Applies phone edits before the push: a moved task is a MOVE the server records, a deleted busy block is deleted; everything else the phone changed is rewritten.
  * Returns the links to keep and the window again when the server took a change.
  */
-async function pullPhoneEdits(links: DeviceLinks, sessions: Session[], now: Date): Promise<{ links: DeviceLinks; sessions: Session[] }> {
-	const next: DeviceLinks = { ...links };
-	const entries = Object.values(links);
-	const times = await Promise.all(entries.map((link) => expoCalendarAdapter.readEvent(link.eventId)));
-	const phone: Record<string, PhoneTimes | null | undefined> = {};
-	entries.forEach((link, index) => {
-		phone[link.eventId] = times[index];
-	});
-	const review = reviewDeviceEvents(links, phone, new Map(sessions.map((session) => [session.id, session])));
+async function pullPhoneEdits(
+	calendarIds: DeviceCalendarState["calendarIds"],
+	links: DeviceLinks,
+	sessions: Session[],
+	ctx: PlanContext,
+	now: Date,
+): Promise<{ links: DeviceLinks; sessions: Session[] }> {
+	const byId = new Map(sessions.map((session) => [session.id, session]));
+	const { phone, links: next } = await readPhone(expoCalendarAdapter, calendarIds, links, byId, ctx);
+	const review = reviewDeviceEvents(links, phone, byId);
 	for (const key of review.restore) next[key] = { ...next[key], hash: "" };
 	let moved = false;
 	for (const move of review.moves) {
@@ -93,6 +94,15 @@ async function pullPhoneEdits(links: DeviceLinks, sessions: Session[], now: Date
 			moved = true;
 		} catch {
 			next[reminder.key] = { ...next[reminder.key], hash: "" };
+		}
+	}
+	for (const key of review.removed) {
+		try {
+			await removeSession(key);
+			moved = true;
+		} catch {
+			// Still in Zenflow, so back on the phone.
+			next[key] = { ...next[key], hash: "" };
 		}
 	}
 	return { links: next, sessions: moved ? await fetchWindow(now) : sessions };
@@ -176,11 +186,14 @@ export const useDeviceCalendar = create<Store>((set, get) => {
 				// Saves each calendar id as soon as it exists: a later failure must not orphan it, or the next sync creates another.
 				const calendarIds = { ...before.calendarIds };
 				for (const kind of CALENDAR_KINDS) {
-					calendarIds[kind] = await expoCalendarAdapter.ensureCalendar(kind, calendarIds[kind]);
-					persist({ ...get().state, calendarIds: { ...calendarIds } });
+					const had = calendarIds[kind];
+					calendarIds[kind] = await expoCalendarAdapter.ensureCalendar(kind, had);
+					// Links into a lost calendar go in the same write as its new id, or the next sync takes its events for deleted ones.
+					const links = had && had !== calendarIds[kind] ? withoutKind(get().state.links, kind) : get().state.links;
+					persist({ ...get().state, calendarIds: { ...calendarIds }, links });
 				}
 				const sessions = await fetchWindow(now);
-				const pulled = await pullPhoneEdits(before.links, sessions, now);
+				const pulled = await pullPhoneEdits(calendarIds, get().state.links, sessions, ctx, now);
 				// Pull phone edits on Zenflow events before importing other calendars, so conflict moves are not pulled back as user edits.
 				const otherEvents = await expoCalendarAdapter.listOtherEvents(
 					Object.values(calendarIds).filter((id): id is string => !!id),
