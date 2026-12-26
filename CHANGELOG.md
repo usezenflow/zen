@@ -1,5 +1,11 @@
 # zen
 
+## 27.1.8
+
+### Patch Changes
+
+- Thêm việc: chạm vào một buổi rồi gõ “sáng” thì buổi đó dời sang sáng, không còn bị tách thành 2 buổi
+
 ## 27.1.7
 
 ### Patch Changes

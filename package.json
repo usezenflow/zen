@@ -1,6 +1,6 @@
 {
   "name": "zen",
-  "version": "27.1.7",
+  "version": "27.1.8",
   "main": "index.ts",
   "dependencies": {
     "@bacons/text-decoder": "^0.0.0",
