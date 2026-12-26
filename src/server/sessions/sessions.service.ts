@@ -218,6 +218,9 @@ const same = (a: unknown, b: unknown) =>
   JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const sameSlot = (a: Slot, b: Slot) =>
   a.startMs === b.startMs && a.durationMinutes === b.durationMinutes;
+/** A stated length the placer could not fill in full: the work would be dropped, so no room. A guessed one may be cut. */
+const shortOf = (p: { item: CreateSessionDto; slots: Slot[] }) =>
+  !p.item.durationGuessed && minutesOf(p.slots) < p.item.durationMinutes;
 
 /** Completion closes 23:59 on the day after the session ends, in the user's timezone. */
 function assertNotClosed(row: SessionRow, tz: string, now: Date): void {
@@ -498,7 +501,7 @@ export class SessionsService {
       }[] = [];
       let flags = {};
       for (const { item, id, held, slots, change } of placed) {
-        if (!slots.length)
+        if (!slots.length || shortOf({ item, slots }))
           throw new ConflictException("No free time before the deadline");
         flags = { ...flags, ...flagsOf(change) };
         const titles =
@@ -634,6 +637,8 @@ export class SessionsService {
       slotsOfBody(dto.taken),
       snapshot,
     );
+    // No room for the whole task: say so, as create refuses it.
+    if (placed.some((p) => shortOf(p))) return { slots: [] };
     const slots: SessionPreview["slots"] = [];
     const added: Session[] = [];
     let flags = {};
@@ -1400,6 +1405,7 @@ export class SessionsService {
             start: startOf(row),
             durationMinutes: row.durationMinutes,
             type: row.type,
+            detached: row.detached,
           },
           after: { start: startMs, durationMinutes, type: row.type },
         }),

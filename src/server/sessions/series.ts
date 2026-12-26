@@ -78,7 +78,8 @@ export function seriesChanges(
     (patch.scope === "one" ||
       r.id === patch.alsoId ||
       // zen: a sitting already begun is history, done or not, unless the edit was made on it
-      (!r.detached && (startOf(r) > now.getTime() || r.id === from.id)));
+      r.id === from.id ||
+      (!r.detached && startOf(r) > now.getTime()));
 
   const { drop, add } =
     patch.scope === "following" && ruled
@@ -107,9 +108,11 @@ export function seriesChanges(
   const edits: SeriesEdit[] = [];
   for (const r of rows) {
     if (removed.has(r) || !inScope(r) || !editable(r)) continue;
-    const startMs = patch.startTime
+    const moved = patch.startTime
       ? minutesToUtc(day(r), clockMinutes(patch.startTime), tz).getTime()
       : startOf(r);
+    // zen: a new clock never puts a sitting at or before now; a one-scope edit keeps its explicit clock
+    const startMs = moved <= now.getTime() && patch.scope !== "one" ? startOf(r) : moved;
     const durationMinutes = patch.durationMinutes ?? r.durationMinutes;
     if (startMs !== startOf(r) || durationMinutes !== r.durationMinutes)
       edits.push({ row: r, startMs, durationMinutes });

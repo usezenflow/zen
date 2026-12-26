@@ -156,7 +156,13 @@ export interface PlanResult {
 }
 
 /** A row's start and length as an event records them. */
-type Snap = { start: number; durationMinutes: number; type: Session["type"] };
+type Snap = {
+  start: number;
+  durationMinutes: number;
+  type: Session["type"];
+  /** Set when an edit changes it, so undo can put it back. */
+  detached?: boolean;
+};
 
 /** The placer cannot answer (unset, unreachable, or switched off). Nothing is written. */
 const degraded = () =>
@@ -184,6 +190,7 @@ export function planEvent(args: {
           scheduledStartTime: iso(before.start).toISOString(),
           durationMinutes: before.durationMinutes,
           type: before.type,
+          ...(before.detached !== undefined && { detached: before.detached }),
         }
       : undefined,
     newSnapshot: after
@@ -832,10 +839,23 @@ export class SchedulerService {
       const old = e.oldSnapshot as {
         scheduledStartTime: string;
         durationMinutes: number;
+        detached?: boolean;
       } | null;
-      // A sitting that has started stays as it is.
+      const put = e.newSnapshot as {
+        scheduledStartTime?: string;
+        durationMinutes?: number;
+        deleted?: boolean;
+      } | null;
+      // A sitting that began before now stays as it is; one that starts this minute still goes back.
       const started = old ? Date.parse(old.scheduledStartTime) : startMs(row);
-      if (started <= ms(now)) continue;
+      if (started < ms(now)) continue;
+      // Only a row still where this plan put it is reverted; a later change to it stays.
+      const still = put?.deleted
+        ? row.deleted
+        : !row.deleted &&
+          startMs(row) === Date.parse(put?.scheduledStartTime ?? "") &&
+          row.durationMinutes === put?.durationMinutes;
+      if (!still) continue;
       writes.push(
         old
           ? this.prisma.session.updateMany({
@@ -845,6 +865,7 @@ export class SchedulerService {
                 scheduledStartTime: new Date(old.scheduledStartTime),
                 durationMinutes: old.durationMinutes,
                 proposedStartTime: new Date(old.scheduledStartTime),
+                ...(old.detached !== undefined && { detached: old.detached }),
               },
             })
           : this.prisma.session.updateMany({

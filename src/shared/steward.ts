@@ -233,7 +233,8 @@ export function seriesDayChanges(
       }
   if (p.count !== undefined && kept > p.count) {
     const over = [...days.filter((d) => !drop.has(d)), ...add].sort().slice(p.count);
-    for (const d of over) if (days.includes(d)) drop.add(d);
+    // Days before `from` are never changed here, so the server keeps them too.
+    for (const d of over) if (days.includes(d) && d >= from) drop.add(d);
     return { drop, add: add.filter((d) => !over.includes(d)) };
   }
   return { drop, add };
