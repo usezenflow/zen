@@ -1,5 +1,5 @@
 // The reader's contract: `POST /nlu/read` turns text into items. Times are wall clock in the user's zone.
-import type { Clock, SessionWindow } from "./task";
+import type { Clock, SessionType, SessionWindow } from "./task";
 
 export type ReaderItemType = "TASK" | "ASSIGNMENT" | "EXAM" | "LECTURE" | "DND";
 export type ReaderWindow = SessionWindow;
@@ -51,6 +51,8 @@ export interface ReaderItem {
   rrule?: string;
   /** EXAM only. With no `startsAt`, the item is prep only and its day is `days[0]`. */
   prep?: ReaderPrep;
+  /** zen: the saved event the words name, which this task prepares for. `startsAt` is an ISO instant. */
+  prepFor?: { id: string; title: string; type: SessionType; startsAt: string };
   /** Rows of one recurring task share a key: one plan on the server. */
   planKey?: string;
   confidence: number;
@@ -162,8 +164,9 @@ export interface EditFields {
   /** Clock bounds, minutes of the day. */
   after?: number;
   before?: number;
+  /** zen: `[]` clears them: "bỏ tối". */
   windows?: ReaderWindow[];
-  /** "YYYY-MM-DD HH:mm". */
+  /** "YYYY-MM-DD HH:mm". zen: `""` clears it: "bỏ hạn". */
   deadline?: string;
   /** "Extend by 2 days". */
   deadlineDays?: number;

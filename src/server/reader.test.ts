@@ -152,8 +152,174 @@ it.each<[string, object]>([
   ["gia hạn thêm 2 ngày", { deadlineDays: 2 }],
   ["nhắc trước 1 tiếng và 10 phút", { reminders: [60, 10] }],
   ["ở thư viện", { location: "thư viện" }],
-  ["ghi chú họp 3h chiều", {}],
+  ["ghi chú họp 3h chiều", { note: "<p>họp 3h chiều</p>" }],
   ["hôm qua", {}],
   ["họp nhóm", {}],
   ["", {}],
 ])("edit line %s", (text, want) => expect(editFields({ text, ref: at, source: "typed" })).toEqual(want));
+
+// The brief's edit lines, read from Tue 17/11/2026 10:00: "t5" is Thu 19/11.
+const tue = refOf(Date.UTC(2026, 10, 17, 3));
+const TODAY = "2026-11-17", TOMORROW = "2026-11-18", THU = "2026-11-19";
+it.each<[string, object]>([
+  // a clock of three or four digits, and a length that looks like one
+  ["930", { time: 570 }],
+  ["1930", { time: 1170 }],
+  ["0730", { time: 450 }],
+  ["90", { len: 90 }],
+  ["45", { len: 45 }],
+  ["120", { len: 120 }],
+  ["100", { len: 100 }],
+  ["150", { len: 150 }],
+  ["180", { len: 180 }],
+  ["200", { len: 200 }],
+  ["240", { len: 240 }],
+  // a comparison is a change of length
+  ["ngắn hơn 15p", { by: -15 }],
+  ["ngắn hơn 15 phút", { by: -15 }],
+  ["shorter by 15 min", { by: -15 }],
+  ["dài hơn 15p", { by: 15 }],
+  ["longer by 15 min", { by: 15 }],
+  ["dài hơn", { by: 30 }],
+  ["lâu hơn", { by: 30 }],
+  ["longer", { by: 30 }],
+  ["ngắn hơn", { by: -30 }],
+  ["shorter", { by: -30 }],
+  // "in 2 hours" is a clock two hours on, not a length
+  ["in 2 hours", { range: { from: TODAY }, time: 720 }],
+  ["2 tiếng nữa", { range: { from: TODAY }, time: 720 }],
+  // clearing parts of the day and the deadline
+  ["bỏ tối", { windows: [] }],
+  ["bỏ buổi tối", { windows: [] }],
+  ["không buổi tối", { windows: [] }],
+  ["no evening", { windows: [] }],
+  ["bỏ hạn", { deadline: "" }],
+  ["xóa hạn", { deadline: "" }],
+  ["không hạn", { deadline: "" }],
+  ["no deadline", { deadline: "" }],
+  ["remove deadline", { deadline: "" }],
+  // a rename, but only when the words after it name no field
+  ["đổi thành ôn lý", { title: "ôn lý" }],
+  ["sửa thành ôn lý", { title: "ôn lý" }],
+  ["đổi tên thành ôn lý", { title: "ôn lý" }],
+  ["rename to physics", { title: "physics" }],
+  ["đổi thành 8h", { time: 480 }],
+  ["đổi thành tối", { windows: ["NIGHT"] }],
+  ["đổi thành t6", { range: { from: "2026-11-20" } }],
+  ["đổi thành 90 phút", { len: 90 }],
+  // a clock beside words that name another task is not a move
+  ["học lý 8h tối", {}],
+  ["họp 8h tối", {}],
+  ["lúc 8h tối", { time: 1200 }],
+  ["dời sang 8h tối", { time: 1200 }],
+  ["8h tối ở B1", { time: 1200, location: "B1" }],
+  ["bắt đầu 10h", { time: 600 }],
+  ["bắt đầu lúc 10h", { time: 600 }],
+  ["thôi 10h", { time: 600 }],
+  ["khoan, 10h", { time: 600 }],
+  ["à không, 10h", { time: 600 }],
+  // two days each with its own clock
+  ["t2 19h, t4 20h", {}],
+  // a move from one weekday to another lands on the second
+  ["đổi t4 thành t5", { range: { from: THU } }],
+  ["đổi t4 sang t5", { range: { from: THU } }],
+  ["chuyển t4 sang t5", { range: { from: THU } }],
+  ["dời thứ 4 sang thứ 5", { range: { from: THU } }],
+  ["move wed to thu", { range: { from: THU } }],
+  // "sang" is a move here, not "sáng": no part of the day
+  ["chuyển sang t3 t5", { days: [TODAY, THU] }],
+  ["dời sang mai", { range: { from: TOMORROW } }],
+  ["tất cả dời sang mai", { range: { from: TOMORROW } }],
+  ["chuyển sang tuần sau", { range: { from: "2026-11-23", to: "2026-11-29" } }],
+  // parts of the day
+  ["sáng sớm", { windows: ["EARLY_MORNING"] }],
+  ["tối nay", { range: { from: TODAY }, windows: ["NIGHT"] }],
+  ["tonight", { range: { from: TODAY }, windows: ["NIGHT"] }],
+  ["chiều mai", { range: { from: TOMORROW }, windows: ["AFTERNOON"] }],
+  ["trưa mai", { range: { from: TOMORROW }, windows: ["NOON"] }],
+  ["noon tomorrow", { range: { from: TOMORROW }, windows: ["NOON"] }],
+  ["tomorrow morning", { range: { from: TOMORROW }, windows: ["MORNING"] }],
+  ["noon", { windows: ["NOON"] }],
+  ["sau 17h", { after: 1020 }],
+  ["trước 9h", { before: 540 }],
+  // a skip never moves the item to that day
+  ["nghỉ tết", {}],
+  ["nghỉ hôm nay", {}],
+  ["skip dec 25", {}],
+  ["nghỉ 25/12", {}],
+  // up to a day: a range from today, not one day
+  ["until dec 5", { range: { from: TODAY, to: "2026-12-05" } }],
+  ["đến 25/12", { range: { from: TODAY, to: "2026-12-25" } }],
+  ["until december 20", { range: { from: TODAY, to: "2026-12-20" } }],
+  // a move by words only
+  ["move to friday", { range: { from: "2026-11-20" } }],
+  ["make it 1 hour", { len: 60 }],
+  ["push 30 min", { shift: { minutes: 30 } }],
+  ["change to 7pm", { time: 1140 }],
+  ["switch to tomorrow", { range: { from: TOMORROW } }],
+  // urgency and cancelling are not edits
+  ["khẩn cấp", {}],
+  ["quan trọng", {}],
+  ["urgent", {}],
+  ["hủy", {}],
+  ["cancel this one", {}],
+  // where, as a whole line
+  ["ở nhà", { location: "nhà" }],
+  ["ở trường", { location: "trường" }],
+  ["at home", { location: "home" }],
+  ["online", { location: "online" }],
+  ["qua zoom", { location: "zoom" }],
+  ["ở B1", { location: "B1" }],
+  // a move verb with nothing after it is no edit
+  ["chuyển sang", {}],
+  // "sang" is "to" before a week or "mốt", not "sáng"
+  ["sang tuần sau", { range: { from: "2026-11-23", to: "2026-11-29" } }],
+  ["sang mốt", { range: { from: "2026-11-19" } }],
+])("tue edit line %s", (text, want) => expect(editFields({ text, ref: tue, source: "typed" })).toEqual(want));
+
+it.each<[string, object]>([
+  ["ghi chú mang laptop", { note: "<p>mang laptop</p>" }],
+  ["note: mang laptop", { note: "<p>mang laptop</p>" }],
+  ["note bring laptop", { note: "<p>bring laptop</p>" }],
+  ["thêm ghi chú mang laptop", { note: "<p>mang laptop</p>" }],
+  ["ghi chú mang laptop, 8h tối", { note: "<p>mang laptop, 8h tối</p>" }],
+  ["Ghi chú Mang Laptop", { note: "<p>Mang Laptop</p>" }],
+  ["ghi chú a<b & c", { note: "<p>a&lt;b &amp; c</p>" }],
+  ["xóa ghi chú", { note: "" }],
+  ["bỏ ghi chú", { note: "" }],
+])("note line %s", (text, want) => expect(editFields({ text, ref: tue, source: "typed" })).toEqual(want));
+
+it("a note is appended after the current note with thêm ghi chú and replaces it otherwise", () => {
+  const note = "<p>cũ</p>";
+  expect(editFields({ text: "thêm ghi chú mang laptop", note, ref: tue, source: "typed" })).toEqual({ note: "<p>cũ</p><p>mang laptop</p>" });
+  expect(editFields({ text: "ghi chú mang laptop", note, ref: tue, source: "typed" })).toEqual({ note: "<p>mang laptop</p>" });
+});
+
+it("the edit route reads a non-string text as empty and a malformed ref as now", async () => {
+  const s = await Server.open(memoryStorage(), [readerRoutes]);
+  const edit = async (body: object) => (await s.handle({ method: "POST", path: "/api/v1/nlu/edit", body })).data as { data: object };
+  expect(await edit({ text: { x: 1 }, source: "typed" })).toMatchObject({ data: {} });
+  expect(await edit({ text: "lùi 30 phút", source: "typed", ref: "bad" })).toMatchObject({ data: { shift: { minutes: 30 } } });
+  expect(await edit({ text: 42, source: "typed", ref: { y: "x" } })).toMatchObject({ data: {} });
+});
+
+it.each([
+  ["đổi sang 30/2", {}],
+  ["hạn 31/11", {}],
+  ["đổi sang 1/12 0h30", { range: { from: "2026-12-01" }, time: 30 }],
+  ["sau 30p", { shift: { minutes: 30 } }],
+  ["1h30 sau", { shift: { minutes: 90 } }],
+  ["sau 20h", { after: 1200 }],
+  ["2 tuần nữa", { range: { from: "2026-12-01" } }],
+])("a saved item's line: %s", (text, fields) => {
+  expect(editFields({ text, ref: refOf(Date.UTC(2026, 10, 17, 3)), source: "typed" })).toEqual(fields);
+});
+
+it.each(["'", "’", "′"])("%s in an edit line is minutes", (q) => {
+  const read = (text: string) => editFields({ text, ref: refOf(Date.UTC(2026, 10, 17, 3)), source: "typed" });
+  expect(read(`5${q}`)).toEqual({ len: 5 });
+  expect(read(`thêm 15${q}`)).toEqual({ by: 15 });
+  expect(read(`lùi 30${q}`)).toEqual({ shift: { minutes: 30 } });
+  expect(read(`nhắc trước 1 tiếng và 10${q}`)).toEqual({ reminders: [60, 10] });
+  expect(read(`8h 45${q}`)).toEqual({ time: 480, len: 45 });
+});

@@ -5,6 +5,7 @@ import Animated from "react-native-reanimated";
 import { T } from "@/components/home/t";
 import { UiIcon } from "@/components/Icons";
 import { Glass } from "@/components/ui/glass";
+import { t } from "@/lib/i18n";
 import { LEAVE, REFLOW } from "@/lib/motion";
 import { tint, token } from "@/lib/palette/theme";
 import { useColorScheme } from "@/lib/useColorScheme";
@@ -118,8 +119,22 @@ export function Times({
 	);
 }
 
-/** Round done control: a 48pt target around a 28pt ring, mint when on, dashed with a lock when `closed` (mockups `.check`, `.check.shut`). */
-export function Check({ on, closed = false, onPress, label, testID }: { on: boolean; closed?: boolean; onPress: () => void; label: string; testID?: string }) {
+/** Round done control: a 48pt target around a 28pt ring, mint when on, dashed with a lock when `closed` (mockups `.check`, `.check.shut`). `onDelete` adds Delete as a screen reader action, for a row swiped away with no button of its own. */
+export function Check({
+	on,
+	closed = false,
+	onPress,
+	onDelete,
+	label,
+	testID,
+}: {
+	on: boolean;
+	closed?: boolean;
+	onPress: () => void;
+	onDelete?: () => void;
+	label: string;
+	testID?: string;
+}) {
 	const dark = useColorScheme().isDarkColorScheme;
 	const ui = UI[dark ? "dark" : "light"];
 	const ring = tint(ui.foreground, 0.5);
@@ -129,6 +144,8 @@ export function Check({ on, closed = false, onPress, label, testID }: { on: bool
 			accessibilityRole="checkbox"
 			accessibilityLabel={label}
 			accessibilityState={{ checked: on }}
+			accessibilityActions={onDelete ? [{ name: "delete", label: t("Delete") }] : undefined}
+			onAccessibilityAction={(e) => e.nativeEvent.actionName === "delete" && onDelete?.()}
 			onPress={onPress}
 			style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}
 		>

@@ -51,7 +51,7 @@ export function changesOf(before: Session, after: Session, tz: string, today: st
 	const out: Change[] = [];
 	if (before.scheduledStartTime !== after.scheduledStartTime || before.durationMinutes !== after.durationMinutes)
 		out.push({ field: "when", now: whenText(after, tz, today), was: whenText(before, tz, today) || null });
-	if (before.deadline !== after.deadline && after.deadline) out.push({ field: "due", now: dueText(after, tz) ?? "", was: dueText(before, tz) });
+	if ((before.deadline ?? null) !== (after.deadline ?? null)) out.push({ field: "due", now: dueText(after, tz) ?? t("Deadline removed"), was: dueText(before, tz) });
 	if (before.title !== after.title) out.push({ field: "title", now: after.title, was: before.title });
 	if ((before.location ?? null) !== (after.location ?? null)) out.push({ field: "place", now: after.location ?? t("Place removed"), was: before.location ?? null });
 	if ((before.note ?? null) !== (after.note ?? null)) out.push({ field: "note", now: after.note ? t("Note updated") : t("Note removed"), was: null });
@@ -70,7 +70,7 @@ export function saidOf(before: Session, after: Session, tz: string): string[] {
 	}
 	const diff = after.durationMinutes - before.durationMinutes;
 	if (diff) out.push(diff > 0 ? t("Lengthen {len}", { len: minsText(diff) }) : t("Shorten {len}", { len: minsText(-diff) }));
-	if (before.deadline !== after.deadline && after.deadline) out.push(t("Due {day}", { day: wdmOf(dayOf(zonedDate(after.deadline, tz))) }));
+	if ((before.deadline ?? null) !== (after.deadline ?? null)) out.push(after.deadline ? t("Due {day}", { day: wdmOf(dayOf(zonedDate(after.deadline, tz))) }) : t("Deadline removed"));
 	if (before.title !== after.title) out.push(t("Rename to {title}", { title: after.title }));
 	if (before.note !== after.note) out.push(after.note ? t("Note updated") : t("Note removed"));
 	if (before.location !== after.location) out.push(after.location ? t("Place {place}", { place: after.location }) : t("Place removed"));

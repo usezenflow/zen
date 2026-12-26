@@ -240,6 +240,12 @@ export function RepeatEditor({
 					onLess={len > STEP ? () => put({}, { len: len - STEP }) : undefined}
 					onMore={len < MAX_LEN ? () => put({}, { len: len + STEP }) : undefined}
 				/>
+				{/* At the cap the "+" taps grey out: this line says why. */}
+				{n >= MAX_SERIES_ROWS ? (
+					<T v="meta" testID="repeat.cap">
+						{t("A series has at most {n} sessions", { n: MAX_SERIES_ROWS })}
+					</T>
+				) : null}
 			</Glass>
 		</Animated.View>
 	);

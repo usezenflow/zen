@@ -111,6 +111,7 @@ function PlacedLine({
 	picked,
 	due,
 	dueText,
+	event,
 	repeat,
 	open,
 	onToggle,
@@ -120,6 +121,8 @@ function PlacedLine({
 	picked: boolean;
 	due: ReturnType<typeof parseStamp> | null;
 	dueText: string | null;
+	/** The event the task prepares for. */
+	event?: string;
 	repeat: string | null;
 	open: boolean;
 	onToggle: () => void;
@@ -151,6 +154,7 @@ function PlacedLine({
 				</T>
 			) : null}
 			{line(dueText)}
+			{line(event ?? null)}
 		</>
 	);
 	if (slots.length < 2)
@@ -398,7 +402,14 @@ export default function CreateScreen() {
 	useEffect(() => (setMsg(""), setUnfolded(false), setSit(null), setLive(null)), [confirm?.at]);
 
 	const offlineRow = offline ? <OfflineLine text={t("Saved, we'll plan it online")} testID="capture-offline" /> : null;
+	// Cancel or leaving the screen: a clash move still on its way is undone, and the new item is not saved.
+	const leaving = useRef(false);
+	useEffect(() => {
+		leaving.current = false; // development mounts twice
+		return () => void (leaving.current = true);
+	}, []);
 	const close = () => {
+		leaving.current = true;
 		setDraft("");
 		setFailed(false);
 		router.back();
@@ -519,6 +530,7 @@ export default function CreateScreen() {
 													picked={picked.includes(i)}
 													due={it.deadline && !it.rrule ? parseStamp(it.deadline, tz) : null}
 													dueText={it.deadline && !it.rrule ? dueLabel(it.deadline, tz) : null}
+													event={it.prepFor?.title}
 													repeat={repeat ? [repeat, repeatRangeLabel(it)].filter(Boolean).join(", ") : null}
 													open={opened === i}
 													onToggle={() => setOpened((o) => (o === i ? null : i))}
@@ -527,7 +539,12 @@ export default function CreateScreen() {
 											)
 										}
 										right={
-											<Check on={picked.includes(i)} label={it.title} onPress={() => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]))} />
+											<Check
+												on={picked.includes(i)}
+												label={it.title}
+												onPress={() => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]))}
+												onDelete={() => drop(i)}
+											/>
 										}
 									/>
 								</SwipeRemove>
@@ -613,6 +630,18 @@ export default function CreateScreen() {
 							) : null}
 						</View>
 					) : null}
+					{confirm.item.prepFor && confirm.item.deadline ? (
+						<View style={{ marginBottom: 12 }}>
+							<Panel>
+								<ListRow
+									testID="capture-event"
+									lead={<TypeBadge kind={KIND[confirm.item.prepFor.type as ReaderItem["type"]]} size="mid" />}
+									title={confirm.item.prepFor.title}
+									sub={dueLabel(confirm.item.deadline, tz)}
+								/>
+							</Panel>
+						</View>
+					) : null}
 					<Animated.View key={n ? "list" : gone ? "gone" : "full"} entering={APPEAR} exiting={LEAVE}>
 						{n ? (
 							<Panel>
@@ -692,7 +721,7 @@ export default function CreateScreen() {
 						onPick={(pick) => {
 							setAsk(null);
 							setMoving(true);
-							void clash.apply(ask, pick, confirmOne).finally(() => setMoving(false));
+							void clash.apply(ask, pick, () => !leaving.current, confirmOne).finally(() => setMoving(false));
 						}}
 					/>
 				) : null}

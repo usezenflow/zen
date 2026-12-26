@@ -1,10 +1,12 @@
 // "thêm 1 buổi tối nay", "bớt 1 buổi t6" on an item: which sessions to ask the server for, and which rows leave.
 import { zonedDate, zonedWallClockToUtc } from "@/core";
-import { type BatchPreviewItem, type CreateSessionInput, isFlexible, MAX_SITTINGS, roundDuration, SESSION_WINDOW_HOURS, type Session, type SittingsEdit } from "@/shared";
+import { type BatchPreviewItem, type CreateSessionInput, type EditFields, isFlexible, MAX_SITTINGS, roundDuration, SESSION_WINDOW_HOURS, type Session, seriesWeekdays, type SittingsEdit } from "@/shared";
 import { format } from "date-fns";
+import { fold } from "@/lib/fold";
 import { clock, DAY1, endAt, plusDays, wdmOf } from "@/lib/home/edit";
 import { t } from "@/lib/i18n";
-import { seriesDays } from "@/lib/series";
+import { weekdayOfDay } from "@/zen/lib/nlu/reader/repeat";
+import { type SeriesWords, seriesDays } from "@/lib/series";
 
 /** A session on the wall clock. */
 export interface Sitting {
@@ -22,7 +24,7 @@ const UNDATED_DAYS = 7;
 const MAX_NAMED = 3;
 const dayOf = (d: Date) => format(d, "yyyy-MM-dd");
 const minutesOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
-const spanOf = (from: string, to: string) => Array.from({ length: Math.min(MAX_SPAN, Math.max(1, (Date.parse(to) - Date.parse(from)) / 864e5 + 1)) }, (_, i) => plusDays(from, i));
+const spanOf = (from: string, to: string, max = MAX_SPAN) => Array.from({ length: Math.min(max, Math.max(1, (Date.parse(to) - Date.parse(from)) / 864e5 + 1)) }, (_, i) => plusDays(from, i));
 /** The days an edit names, in order. */
 const daysOf = (e: SittingsEdit) => (e.days ? [...e.days].sort() : e.range ? spanOf(e.range.from, e.range.to ?? e.range.from) : undefined);
 
@@ -101,6 +103,16 @@ export function newSittings(e: SittingsEdit, like: Like, group: Sitting[], now: 
 export const nextDays = (days: string[], from: string) => (n: number) =>
 	seriesDays({ scope: "following", stop: false, rest: "", count: days.length + n }, days, from).filter((d) => !days.includes(d));
 
+/** The series words that move every sitting from `from` on by `n` days, holes included, or null when a rule cannot say it. */
+export function movedDays(days: string[], from: string, n: number): SeriesWords | null {
+	const want = days.filter((d) => d >= from).map((d) => plusDays(d, n));
+	if (!want.length) return null;
+	const byday = seriesWeekdays(want), start = want[0], until = want[want.length - 1];
+	const skip = spanOf(start, until, Infinity).filter((d) => byday.includes(weekdayOfDay(d)) && !want.includes(d));
+	const words: SeriesWords = { scope: "following", start, until, byday, ...(skip.length && { skip }), stop: false, rest: "" };
+	return seriesDays(words, days, from).join() === [...days.filter((d) => d < from), ...want].join() ? words : null;
+}
+
 /** Whether every new session got one time inside what the line asked. */
 export const allPlaced = (items: BatchPreviewItem[]) => items.every((x) => !x.error && !x.outside && !x.early && x.slots.length === 1);
 
@@ -121,4 +133,15 @@ export function sittingsText(key: "Add {count} sessions" | "Drop {count} session
 	const list = [...starts].sort((a, b) => +a - +b), name = (d: Date) => wdmOf(dayOf(d));
 	const when = list.length > MAX_NAMED ? t("{from} to {to}", { from: name(list[0]), to: name(list[list.length - 1]) }) : list.map((d) => `${name(d)} ${clock(minutesOf(d))}`).join(", ");
 	return `${t(key, { count: list.length })}: ${when}`;
+}
+
+const MOVE = /^(?:doi|chuyen|hoan|lui|day|move|push|postpone|sang|qua|to)(?![a-z])/;
+const WEEKDAY = /(?<![a-z])(?:thu ?[2-7]|t[2-7]|cn|chu nhat|(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)(?![a-z])/;
+/** How many days a line about the whole series moves it: "lùi 1 ngày", "sang tuần sau", "dời sang mai". "Sang thứ 5" is a weekday, not a move: undefined. */
+export function movesBy(words: SeriesWords, f: EditFields, first: string): number | undefined {
+	if (f.shift?.days) return f.shift.days;
+	const said = fold(words.rest).text.trim();
+	if (!f.range || f.latest || words.byday || !MOVE.test(said) || WEEKDAY.test(said)) return undefined;
+	const apart = (Date.parse(f.range.from) - Date.parse(first)) / 864e5;
+	return f.range.to ? 7 * Math.ceil(apart / 7) : apart;
 }

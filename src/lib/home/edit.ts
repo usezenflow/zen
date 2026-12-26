@@ -1,5 +1,5 @@
 import { t } from "@/lib/i18n";
-import type { EditFields } from "@/shared";
+import { type EditFields, SESSION_WINDOW_HOURS } from "@/shared";
 
 /** Edit maths, in minutes since midnight. A sitting starts 06:00 to 23:30. */
 export const G = 30;
@@ -32,6 +32,30 @@ export function endAt(f: EditFields & { end: number }, start: number | undefined
 	if (from !== undefined && end !== undefined && f.len === undefined && f.by === undefined) return { time: from, len: end - from };
 	return { time: Math.max(0, (end ?? (from === undefined ? f.end : sameDay[sameDay.length - 1])) - len), len };
 }
+
+/** The local day an edit puts a start on that is on `own` now: the day it has when the words allow it, else the first (or latest) one said. */
+export function dayFor(f: EditFields, own?: string): string | undefined {
+	const from = f.range?.from ?? f.days?.[0];
+	if (from === undefined) return undefined;
+	const to = f.range?.to ?? from;
+	if (own && (f.range ? own >= from && own <= to : f.days?.includes(own))) return own;
+	return f.latest ? to : from;
+}
+
+/** The start an edit's clock bounds or part of the day give a row at `at`: its own when it fits, "6h" then "tối" is 18:00, else the nearest bound. */
+export function clockFor(f: EditFields, at: number, len: number): number {
+	if (f.after !== undefined || f.before !== undefined) {
+		const lo = f.after ?? 0, hi = f.before || DAY1;
+		return at >= lo && at + len <= hi ? at : f.after !== undefined ? lo : Math.max(0, hi - len);
+	}
+	const hours = (f.windows ?? []).map((w) => SESSION_WINDOW_HOURS[w].map((h) => h * 60));
+	if (!hours.length || hours.some(([lo, hi]) => at >= lo && at < hi)) return at;
+	const [lo, hi] = hours[0], twin = (at + DAY1 / 2) % DAY1;
+	return twin >= lo && twin < hi ? twin : lo;
+}
+
+/** A name as a title: "ôn lý" is "Ôn lý". */
+export const titled = (name: string) => name.charAt(0).toLocaleUpperCase("vi") + name.slice(1);
 
 /** "90 phút" under two hours, else "2 giờ" or "2 giờ 30 phút". */
 export const minsText = (m: number) => {

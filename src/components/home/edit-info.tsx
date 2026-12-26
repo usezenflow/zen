@@ -16,7 +16,7 @@ export interface EditInfoData {
 	place: string | null;
 	note: string | null;
 	due: string | null;
-	prep: { title: string; done: number; total: number } | null;
+	prep: { title: string; kind?: Kind; done: number; total: number } | null;
 	repeat: { text: string; span: string; done: number; total: number } | null;
 }
 
@@ -24,6 +24,14 @@ const ROW_INPUT = typeStyle("body");
 /** The first line of a row text: the icon is centred on it at any size. */
 const FIRST_LINE = typeStyle("body").lineHeight;
 const isUrl = (s: string) => /^https?:\/\//.test(s);
+/** The host of a link; a link still being typed ("https://") reads as it is. */
+const hostOf = (s: string) => {
+	try {
+		return new URL(s).host;
+	} catch {
+		return s;
+	}
+};
 /** A ring of `done` of `total`; the count is read aloud. Nothing before the first one is done. */
 function Progress({ done, total }: { done: number; total: number }) {
 	const dark = useColorScheme().isDarkColorScheme;
@@ -178,9 +186,9 @@ export function EditInfo({
 	const place = (edit ? edit.values.location : info.place) ?? "";
 	const placeText = place ? (
 		isUrl(place) ? (
-			<Pressable accessibilityRole="link" onPress={() => void Linking.openURL(place)} hitSlop={12} className="active:opacity-70" style={{ minHeight: 24, alignSelf: "flex-start" }}>
+			<Pressable accessibilityRole="link" onPress={() => void Linking.openURL(place).catch(() => {})} hitSlop={12} className="active:opacity-70" style={{ minHeight: 24, alignSelf: "flex-start" }}>
 				<T w="semibold" numberOfLines={1} style={{ color: token(dark, "kindLecInk"), textDecorationLine: "underline" }}>
-					{kind === "lec" ? t("Join online class") : new URL(place).host}
+					{kind === "lec" ? t("Join online class") : hostOf(place)}
 				</T>
 			</Pressable>
 		) : (
@@ -206,12 +214,13 @@ export function EditInfo({
 				)}
 			</Line>,
 		);
-	if (info.prep)
+	// The due row names the event; a plan of several sittings also shows how far it is.
+	if (info.prep && (!info.due || info.prep.total > 1))
 		rows.push(
 			<Line
 				key="prep"
 				testID="edit.info.prep"
-				lead={<TypeBadge kind="exam" size="mini" />}
+				lead={<TypeBadge kind={info.prep.kind ?? "exam"} size="mini" />}
 				end={<Progress done={info.prep.done} total={info.prep.total} />}
 			>
 				{text(info.prep.title)}
@@ -264,6 +273,11 @@ export function EditInfo({
 		rows.push(
 			<Line key="due" testID="edit.info.due" icon="later" fresh={fresh.due}>
 				{text(info.due, fresh.due)}
+				{info.prep ? (
+					<T v="meta" style={{ marginTop: 2 }}>
+						{info.prep.title}
+					</T>
+				) : null}
 			</Line>,
 		);
 	const note = (edit ? edit.values.note : info.note) ?? "";

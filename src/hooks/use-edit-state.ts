@@ -16,8 +16,8 @@ import { fallbackText } from "@/lib/fallback-toast";
 import { clock } from "@/lib/home/edit";
 import { type Change, changesOf, deleteScopes, dueText, movedTimes, saidOf, sentence } from "@/lib/home/edit-diff";
 import { editPatch, undoPatch } from "@/lib/home/edit-fields";
-import { isDueMark, kindOf } from "@/lib/home/kind";
-import { allPlaced, dropped, newSittings, nextDays, type Sitting, sittingsText } from "@/lib/home/sittings";
+import { isDueMark, kindOf, samePrep } from "@/lib/home/kind";
+import { allPlaced, dropped, movedDays, movesBy, newSittings, nextDays, type Sitting, sittingsText } from "@/lib/home/sittings";
 import { t } from "@/lib/i18n";
 import { type SeriesWords, seriesDays, seriesEdit, seriesWords } from "@/lib/series";
 import { reportError } from "@/lib/palette/errors";
@@ -151,7 +151,7 @@ export function useEditState({
 			session.seriesId
 				? s.seriesId === session.seriesId
 				: session.prepForSessionId
-					? s.prepForSessionId === session.prepForSessionId
+					? samePrep(s, session)
 					: session.planGroupId
 						? s.planGroupId === session.planGroupId
 						: false;
@@ -244,12 +244,25 @@ export function useEditState({
 		if (typeof sat === "string") return sat;
 		let fields: EditFields = said;
 		let next = sw;
+		const moves = next ? movesBy(next, fields, dayOf(startOf(fromOf(next)))) : 0;
+		if (next && moves) {
+			// "tất cả lùi 1 ngày", "tất cả sang tuần sau": every sitting ahead moves, none is dropped.
+			// Series words that already wait would be undone by a move of the saved days.
+			const moved = pending?.words ? null : movedDays(groupDays, dayOf(startOf(fromOf(next))), moves);
+			if (!moved || (moved.start as string) < dayOf(wall)) return moved ? "full" : "unclear";
+			next = { ...next, ...moved };
+			const { range: _, shift, ...rest } = fields;
+			fields = { ...rest, ...(shift?.minutes && { shift: { minutes: shift.minutes } }) };
+		}
 		if (next && (fields.range || fields.days)) {
 			// "tất cả sang thứ 5" is the days of the series, "tất cả trước 10/1" its end; neither moves one sitting.
 			const { range, days, latest, ...rest } = fields;
 			fields = rest;
 			const long = !!range?.to && Date.parse(range.to) - Date.parse(range.from) >= 6 * 864e5;
-			if (latest || long) next = { ...next, until: next.until ?? range?.to, ...(!latest && { start: next.start ?? range?.from }) };
+			// "tất cả tuần sau 19h": the sittings of that week take the change, the others stay.
+			if (long && !latest && next.scope === "following" && !next.start && !next.until && Object.keys(fields).length) next = { ...next, scope: "range", since: range?.from, until: range?.to };
+			else if (long && !latest && !Object.keys(fields).length) return "unclear";
+			else if (latest || long) next = { ...next, until: next.until ?? range?.to, ...(!latest && { start: next.start ?? range?.from }) };
 			else next = { ...next, byday: next.byday ?? [...new Set((days ?? [range!.from, ...(range!.to ? [range!.to] : [])]).map(weekdayOfDay))] };
 		}
 		const words = next ? joined(pending?.words ?? null, next) : (pending?.words ?? null);
@@ -262,6 +275,12 @@ export function useEditState({
 			return "";
 		}
 		const patch = editPatch(fields, base, tz);
+		if (patch.scheduledStartTime && !next) {
+			const at = Date.parse(patch.scheduledStartTime), end = at + (patch.durationMinutes ?? base.durationMinutes) * 60_000;
+			// "hôm nay" at a clock already gone, or the hours of another sitting of the same series
+			const gone = fields.time === undefined && fields.end === undefined && at < now.getTime() && Date.parse(base.scheduledStartTime ?? "") >= now.getTime();
+			if (gone || group.some((s) => s.id !== session.id && !s.completedAt && Date.parse(s.scheduledStartTime as string) < end && at < endOf(s))) return "full";
+		}
 		const shifted = days.join() !== had.join() || !!next?.stop;
 		if (!Object.keys(patch).length && !shifted && !sat) return next?.count !== undefined && own + 1 === group.length ? "last" : "same";
 		return waitWith({ ...pending?.patch, ...patch }, words, days, reach ?? pending?.reach ?? "one", sat);
@@ -275,6 +294,9 @@ export function useEditState({
 		reach: Reach,
 		{ adds, drops }: Pick<Pending, "adds" | "drops"> = { adds: pending?.adds ?? [], drops: pending?.drops ?? [] },
 	): Promise<EditMsg> => {
+		// One sitting moved to another day and a change of the whole series do not save together: neither is dropped unsaid.
+		const wide = words ?? (pending?.reach === "all" && retimed(pending.patch) && sameDay(pending.patch));
+		if (wide && merged.scheduledStartTime && !sameDay(merged)) return "unclear";
 		const preview = Object.keys(merged).length ? await previewEdit(session.id, merged) : null;
 		// The net change, however many steps it took; the repeat row above names the weekdays.
 		const lines = [
@@ -318,16 +340,20 @@ export function useEditState({
 					ref: { y: wall.getFullYear(), m: wall.getMonth() + 1, d: wall.getDate(), h: wall.getHours(), mi: wall.getMinutes() },
 				});
 			const base = pending?.preview?.session ?? session;
+			const sw = session.seriesId ? seriesWords(words, wall, { total: had.length, own: Math.min(own + 1, had.length), days: had }) : null;
 			// "thêm 2 buổi" grows a repeat by its rule; with a day, a time or a length it is those sittings only.
 			const asked = session.seriesId ? sittingsIn(unshort(words)) : undefined;
-			if (asked?.said.every((s) => !s.weak) && asked.said.some((s) => s.text || s.here || s.daily)) {
+			// "xóa các buổi sau" ends the series: no sittings to count.
+			if (!sw?.stop && asked?.said.every((s) => !s.weak) && asked.said.some((s) => s.text || s.here || s.daily)) {
 				const fields = await read(words);
-				if (!fields.sittings) return setMsg("unclear");
-				const said = await hold(null, fields);
-				if (said) return setMsg(said);
-				return setText("");
+				// "bỏ buổi đầu" counts nothing: the series words below know which one it is.
+				if (fields.sittings || !sw?.skip) {
+					if (!fields.sittings) return setMsg("unclear");
+					const said = await hold(null, fields);
+					if (said) return setMsg(said);
+					return setText("");
+				}
 			}
-			const sw = session.seriesId ? seriesWords(words, wall, { total: had.length, own: Math.min(own + 1, had.length), days: had }) : null;
 			const viaSeries = !!sw && (sw.scope !== "one" || sw.stop);
 			const rest = sw ? sw.rest : words;
 			const fields = rest ? await read(rest) : {};
@@ -465,6 +491,8 @@ export function useEditState({
 				undo.unshift(() => undoPlan(planId));
 			}
 			const saved = Object.keys(row).length ? await updateSession(session.id, row) : null;
+			// A new deadline may place the row again: Undo names the old start, or the server would place it once more.
+			if (saved && !row.scheduledStartTime && at(saved.scheduledStartTime) !== at(session.scheduledStartTime) && session.scheduledStartTime) Object.assign(was, { scheduledStartTime: session.scheduledStartTime, durationMinutes: session.durationMinutes });
 			if (saved) undo.unshift(...(saved.planId ? [() => undoPlan(saved.planId as string)] : []), () => updateSession(session.id, was));
 			const made: string[] = [];
 			for (const { input } of adds) {
@@ -508,8 +536,12 @@ export function useEditState({
 			onClose();
 		} catch (error) {
 			// The series moved but this row did not: put the series back, so "Couldn't save" is true.
-			await takeBack().catch(() => {});
-			showErrorToast(toast, error, "Couldn't save");
+			const back = await takeBack().then(() => true, () => false);
+			if (back) showErrorToast(toast, error, "Couldn't save");
+			else {
+				reportError("series", error);
+				toast({ title: t("Partly saved"), description: t("Check these sessions in your calendar"), variant: "destructive" });
+			}
 		} finally {
 			busy.current = false;
 			setLoading(null);
@@ -528,7 +560,7 @@ export function useEditState({
 		place: session.location,
 		note: session.note,
 		due: dueText(preview?.session ?? session, tz),
-		prep: exam && session.prepForSessionId ? { title: exam.title, done: group.filter((s) => s.completedAt).length, total: group.length } : null,
+		prep: exam && session.prepForSessionId ? { title: exam.title, kind: kindOf(exam), done: group.filter((s) => s.completedAt).length, total: group.length } : null,
 		repeat: session.seriesId
 			? {
 					text: repeatText(pending?.days ?? groupDays),

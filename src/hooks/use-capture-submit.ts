@@ -14,15 +14,18 @@ import type { EditMsg } from "@/hooks/use-edit-state";
 import { editItem, wordsOf } from "@/lib/capture/edit-item";
 import { placedOf } from "@/lib/capture/result";
 import { hm } from "@/lib/day-label";
+import { fold } from "@/lib/fold";
 import { selectOffline, useConnectivity } from "@/lib/connectivity";
 import { fallbackItem, nowWC, prepTaskOf, understoodOfItem } from "@/lib/extract/adapt";
 import { deadlineOf, fixedStartOf, notBeforeOf, type Understood } from "@/lib/extract/placement";
 import { fallbackText } from "@/lib/fallback-toast";
 import { format, t, weekdayShort } from "@/lib/i18n";
-import { allPlaced, dropped, newSittings, nextDays } from "@/lib/home/sittings";
+import { DAY1 } from "@/lib/home/edit";
+import { allPlaced, dropped, movesBy, newSittings, nextDays } from "@/lib/home/sittings";
 import { reportError } from "@/lib/palette/errors";
 import type { SeriesWords } from "@/lib/series";
 import { unshort } from "@/zen/lib/nlu/reader/short";
+import { TASK_VERB } from "@/zen/lib/nlu/reader/assemble";
 import { laterSittings, sittingsIn } from "@/zen/lib/nlu/reader/sittings";
 import { emptyState, medianMinutes, merge, type PaletteState, record, seed } from "@/lib/palette/history";
 import { buildItems, bulkInChunks, fixedTypeOf, type Line, sittingsOf } from "@/lib/palette/items";
@@ -110,6 +113,27 @@ const planOf = ({ item, slots, at }: Plan): Plan => ({ item, slots, at });
 const sameTitle = (a: ReaderItem, b: ReaderItem) => a.title.toLowerCase() === b.title.toLowerCase();
 /** The text's new plan. One changed by hand stays as it is while the title is the same; the text's waits behind it. */
 const textPlan = (c: Confirm | null, plan: Plan): Confirm => (c?.byText && sameTitle(c.item, plan.item) ? { ...c, byText: plan } : plan);
+
+/** Words that open a change to the plan, never a task of its own: "dời sang tối", "thêm 30p", "bắt đầu 10h". */
+const CHANGE =
+	/^(?:doi|chuyen|sua|them|bot|giam|tang|lui|hoan|day|gia han|keo dai|rut|cat|bo|xoa|huy|tru|nghi|dung|ngung|bat dau|ket thuc|xong|han|deadline|nhac|ghi chu|note|ten|dat ten|khoan|thoi|khong|a khong|sang|qua|den|toi|tu|truoc|sau|moi|hang|lap|tat ca|chia|som|muon|dai|ngan|nhanh|move|push|postpone|make|change|switch|rename|start|end|until|by|add|remove|cancel|delete|skip|shorter|longer|earlier|later|remind|every|repeat)(?![a-z])/;
+/** A clock or a length and nothing else: "19h", "30p", "8h tối", "1 tiếng rưỡi". */
+const BARE = /^\d{1,3}(?::\d{2}|h\d{0,2})?\s*(?:h|g|p|gio|phut|tieng|am|pm|mins?|minutes?|hours?)?(?: ruoi)?(?: (?:sang|trua|chieu|toi))?$/;
+const JOINED = /^\s*(?:[,;]?\s*(?:và|va|rồi|and|then)\s|[;\n])/iu;
+/** Whether words added to the line name another task: "và học lý 8h tối", "gọi mẹ". "Khẩn cấp" and "nhanh hơn" do not. */
+const namesTask = (added: string) => {
+	const said = fold(added.replace(JOINED, "").replace(/^[\s,.;]+/, "")).text;
+	return !CHANGE.test(said) && (JOINED.test(added) || TASK_VERB.test(said) || /\d/.test(said));
+};
+/** What two reads of a line must share for the words between them to be only its name, place or note. */
+const whenOf = (i: ReaderItem) =>
+	JSON.stringify([i.startsAt, i.deadline, i.notBefore, i.days, i.windows, i.clocks, i.rrule, i.sittingMinutes, i.reminderMinutes, i.inferred.includes("durationMinutes") ? null : i.durationMinutes]);
+/** The keys of an edit that say when: they place sittings held before again. */
+const says = (f: EditFields) => !!(f.range || f.days || f.windows || f.time !== undefined || f.after !== undefined || f.before !== undefined || f.end !== undefined);
+const shiftSlot = (s: Slot, f: NonNullable<EditFields["shift"]>): Slot => {
+	const by = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + (f.days ?? 0), d.getHours(), d.getMinutes() + (f.minutes ?? 0));
+	return { ...s, start: by(s.start), end: by(s.end), held: true };
+};
 
 /** Resolves once the state just set is on screen. The reader and planner run on this thread, so work started sooner would freeze the old frame. */
 export const painted = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0)));
@@ -258,8 +282,12 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			} catch {
 				// Offline: the local copy still works.
 			}
-			paletteDisk.save(userId, state);
-			setPalette(state);
+			// A task saved while this ran is already in the palette on screen.
+			setPalette((now) => {
+				const next = merge(now, state);
+				paletteDisk.save(userId, next);
+				return next;
+			});
 		})();
 	}, [userId]);
 
@@ -267,6 +295,14 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		setBusy(null);
 		setConfirm(null); // the plan no longer matches the line that failed
 		setFailed(true);
+	};
+
+	/** Puts the tasks a clash pick moved back where they were; says so when it cannot. */
+	const putBack = async (landing?: Landing) => {
+		await landing?.undo().catch((e) => {
+			reportError("add", e);
+			toast({ title: t("Partly saved"), description: t("Check these sessions in your calendar"), variant: "destructive" });
+		});
 	};
 
 	const placing = useRef(false);
@@ -288,7 +324,7 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			const owners: Understood[] = [];
 			const rows = timed.flatMap((u): Line[] => {
 				const slots = kept?.[list.indexOf(u)];
-				if (u.rrule && slots?.length) {
+				if (slots?.length && (u.rrule || (slots.length > 1 && fixedStartOf(u)))) {
 					owners.push(...slots.map(() => u));
 					return pinned(rowOf(u, now, tz), slots, tz);
 				}
@@ -335,7 +371,7 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			}
 			if (!created.length && !madeIds.length) {
 				if (bad) toast({ title: t("{n} not added", { n: bad }), description: whyNot(results, built.items, prepErr), variant: "destructive" });
-				await landing?.undo().catch(() => {});
+				await putBack(landing);
 				return fail();
 			}
 			if (userId) {
@@ -393,7 +429,7 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			setDraft("");
 		} catch (e) {
 			toast({ title: t("Request failed"), description: reportError("add", e), variant: "destructive" });
-			await landing?.undo().catch(() => {});
+			await putBack(landing);
 			fail();
 		} finally {
 			placing.current = false;
@@ -404,7 +440,9 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 	const reading = useRef(false);
 	// The plan last sent to be saved, so a failed save goes back to it with its edits.
 	const tried = useRef<Confirm | null>(null);
-	const submit = async (raw: string, via?: Via) => {
+	/** The plans the line went through, shortest text first: an edit taken off its end goes back to the one before. */
+	const trail = useRef<{ text: string; plan: Confirm }[]>([]);
+	const submit = async (raw: string, via?: Via, joins?: { plan: Confirm; title: string }) => {
 		const body = squash(raw);
 		// The ref: two taps in one frame both see `busy` unset.
 		if (!body || busy || reading.current) return;
@@ -420,14 +458,14 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		reading.current = true;
 		try {
 			await painted();
-			return await readAndPlace(body, via);
+			return await readAndPlace(body, via, joins);
 		} finally {
 			reading.current = false;
 		}
 	};
 
 	/** The read of `body` and the preview of what it found; ends in the review, the confirm screen or a reason. */
-	const readAndPlace = async (body: string, via?: Via) => {
+	const readAndPlace = async (body: string, via?: Via, joins?: { plan: Confirm; title: string }) => {
 		let res: ReaderResult;
 		// "viết luận sáng mai, thêm 1 buổi tối nay": the task is read first, then the sessions join it.
 		const cut = via === "ocr" ? undefined : laterSittings(body);
@@ -468,9 +506,12 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		if (items.length > 1) {
 			setBusy(null);
 			setConfirm(null);
-			const read = confirm?.byText && items.find((i) => sameTitle(i, confirm.item));
-			if (!confirm || !read) return setReview({ items });
-			return setReview({ items: items.map((i) => (i === read ? confirm.item : i)), kept: { item: confirm.item, slots: confirm.slots, read } });
+			// Another task joins the plan: what was changed on it, typed or by hand, comes along.
+			const was = joins?.plan ?? confirm;
+			const read = was && items.find((i) => i.title.toLowerCase() === (joins?.title ?? was.item.title).toLowerCase());
+			if (!was || !read || !(joins || was.byText)) return setReview({ items });
+			const byHand = was.byText || was.slots.some((s) => s.held);
+			return setReview({ items: items.map((i) => (i === read ? was.item : i)), ...(byHand && { kept: { item: was.item, slots: was.slots, read: was.byText?.item ?? read } }) });
 		}
 		// The count needs the preview; a failed preview still confirms, without rows.
 		const previewAt = new Date();
@@ -501,31 +542,49 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		setConfirm((c) => textPlan(c, plan));
 	};
 
-	/** Previews the confirmed item as `make` changes it; the old plan stays until the new one has room. With `said` the text changes its own plan, else a control changes the one shown. */
-	const remake = async (make: (c: Plan, days: string[], now: Date) => Promise<ReaderItem | Plan | null | EditMsg>, said?: { text: string; via?: Via }): Promise<EditMsg> => {
-		if (!confirm || busy || reading.current) return "";
+	type Make = (c: Plan, days: string[], now: Date) => Promise<{ item: ReaderItem; release?: boolean } | Plan | null | EditMsg>;
+	/** `from` as `make` changes it, placed by the server; a message when it cannot be, null when nothing changes. */
+	const planned = async (from: Plan, make: Make, at: Date): Promise<Plan | null | EditMsg> => {
+		const made = await make(from, daysIn(from.slots), zonedNow(tz));
+		if (!made || typeof made === "string") return made;
+		if ("slots" in made) return made.slots.every((s) => +s.start >= +zonedNow(tz)) ? { ...made, at } : "full";
+		const { item, release } = made;
+		// Sessions put somewhere by hand or by words stay there; the rest of the work is placed around them.
+		const held = item.rrule || release ? [] : from.slots.filter((s) => s.held);
+		if (item.startsAt) {
+			// One event with sessions added to it: the event changes, the added ones stay.
+			const slots = await peek(item, [], [], at);
+			return slots.length ? { item, slots: [...slots, ...(from.item.startsAt && from.slots.length > 1 ? held : [])].sort((a, b) => +a.start - +b.start), at } : "full";
+		}
+		// Less work than the sessions set by hand hold: none of them is dropped unsaid.
+		if (held.length && minutesIn(held) > (item.durationMinutes ?? 0)) return "full";
+		const slots = await peek(item, held, [], at);
+		return slots.length ? { item, slots, at } : "full";
+	};
+
+	/** Previews the plan as `make` changes it; the old one stays until the new one has room. With `said` the words change `base` and what the text says, else a control changes the one shown. */
+	const remake = async (make: Make, said?: { text: string; via?: Via }, base: Confirm | null = confirm): Promise<EditMsg> => {
+		if (!base || busy || reading.current) return "";
 		if (offline) return "offline";
 		reading.current = true;
 		setBusy("reading");
 		try {
 			await painted();
 			const at = new Date();
-			const from = said ? (confirm.byText ?? confirm) : confirm;
-			const days = daysIn(from.slots);
-			const made = await make(from, days, zonedNow(tz));
-			if (typeof made === "string") return made;
-			if (!made) return "same";
-			let plan: Plan;
-			if ("slots" in made) plan = { ...made, at };
-			else {
-				// Sessions the text added stay where they were put; the rest of the work is placed around them.
-				const kept = said && !made.rrule ? from.slots.filter((s) => s.held) : [];
-				const slots = await peek(made, minutesIn(kept) <= (made.durationMinutes ?? 0) ? kept : [], [], at);
-				if (!slots.length) return "full";
-				plan = { item: made, slots, at };
+			const plan = await planned(base, make, at);
+			if (typeof plan === "string" && plan) return plan;
+			const next = plan || null;
+			if (!said) {
+				if (!next) return "same";
+				setConfirm((c) => c && { ...next, byText: c.byText ?? planOf(c) });
+				return "";
 			}
-			setConfirm((c) => c && (said ? textPlan(c, plan) : { ...plan, byText: c.byText ?? planOf(c) }));
-			if (said) sent.current = said;
+			// Behind a plan changed by hand, what the text alone gives takes the words too.
+			const text = base.byText ? await planned(base.byText, make, at) : undefined;
+			const byText = text && typeof text === "object" ? text : base.byText;
+			if (!next && byText === base.byText) return "same";
+			sent.current = said;
+			setConfirm({ ...(next ? { ...next, edited: base.edited } : base), ...(byText && { byText }) });
 			return "";
 		} catch (e) {
 			if (isAxiosError(e) && e.response?.status === 409) return "full";
@@ -536,10 +595,16 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			setBusy(null);
 		}
 	};
+	// The plan of the line sent last, whichever way it changed, and those of the shorter lines it grew from.
+	useEffect(() => {
+		if (!confirm) return;
+		const { text } = sent.current;
+		trail.current = [...trail.current.filter((x) => x.text !== text && text.startsWith(x.text)), { text, plan: confirm }];
+	}, [confirm]);
+
 	/** The draft with the sessions a line adds or drops: "thêm 1 buổi tối nay" leaves the ones listed where they are. */
 	const resit = async (c: Plan, edits: SittingsEdit[], days: string[], now: Date): Promise<Plan | EditMsg> => {
 		const { item } = c;
-		if (item.startsAt && !item.rrule) return "unclear"; // one fixed event has no list of sessions to join
 		const like = {
 			type: item.startsAt ? item.type : ("TASK" as const),
 			title: item.title,
@@ -567,46 +632,121 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			slots = [...slots, ...items.flatMap((x) => slotsFromPreview(x, tz)).map((s) => ({ ...s, held: true }))].sort((a, b) => +a.start - +b.start);
 		}
 		// A repeat keeps the length of one sitting, a task the length of them all.
-		return { item: item.rrule ? item : { ...item, durationMinutes: minutesIn(slots), inferred: item.inferred.filter((k) => k !== "durationMinutes") }, slots };
+		return { item: item.rrule || item.startsAt ? item : { ...item, durationMinutes: minutesIn(slots), inferred: item.inferred.filter((k) => k !== "durationMinutes") }, slots };
 	};
-	const edit = (line: string, said: { text: string; via?: Via }, via: "typed" | "voice") =>
+	/** `c` with the sittings listed by hand kept: a time or length goes to each of them, a rule leaves out the days that were removed. */
+	const byHandOf = (c: Plan, words: SeriesWords, f: EditFields): Plan | undefined => {
+		const ruled = words.start || words.until || words.byday || words.skip || words.count !== undefined || words.stop || words.every || f.range || f.days || f.shift?.days || f.title || f.note !== undefined || f.location !== undefined || f.reminders;
+		if (!c.item.rrule || !c.item.startsAt || !c.slots.every((s) => s.held) || ruled) return undefined;
+		const now = zonedNow(tz);
+		const slots = c.slots.map((s): Slot => {
+			const day = format(s.start, "yyyy-MM-dd");
+			const next = editItem({ ...c.item, rrule: undefined, startsAt: `${day} ${format(s.start, "HH:mm")}`, durationMinutes: minutesIn([s]) }, { scope: "one", stop: false, rest: "" }, f, [day], now);
+			if (!next?.startsAt) return s;
+			const start = new Date(next.startsAt.replace(" ", "T"));
+			return { ...s, start, end: new Date(+start + (next.durationMinutes ?? 60) * 60_000) };
+		});
+		return { item: editItem(c.item, words, f, daysIn(c.slots), now) ?? c.item, slots };
+	};
+	const edit = (line: string, said: { text: string; via?: Via }, via: "typed" | "voice", base: Confirm) =>
 		remake(async (c, days, now) => {
-			const asked = sittingsIn(unshort(line))?.said;
+			const { words, days: picked } = wordsOf(line, c.item, days, now);
+			const asked = words.stop ? undefined : sittingsIn(unshort(line))?.said;
 			// "thêm 2 buổi" on a repeat is its count; a repeat's rule can say that, not "thêm 1 buổi tối nay".
 			if (asked?.every((s) => !s.weak) && (!c.item.rrule || asked.some((s) => s.text || s.here || s.daily))) {
-				const { sittings, ...own } = await editText({ text: line, source: via, title: c.item.title, ref: nowWC(now) });
-				return sittings && !Object.keys(own).length ? resit(c, sittings, days, now) : "unclear";
+				const { sittings, ...own } = await editText({ text: line, source: via, title: c.item.title, note: c.item.note ?? null, ref: nowWC(now) });
+				if (sittings && !Object.keys(own).length) return resit(c, sittings, days, now);
+				if (!words.skip) return "unclear";
 			}
-			const { words, days: picked } = wordsOf(line, c.item, days, now);
-			const read = words.rest ? await editText({ text: words.rest, source: via, title: c.item.title, ref: nowWC(now) }) : {};
+			const read = words.rest ? await editText({ text: words.rest, source: via, title: c.item.title, note: c.item.note ?? null, ref: nowWC(now) }) : {};
 			// "và học lý 8h tối" names a second task: its time is not a change to the first. "buổi tối" and "muộn hơn" are all change.
-			if (words.rest && !read.shift) {
+			if (words.rest && !read.shift && !CHANGE.test(fold(words.rest).text) && !BARE.test(fold(words.rest).text)) {
 				const before = said.text.slice(0, -line.length), task = laterSittings(before)?.[0];
 				const { items } = await readText({ text: (task ? `${task}, ` : before) + words.rest, source: via, ref: nowWC(now) });
 				const titles = new Set(items.map((i) => i.title.toLowerCase()));
 				if (titles.size > 1 && !(Object.keys(read).length && titles.has(words.rest.toLowerCase()))) return "unclear";
 			}
-			const fields: EditFields = picked ? { ...read, days: picked } : read;
+			let fields: EditFields = picked ? { ...read, days: picked } : read;
+			const moves = c.item.rrule && fields.range && days[0] ? movesBy(words, fields, days[0]) : undefined;
+			if (moves !== undefined) {
+				// "dời sang mai", "sang tuần sau": the whole repeat moves, no day of it is dropped.
+				if (moves < 0 && days[0] <= format(now, "yyyy-MM-dd")) return "full";
+				const { range: _, ...rest } = fields;
+				if (!moves && !Object.keys(rest).length) return null;
+				fields = { ...rest, ...(moves && { shift: { days: moves } }) };
+			}
+			const { item } = c, fixed = !!item.startsAt && !item.rrule;
 			if (!Object.keys(fields).length && words.scope === "one" && !words.stop) return "unclear";
-			return editItem(c.item, words, fields, days, now);
-		}, said);
+			// One event has no last day and no count; a task with no deadline has none to extend.
+			if ((fixed && !words.byday && !words.every && (words.until || words.count !== undefined || words.stop)) || (fields.deadlineDays !== undefined && !item.deadline)) return "unclear";
+			const { shift } = fields;
+			if (shift && !item.startsAt) {
+				if (item.rrule && shift.minutes && c.slots[0]) {
+					// A nightly task the server places: later than where it is now is a clock.
+					const at = c.slots[0].start.getHours() * 60 + c.slots[0].start.getMinutes() + shift.minutes;
+					const next = at >= 0 && at < DAY1 ? editItem(item, words, { ...fields, shift: undefined, time: at }, days, now) : null;
+					return next ? { item: next } : "full";
+				}
+				if (!item.rrule) {
+					const next = editItem(item, words, fields, days, now) ?? item;
+					const slots = c.slots.map((s) => shiftSlot(s, shift));
+					const due = next.deadline && new Date(next.deadline.replace(" ", "T"));
+					return due && slots.some((s) => s.end > due) ? "full" : { item: next, slots };
+				}
+			}
+			const byHand = byHandOf(c, words, fields);
+			if (byHand) return byHand;
+			const next = editItem(item, words, fields, days, now);
+			if (!next) return null;
+			if (fixed && next.startsAt && says(fields) && new Date(next.startsAt.replace(" ", "T")) < now && new Date(item.startsAt!.replace(" ", "T")) >= now) return "full";
+			return { item: next, release: says(fields) && c.slots.every((s) => s.held) };
+		}, said, base);
+	/** Words no edit reads: more of the task's name or place, or another task. Anything else leaves the plan as it is. */
+	const grow = async (added: string, said: { text: string; via?: Via }, from: { text: string; plan: Confirm }): Promise<EditMsg> => {
+		const source = said.via ?? "typed", ref = nowWC(zonedNow(tz));
+		if (CHANGE.test(fold(added.replace(/^[\s,.;]+/, "")).text)) return "unclear";
+		const [old, now] = await Promise.all([from.text, said.text].map((text) => readText({ text, source, ref })));
+		const [was] = old.items, [is] = now.items;
+		// "t2 19h, t4 20h" reads as more rows of the same task: that is a change nobody can say yet, not a second task.
+		if (was && now.items.length > old.items.length && namesTask(added) && now.items.some((i) => !old.items.some((o) => sameTitle(o, i)))) {
+			await submit(said.text, said.via, { plan: from.plan, title: was.title });
+			return "";
+		}
+		if (!was || !is || now.items.length !== 1 || old.items.length !== 1 || whenOf(was) !== whenOf(is)) return "unclear";
+		const more = { ...(is.title !== was.title && { title: is.title }), ...(is.location !== was.location && { location: is.location }), ...(is.note !== was.note && { note: is.note }) };
+		if (!Object.keys(more).length) return "unclear";
+		return remake(async (c) => ({ ...c, item: { ...c.item, ...more } }), said, from.plan);
+	};
 	const resend = async (line: string, via: "typed" | "voice"): Promise<EditMsg> => {
 		const body = squash(line);
 		if (!body || body === sent.current.text) return "";
 		if (offline) return "offline";
-		const added = body.startsWith(sent.current.text) ? body.slice(sent.current.text.length) : "";
-		// Only whole words: "6:3" grown to "6:30" is a new line.
-		if (/^[\s,.;]+\S/.test(added)) {
-			const said = { text: body, via: via === "voice" ? via : undefined };
-			const msg = await edit(added.replace(/^[\s,.;]+/, ""), said, via);
-			if (msg === "same") sent.current = said; // the plan already says it
-			if (msg !== "unclear") return msg;
+		const said = { text: body, via: via === "voice" ? via : undefined };
+		const back = confirm && trail.current.find((x) => x.text === body);
+		if (back) {
+			sent.current = said;
+			setConfirm(back.plan);
+			return "";
 		}
-		await submit(body, via === "voice" ? via : undefined);
+		// Only whole words: "6:3" grown to "6:30" is a new line.
+		const from = confirm && trail.current.filter((x) => body.startsWith(x.text) && /^[\s,.;]+\S/.test(body.slice(x.text.length))).at(-1);
+		if (from) {
+			const added = body.slice(from.text.length);
+			const msg = await edit(added.replace(/^[\s,.;]+/, ""), said, via, from.plan);
+			if (msg === "same") {
+				sent.current = said; // the plan already says it
+				setConfirm({ ...from.plan });
+			}
+			return msg === "unclear" ? grow(added, said, from) : msg;
+		}
+		await submit(body, said.via);
 		return "";
 	};
 	const change = (words: Partial<SeriesWords>, fields: EditFields = {}) =>
-		remake(async (c, days, now) => editItem(c.item, { scope: "following", stop: false, rest: "", ...words }, fields, days, now));
+		remake(async (c, days, now) => {
+			const item = editItem(c.item, { scope: "following", stop: false, rest: "", ...words }, fields, days, now);
+			return item && { item };
+		});
 
 	/** Builds the server create input for one read item at `now`. */
 	const inputFor = (item: ReaderItem, now: Date, keep: Line["sittings"] = []): CreateSessionInput => {
@@ -638,7 +778,7 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 		for (const entry of timed) {
 			const kept = keptOf(entry.item);
 			const inputs =
-				kept && entry.item.rrule
+				kept && (entry.item.rrule || entry.item.startsAt)
 					? buildItems(pinned(rowOf(understoodOfItem(entry.item, tz), now, tz), kept, tz), now).items.map(toCreateInput)
 					: [inputFor(entry.item, now, sittingsOf(kept ?? [], tz))];
 			batchInputs.push(...inputs);
@@ -677,7 +817,7 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			const taken: Slot[] = [];
 			for (const entry of [...timed, ...prepOnly]) {
 				const kept = keptOf(entry.item);
-				out[entry.index] = await (kept && entry.item.rrule ? Promise.resolve(kept) : peek(entry.item, kept, taken, now)).then(
+				out[entry.index] = await (kept && (entry.item.rrule || entry.item.startsAt) ? Promise.resolve(kept) : peek(entry.item, kept, taken, now)).then(
 					(slots) => (taken.push(...slots), slots),
 					(err) => reportError("add", err),
 				);

@@ -44,6 +44,22 @@ describe("editPatch", () => {
 		expect(patch({ range: { from: "2026-12-17", to: "2026-12-19" } }, { ...task, deadline: null })).toEqual({
 			scheduledStartTime: "2026-12-17T14:00:00.000Z",
 		}));
+	it("sends at most 60 days, and one for a range said backwards", () => {
+		expect(patch({ range: { from: "2026-12-17", to: "2027-06-01" } }).days).toHaveLength(60);
+		expect(patch({ range: { from: "2026-12-17", to: "2026-12-10" } }).days).toEqual(["2026-12-17"]);
+	});
+	it("takes a shift back past midnight to the day before", () =>
+		expect(patch({ shift: { minutes: -60 } }, { ...task, scheduledStartTime: "2026-12-16T17:30:00.000Z" })).toEqual({ scheduledStartTime: "2026-12-16T16:30:00.000Z" }));
+	// 21:00 on Wed 16/12, no deadline: the words give a start.
+	it.each<[string, EditFields, string]>([
+		["a part of the day it is not in", { windows: ["MORNING"] }, "2026-12-16T02:00:00.000Z"],
+		["a part of the day it is in", { windows: ["NIGHT"] }, "2026-12-16T14:00:00.000Z"],
+		["a bound after it", { after: 1320 }, "2026-12-16T15:00:00.000Z"],
+		["a bound before it", { before: 1200 }, "2026-12-16T12:00:00.000Z"],
+		["a week it is already in", { range: { from: "2026-12-14", to: "2026-12-20" } }, "2026-12-16T14:00:00.000Z"],
+		["a day and a part of it", { range: { from: "2026-12-18" }, windows: ["MORNING"] }, "2026-12-18T02:00:00.000Z"],
+	])("an event takes %s", (_, f, scheduledStartTime) => expect(patch(f, { ...task, deadline: null })).toEqual({ scheduledStartTime }));
+	it("clears the deadline", () => expect(patch({ deadline: "" })).toEqual({ deadline: null }));
 	it("sets the length", () => expect(patch({ len: 90 })).toEqual({ durationMinutes: 90 }));
 	it("rounds a length to 5 minutes", () => {
 		expect(patch({ by: 45 })).toEqual({ durationMinutes: 105 });

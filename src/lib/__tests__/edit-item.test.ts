@@ -58,6 +58,19 @@ it.each<[string, Partial<ReaderItem>]>([
 	["ở thư viện", { location: "thư viện" }],
 ])("a one-off: %s", (text, want) => expect(say(text, essay, ["2026-12-24"])).toMatchObject(want));
 
+it("a clock with no day is today while it is ahead, else tomorrow, never before the day the task may start", () => {
+	const task = { ...essay, type: "TASK", deadline: undefined } as ReaderItem;
+	expect(say("20h", task, ["2026-12-24"])?.startsAt).toBe("2026-12-23 20:00");
+	expect(say("9h sáng", task, ["2026-12-24"])?.startsAt).toBe("2026-12-24 09:00");
+	expect(say("20h", { ...task, notBefore: "2026-12-28 00:00" }, ["2026-12-28"])?.startsAt).toBe("2026-12-28 20:00");
+});
+
+it("a deadline the old part of the day set opens to the day's end; one that was said stays", () => {
+	const morning = { ...essay, deadline: "2026-12-24 11:00", windows: ["MORNING"] } as ReaderItem;
+	expect(say("tối", morning, ["2026-12-24"])?.deadline).toBe("2026-12-24 23:59");
+	expect(say("tối", { ...morning, inferred: [] }, ["2026-12-24"])?.deadline).toBe("2026-12-24 11:00");
+});
+
 it("a nudge past midnight takes the day with it", () => {
 	const at = (startsAt: string) => ({ ...run, startsAt }) as ReaderItem;
 	expect(say("muộn hơn", at("2026-12-24 23:45"), daily)?.startsAt).toBe("2026-12-25 00:15");

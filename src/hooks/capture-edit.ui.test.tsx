@@ -56,10 +56,10 @@ it("the run for two weeks is 14 sittings; words added to the line change the pla
 	const byHand = result.current.confirm!.slots;
 	expect(await line("Chạy bộ mỗi ngày lúc 9:00 đến 9:30 trong 1 tuần")).toBe("");
 	expect(await add(", trừ chủ nhật")).toBe("");
-	expect(result.current.confirm!.slots).toBe(byHand);
+	expect(result.current.confirm!.slots).toEqual(byHand);
 	await act(async () => result.current.followText());
 	expect(result.current.confirm!.byText).toBeUndefined();
-	expect(result.current.confirm!.slots.map((s) => s.start.getHours())).toEqual(Array(7).fill(9));
+	expect(result.current.confirm!.slots.map((s) => s.start.getHours())).toEqual(Array(6).fill(9)); // a week without its Sunday, not seven runs
 	expect(result.current.confirm!.slots.some((s) => s.start.getDay() === 0)).toBe(false);
 
 	// Another title is another task: nothing by hand carries over.

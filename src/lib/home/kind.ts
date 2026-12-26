@@ -5,7 +5,7 @@ import type { Kind } from "@/components/ui/type-badge";
 import { clock, DAY1, minsText, plusDays, weekdayOf } from "@/lib/home/edit";
 import { t } from "@/lib/i18n";
 
-/** The mockup kind of a sitting. A task that prepares an exam is "study". */
+/** The mockup kind of a sitting. A task that prepares for another session is "study". */
 export function kindOf(s: Session): Kind {
 	if (s.type === "LECTURE") return "lec";
 	if (s.type === "ASSIGNMENT") return "asg";
@@ -20,13 +20,17 @@ export const isDueMark = (s: Pick<Session, "type" | "deadline" | "scheduledStart
 	s.type === "ASSIGNMENT" && (!s.deadline || Date.parse(s.deadline) === Date.parse(s.scheduledStartTime ?? ""));
 
 export function kindLabel(k: Kind): string {
-	const labels: Record<Kind, string> = { lec: "Classes", asg: "Due", exam: "Exam", study: "Revise", task: "Personal task", dnd: "Busy", hol: "All day", danger: "", plain: "" }; // the last two are badge looks, never a session
+	const labels: Record<Kind, string> = { lec: "Classes", asg: "Due", exam: "Exam", study: "Prep", task: "Personal task", dnd: "Busy", hol: "All day", danger: "", plain: "" }; // the last two are badge looks, never a session
 	return t(labels[k]);
 }
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const dayOf = (d: Date) => format(d, "yyyy-MM-dd");
 const minutesOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
+
+/** Whether two sittings are of one prep plan. Tasks written one by one for the same event are apart. */
+export const samePrep = (a: Session, b: Session): boolean =>
+	a.id === b.id || (a.prepForSessionId === b.prepForSessionId && (a.planGroupId ?? null) === (b.planGroupId ?? null) && (!!a.planGroupId || a.source !== "USER"));
 
 /** Whether a sitting shows on `day` (`YYYY-MM-DD`): it starts then, or the day before and runs past midnight. */
 export function spansDay(s: Session, day: string, tz: string): boolean {
@@ -48,7 +52,7 @@ export function itemMeta(s: Session, siblings: Session[], tz: string, day?: stri
 	if (kind === "exam") return [room && t("Room {room}", { room }), s.examFormat?.toLowerCase()].filter(Boolean).join(", ");
 	if (isDueMark(s)) return s.source === "LMS" ? "LMS" : "";
 	if (kind === "hol") return t("All day");
-	const group = s.prepForSessionId ? (x: Session) => x.prepForSessionId === s.prepForSessionId : s.seriesId ? (x: Session) => x.seriesId === s.seriesId : null;
+	const group = s.prepForSessionId ? (x: Session) => samePrep(x, s) : s.seriesId ? (x: Session) => x.seriesId === s.seriesId : null;
 	const at = (x: Session) => Date.parse(x.scheduledStartTime ?? "");
 	const sitting = group ? siblings.filter(group).sort((a, b) => at(a) - at(b)) : [];
 	const part = sitting.length > 1 ? t("Session {i}/{n}", { i: sitting.findIndex((x) => x.id === s.id) + 1, n: sitting.length }) : "";

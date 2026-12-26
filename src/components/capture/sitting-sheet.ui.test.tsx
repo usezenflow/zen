@@ -2,7 +2,7 @@
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react-native";
 import { createSession } from "@/api/tasks";
 import { SittingSheet } from "@/components/capture/sitting-sheet";
-import { type Slot, useCaptureSubmit } from "@/hooks/use-capture-submit";
+import { type CaptureSubmit, type Slot, useCaptureSubmit } from "@/hooks/use-capture-submit";
 import { localServer } from "@/lib/local-api";
 
 jest.mock("@/components/home/overlay-sheet", () => ({ OverlaySheet: ({ children }: { children: unknown }) => children }));
@@ -69,4 +69,42 @@ it("a morning with no gap long enough leaves the sitting whole", async () => {
 	const { slots, after } = await edited("viết báo cáo ngày mai", "sang");
 	expect(lengths(after!)).toEqual(lengths(slots));
 	await (await localServer()).prisma.session.deleteMany({ where: {} });
+});
+
+it("Done and Remove wait while an edit is in flight, and Done keeps the edit once it settles", async () => {
+	const hook = await renderHook(() => useCaptureSubmit({ tz: "Asia/Saigon", setTyping: () => {} }));
+	await act(async () => {
+		const p = hook.result.current.submit("viết báo cáo ngày mai");
+		await jest.advanceTimersByTimeAsync(2000);
+		await p;
+	});
+	const { item, slots } = hook.result.current.confirm!;
+	let release!: () => void;
+	const gate = new Promise<void>((r) => (release = r));
+	// The server's answer for the moved sitting is held until the test lets it go.
+	const peek: CaptureSubmit["peek"] = async (_item, held = []) => {
+		await gate;
+		return held;
+	};
+	const onDone = jest.fn();
+	await render(
+		<SittingSheet item={item} slots={slots} index={0} tz="Asia/Saigon" due={null} kind="study" late={() => false} peek={peek} onPreview={() => {}} onDone={onDone} onClose={() => {}} />,
+	);
+	await act(async () => {
+		fireEvent(screen.getByTestId("line"), "submitEditing", { nativeEvent: { text: "8h tối nay" } });
+		await jest.advanceTimersByTimeAsync(2000);
+	});
+	expect(screen.getByTestId("sit.done")).toBeDisabled();
+	expect(screen.getByTestId("sit.remove")).toBeDisabled();
+	await act(async () => {
+		release();
+		await jest.advanceTimersByTimeAsync(2000);
+	});
+	expect(screen.getByTestId("sit.done")).toBeEnabled();
+	await fireEvent.press(screen.getByTestId("sit.done"));
+	expect(onDone).toHaveBeenCalledTimes(1);
+	const [, list] = onDone.mock.calls[0];
+	expect(list).toHaveLength(slots.length);
+	expect(list.some((s: Slot) => s.start.toISOString() === "2026-11-17T13:00:00.000Z")).toBe(true);
+	await hook.unmount();
 });

@@ -325,7 +325,7 @@ export function SittingSheet({
 					{whenText(session, tz, today)}
 				</T>
 			</View>
-			<EditInfo info={{ place: null, note: null, due: dueText(session, tz), prep: null, repeat: null }} kind={kind} fresh={{}} />
+			<EditInfo info={{ place: null, note: null, due: dueText(session, tz), prep: item.prepFor ? { title: item.prepFor.title, done: 0, total: 1 } : null, repeat: null }} kind={kind} fresh={{}} />
 			{note}
 			{offline ? null : (
 				<EditLine
@@ -357,7 +357,7 @@ export function SittingSheet({
 						>
 							<UiIcon name="x" size={26} color={token(dark, "foreground")} />
 						</Button>
-						<Button testID="sit.done" style={{ flex: 1 }} onPress={() => onDone(withTotal(item, total(list)), list)}>
+						<Button testID="sit.done" style={{ flex: 1 }} disabled={working} onPress={() => onDone(withTotal(item, total(list)), list)}>
 							<UiIcon name="check" size={24} color={token(dark, "background")} />
 							<Text>{t("Done")}</Text>
 						</Button>
@@ -367,6 +367,7 @@ export function SittingSheet({
 				<View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12 }}>
 					<Button
 						testID="sit.remove"
+						disabled={working}
 						variant="destructive"
 						accessibilityLabel={t("Remove session")}
 						style={{ width: 64, height: 64, paddingHorizontal: 0 }}
@@ -374,7 +375,7 @@ export function SittingSheet({
 					>
 						<UiIcon name="trash" size={26} color={token(dark, "destructive")} />
 					</Button>
-					<Button testID="sit.done" variant="secondary" style={{ flex: 1 }} onPress={() => sheet.current?.dismiss()}>
+					<Button testID="sit.done" variant="secondary" style={{ flex: 1 }} disabled={working} onPress={() => sheet.current?.dismiss()}>
 						<Text>{t("Done")}</Text>
 					</Button>
 				</View>

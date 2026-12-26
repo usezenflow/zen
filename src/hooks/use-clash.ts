@@ -88,8 +88,8 @@ export function useClash(tz: string, open: boolean) {
 		};
 	};
 
-	/** Moves the other tasks to the pick's spans, then calls `place` for the new item. A failed move puts the done ones back and places nothing. */
-	const apply = async (found: Found, pick: ClashPick, place: (landing: Landing) => void) => {
+	/** Moves the other tasks to the pick's spans, then calls `place` for the new item. A failed move, or `live` turning false while they move, puts the done ones back and places nothing. */
+	const apply = async (found: Found, pick: ClashPick, live: () => boolean, place: (landing: Landing) => void) => {
 		const { tasks, out } = found.clash;
 		const spans = out.plans[pick];
 		if (!spans) return;
@@ -98,6 +98,7 @@ export function useClash(tz: string, open: boolean) {
 		const undo = () => Promise.all(done.map((d) => updateSession(d.id, d.was)));
 		try {
 			for (const [i, x] of tasks.entries()) {
+				if (!live()) break;
 				const s = sessions.find((y) => y.id === x.id);
 				const [a, b] = spans[i];
 				if (!s || (Date.parse(iso(a)) === Date.parse(s.scheduledStartTime ?? "") && b - a === s.durationMinutes)) continue;
@@ -109,6 +110,7 @@ export function useClash(tz: string, open: boolean) {
 			showErrorToast(toast, error, "Couldn't save");
 			return;
 		}
+		if (!live()) return void (await undo().catch((error) => showErrorToast(toast, error, "Couldn't save")));
 		const i = tasks.findIndex((x) => x.isNew);
 		const mine = tasks[i].at ? {} : { start: new Date(iso(spans[i][0])), minutes: spans[i][1] - spans[i][0] };
 		place({ ...mine, undo });
