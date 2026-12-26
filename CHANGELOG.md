@@ -1,5 +1,15 @@
 # zen
 
+## 27.1.10
+
+### Patch Changes
+
+- Thêm việc: gõ “chuẩn bị cho họp nhóm” hay “ôn thi CSDL” thì hạn là lúc buổi đó bắt đầu, tên buổi hiện ngay cạnh hạn
+- Dấu ' là phút: “gym 45'”, “học 1h30'”, “lùi 15'”
+- Sửa cả chuỗi buổi bằng một câu: “tất cả lùi 1 ngày”, “sang tuần sau”, “kéo dài 2 ngày”. Không còn mất buổi hay rơi vào giờ đã qua
+- Câu sửa nào chưa hiểu thì app nói ngay và giữ nguyên lịch. Hoàn tác đưa việc về đúng giờ cũ
+- Đọc đúng “thứ 2 9h học toán thứ 3 10h học lý”, “mỗi ngày 21h 30p” và “bỏ hạn”
+
 ## 27.1.9
 
 ### Patch Changes
