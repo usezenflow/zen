@@ -193,6 +193,22 @@ it("tells the screens once the prep of a typed exam is there", async () => {
   stop();
 });
 
+it("a phone event the student deleted stays deleted, and one the phone took away can come back", async () => {
+  const start = new Date(NOW.getTime() + 24 * HOUR).toISOString();
+  const event = (id: string) => ({ externalKey: `device:cal:${id}:${Date.parse(start)}`, type: "DND", title: id, scheduledStartTime: start, durationMinutes: 60 });
+  const sync = (...ids: string[]) => call("PUT", "/sessions/device", { from: NOW.toISOString(), to: new Date(NOW.getTime() + 48 * HOUR).toISOString(), events: ids.map(event) });
+  const live = async () => (await s.prisma.session.findMany({ where: { source: "DEVICE", deleted: false } })).map((x) => x.title).sort();
+  await sync("dentist", "gym");
+  const [dentist] = await s.prisma.session.findMany({ where: { title: "dentist" } });
+  await call("DELETE", `/sessions/${dentist.id}`);
+  expect(await sync("dentist", "gym")).toEqual({ upserted: 0, removed: 0 });
+  expect(await live()).toEqual(["gym"]);
+  await sync(); // the calendar is turned off, or the events left the phone
+  expect(await live()).toEqual([]);
+  await sync("dentist", "gym");
+  expect(await live()).toEqual(["gym"]);
+});
+
 it("answers the connection rows while a slow login holds the lock", async () => {
   s = await Server.open(memoryStorage(), [() => [["GET", /^\/integrations$/, async () => ({ integrations: [] }), true]]]);
   let free = () => {};
