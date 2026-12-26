@@ -1,5 +1,12 @@
 # zen
 
+## 27.1.12
+
+### Patch Changes
+
+- Xóa giờ bận lấy từ lịch điện thoại thì nó mất hẳn trong app, không tự hiện lại. Sự kiện gốc trên điện thoại vẫn còn
+- Xóa giờ bận của app ngay trên lịch điện thoại thì app cũng xóa theo. Lỡ xóa việc, buổi học hay buổi thi ở đó thì app ghi lại
+
 ## 27.1.11
 
 ### Patch Changes
