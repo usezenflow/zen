@@ -225,6 +225,14 @@ function Toast({
 		},
 		[hide, opacity, translateX, translateY],
 	);
+	/** Runs a button and closes the toast. A second tap while it fades does nothing: Undo is only for once. */
+	const ran = useRef(false);
+	const runOnce = (run: () => void) => {
+		if (ran.current) return;
+		ran.current = true;
+		run();
+		dismiss(0);
+	};
 
 	useEffect(() => {
 		opacity.value = withTiming(1, { duration: ENTRANCE_DURATION });
@@ -390,8 +398,7 @@ function Toast({
 											accessibilityLabel={b.label}
 											style={{ minHeight: 48, paddingHorizontal: 18 }}
 											onPress={() => {
-												b.onPress();
-												dismiss(0);
+												runOnce(b.onPress);
 											}}
 										>
 											<Text>{b.label}</Text>
@@ -404,8 +411,7 @@ function Toast({
 											accessibilityLabel={primaryAction.label}
 											style={{ minHeight: 48, flex: 1 }}
 											onPress={() => {
-												primaryAction.onPress();
-												dismiss(0);
+												runOnce(primaryAction.onPress);
 											}}
 										>
 											<Text>{primaryAction.label}</Text>
@@ -442,8 +448,7 @@ function Toast({
 								onPress={() => {
 									if (ask) ask.onOpen();
 									else if (action && !actions) {
-										action.onPress();
-										dismiss(0);
+										runOnce(action.onPress);
 									}
 								}}
 							>
@@ -488,8 +493,7 @@ function Toast({
 								accessibilityLabel={ask.label}
 								style={{ minHeight: 48, paddingHorizontal: 18, marginLeft: "auto" }}
 								onPress={() => {
-									ask.onPress();
-									dismiss(0);
+									runOnce(ask.onPress);
 								}}
 							>
 								<Text>{ask.label}</Text>
@@ -503,8 +507,7 @@ function Toast({
 								accessibilityLabel={primaryAction.label}
 								style={{ minHeight: 48, paddingHorizontal: 18, marginLeft: "auto" }}
 								onPress={() => {
-									primaryAction.onPress();
-									dismiss(0);
+									runOnce(primaryAction.onPress);
 								}}
 							>
 								<Text>{primaryAction.label}</Text>
