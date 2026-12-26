@@ -50,7 +50,9 @@ export function reviewDeviceEvents(links: DeviceLinks, phone: Record<string, Pho
 			const fits = alarms.length <= MAX_SESSION_REMINDERS && alarms.every((minutes) => minutes >= 0 && minutes <= MAX_REMINDER_MINUTES);
 			if (fits) {
 				// Every alarm deleted on the phone is no reminder (0), not the default one.
-				review.reminders.push({ key, minutes: alarms.length ? alarms : [0] });
+				const minutes = alarms.length ? alarms : [0];
+				// Saved already: a busy block is written without alarms, so its link never catches up, and each save starts another sync.
+				if (minutes.join() !== session.reminderMinutes.join()) review.reminders.push({ key, minutes });
 			} else {
 				review.restore.add(key);
 				continue;
