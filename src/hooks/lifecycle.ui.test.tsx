@@ -4,7 +4,7 @@ import * as SecureStore from "expo-secure-store";
 import * as Notifications from "expo-notifications";
 import { AppState } from "react-native";
 import { dismissNotification, listNotifications } from "@/api/notifications";
-import { listSessions, listSessionsSpan } from "@/api/tasks";
+import { listSessions, listSessionsSpan, removeSession } from "@/api/tasks";
 import { useCalendarSessions } from "@/hooks/use-calendar-sessions";
 import { useClash } from "@/hooks/use-clash";
 import { useDeviceCalendar } from "@/hooks/use-device-calendar";
@@ -45,11 +45,11 @@ jest.mock("@/components/ui/toast", () => ({ useToast: () => ({ toast: jest.fn() 
 jest.mock("@/components/capture/clash-sheet", () => ({ ClashSheet: () => null }));
 jest.mock("@/components/ui/type-badge", () => ({ TypeBadge: () => null }));
 jest.mock("@/api/notifications", () => ({ listNotifications: jest.fn(), dismissNotification: jest.fn() }));
-jest.mock("@/api/tasks", () => ({ listSessions: jest.fn(), listSessionsSpan: jest.fn(), updateSession: jest.fn() }));
+jest.mock("@/api/tasks", () => ({ listSessions: jest.fn(), listSessionsSpan: jest.fn(), removeSession: jest.fn(async () => {}), updateSession: jest.fn() }));
 jest.mock("@/api/device-calendar", () => ({ setCalendarTarget: jest.fn(async () => {}), syncDeviceEvents: jest.fn(async () => ({ upserted: 0, removed: 0 })) }));
 jest.mock("@/lib/daily-loop", () => ({ scheduleDailyLoop: jest.fn(async () => {}) }));
 jest.mock("@/lib/device-calendar/expo-adapter", () => ({
-	expoCalendarAdapter: { ensureCalendar: jest.fn(async (kind: string) => kind), listOtherEvents: jest.fn(async () => []), readEvent: jest.fn() },
+	expoCalendarAdapter: { ensureCalendar: jest.fn(async (kind: string) => kind), listOtherEvents: jest.fn(async () => []), readEvent: jest.fn(), listEvents: jest.fn(async () => []), createEvent: jest.fn(async () => "new"), updateEvent: jest.fn(), deleteEvent: jest.fn() },
 }));
 
 const mocked = <T extends (...a: never[]) => unknown>(f: T) => f as unknown as jest.Mock;
@@ -190,6 +190,36 @@ it("phone calendar: an edit made during a sync gets its own sync after it", asyn
 	await settle();
 	expect(mocked(listSessions).mock.calls.length).toBe(2 * once);
 	expect(useDeviceCalendar.getState().syncing).toBe(false);
+});
+
+it("phone calendar: a busy block deleted there goes, a task is written back, and a lost calendar deletes nothing", async () => {
+	const startMs = Date.now() + 3_600_000;
+	const row = (id: string, type: string) => ({ id, type, title: id, source: "USER", scheduledStartTime: new Date(startMs).toISOString(), durationMinutes: 60, reminderMinutes: [] });
+	const link = (kind: "DND" | "TASK") => ({ eventId: `ev-${kind}`, kind, hash: "h", startMs, endMs: startMs + 3_600_000 });
+	const calendarIds = { TASK: "TASK", EXAM: "EXAM", ASSIGNMENT: "ASSIGNMENT", LECTURE: "LECTURE", DND: "DND" };
+	const sync = async (ids: typeof calendarIds) => {
+		useDeviceCalendar.setState({ state: { ...EMPTY_STATE, enabled: true, calendarIds: ids, links: { busy: link("DND"), task: link("TASK") } }, syncing: false });
+		await useDeviceCalendar.getState().syncNow(true);
+	};
+	let rows = [row("busy", "DND"), row("task", "TASK")];
+	mocked(listSessions).mockImplementation(async () => ({ sessions: rows }));
+	mocked(expoCalendarAdapter.readEvent).mockResolvedValue(null);
+	mocked(expoCalendarAdapter.updateEvent).mockRejectedValue(new Error("gone"));
+
+	await sync({ ...calendarIds, DND: "old", TASK: "old" });
+	expect(removeSession).not.toHaveBeenCalled();
+
+	mocked(removeSession).mockRejectedValueOnce(new Error("refused"));
+	await sync(calendarIds);
+	expect(useDeviceCalendar.getState().state.links.busy.eventId).toBe("new"); // still in zen, so written back
+
+	mocked(removeSession).mockClear().mockImplementationOnce(async (id: string) => { rows = rows.filter((r) => r.id !== id); });
+	await sync(calendarIds);
+	expect(mocked(removeSession).mock.calls).toEqual([["busy"]]);
+	const { links } = useDeviceCalendar.getState().state;
+	expect(links.busy).toBeUndefined();
+	expect(links.task.eventId).toBe("new");
+	mocked(expoCalendarAdapter.readEvent).mockReset();
 });
 
 it("notices: turned off means none from the background either", async () => {

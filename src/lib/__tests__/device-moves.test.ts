@@ -12,6 +12,7 @@ function task(over: Partial<Session> = {}): Session {
 		type: "TASK",
 		scheduledStartTime: new Date(START).toISOString(),
 		durationMinutes: 60,
+		reminderMinutes: [],
 		...over,
 	} as Session;
 }
@@ -38,6 +39,17 @@ describe("reviewDeviceEvents", () => {
 		const review = reviewDeviceEvents(links, { e1: null }, sessions(task()));
 		expect(review.moves).toEqual([]);
 		expect([...review.restore]).toEqual(["s1"]);
+		expect(review.removed).toEqual([]);
+	});
+
+	it("removes a busy block the phone deleted, unless Zenflow moved it after the last write", () => {
+		const removed = reviewDeviceEvents(links, { e1: null }, sessions(task({ type: "DND" })));
+		expect(removed.removed).toEqual(["s1"]);
+		expect(removed.restore.size).toBe(0);
+		const moved = task({ type: "DND", scheduledStartTime: new Date(START + HOUR).toISOString() });
+		const kept = reviewDeviceEvents(links, { e1: null }, sessions(moved));
+		expect(kept.removed).toEqual([]);
+		expect([...kept.restore]).toEqual(["s1"]);
 	});
 
 	it("leaves events it could not read alone", () => {
@@ -89,6 +101,12 @@ describe("reviewDeviceEvents reminders", () => {
 	it("keeps an alarm deleted on the phone as no reminder, not the default one", () => {
 		const review = reviewDeviceEvents(linkWithAlarm, { e1: { startMs: START, endMs: START + HOUR, alarms: [] } }, new Map([["s1", task()]]));
 		expect(review.reminders).toEqual([{ key: "s1", minutes: [0] }]);
+	});
+
+	it("does not save an alarm the session already has, or a busy block would sync forever", () => {
+		const busy: DeviceLinks = { s1: { ...linkWithAlarm.s1, alarms: [] } };
+		const review = reviewDeviceEvents(busy, { e1: { startMs: START, endMs: START + HOUR, alarms: [10] } }, sessions(task({ type: "DND", reminderMinutes: [10] })));
+		expect(review.reminders).toEqual([]);
 	});
 
 	it("rewrites phone alarms over the two-alarm limit", () => {

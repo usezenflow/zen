@@ -2,7 +2,7 @@ import type { Session } from "@/shared";
 import { describe, expect, it } from "vitest";
 import { buildSpecs, listRanges, type PlanContext, planSync } from "../device-calendar/plan";
 import { createDeviceCalendarStore } from "../device-calendar/store";
-import { type CalendarAdapter, type DeviceCalendarState, EMPTY_STATE, removeDeviceCalendar, syncDeviceCalendar } from "../device-calendar/sync";
+import { type CalendarAdapter, type DeviceCalendarState, EMPTY_STATE, readPhone, removeDeviceCalendar, syncDeviceCalendar } from "../device-calendar/sync";
 
 const ctx: PlanContext = {
 	timeZone: "Asia/Ho_Chi_Minh",
@@ -63,6 +63,11 @@ function fakePhone() {
 			calendars.delete(id);
 			for (const [k, e] of events) if (e.calendarId === id) events.delete(k);
 			return Promise.resolve();
+		},
+		listEvents: (calendarId, from, to) => {
+			if (!calendars.has(calendarId)) return Promise.reject(new Error("no calendar"));
+			const inside = [...events].filter(([, e]) => e.calendarId === calendarId && e.startMs >= from.getTime() && e.startMs <= to.getTime());
+			return Promise.resolve(inside.map(([id, e]) => ({ id, title: e.title, startMs: e.startMs })));
 		},
 		listOtherEvents: () => Promise.resolve([]),
 	};
@@ -273,5 +278,47 @@ describe("listRanges", () => {
 		expect(ranges).toHaveLength(count);
 		expect(ranges[0][0]).toEqual(from);
 		expect(ranges.at(-1)![1]).toEqual(to);
+	});
+});
+
+describe("readPhone", () => {
+	const busy = [session("a", { type: "DND" }), session("b", { type: "DND" })];
+	const written = async () => {
+		const phone = fakePhone();
+		const { state } = await syncDeviceCalendar(phone.adapter, enabled, busy, ctx);
+		return { ...phone, state, read: () => readPhone(phone.adapter, state.calendarIds, state.links, new Map(busy.map((s) => [s.id, s])), ctx) };
+	};
+
+	it("says a deleted event is gone, even with another one at the same time", async () => {
+		const { events, state, read } = await written();
+		events.delete(state.links.a.eventId);
+		const { phone, links } = await read();
+		expect(phone[links.a.eventId]).toBeNull();
+		expect(phone[links.b.eventId]).toBeTruthy();
+	});
+
+	it("follows an event whose id the phone changed", async () => {
+		const { events, state, read } = await written();
+		events.set("new-id", events.get(state.links.a.eventId)!);
+		events.delete(state.links.a.eventId);
+		const { phone, links } = await read();
+		expect(links.a.eventId).toBe("new-id");
+		expect(Object.values(phone)).not.toContain(null);
+	});
+
+	it("follows an event that got a new id and was moved too", async () => {
+		const { events, state, read } = await written();
+		const event = events.get(state.links.a.eventId)!;
+		events.set("new-id", { ...event, startMs: event.startMs + 3_600_000 });
+		events.delete(state.links.a.eventId);
+		const { phone, links } = await read();
+		expect(links.a.eventId).toBe("new-id");
+		expect(Object.values(phone)).not.toContain(null);
+	});
+
+	it("does not call events gone when their whole calendar is", async () => {
+		const { adapter, state, read } = await written();
+		await adapter.deleteCalendar(state.calendarIds.DND!);
+		expect(Object.values((await read()).phone)).toEqual([undefined, undefined]);
 	});
 });
