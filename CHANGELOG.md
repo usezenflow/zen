@@ -1,5 +1,12 @@
 # zen
 
+## 27.1.9
+
+### Patch Changes
+
+- iPhone: thẻ buổi đang chạy trên màn hình khóa không còn nền vàng chói, gọn hơn, tên việc nằm trên giờ và thời gian còn lại
+- iPhone: bỏ dòng số mờ dưới thanh tiến độ của thẻ
+
 ## 27.1.8
 
 ### Patch Changes
