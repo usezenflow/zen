@@ -147,7 +147,7 @@ export function EditSheet(props: EditSheetProps) {
 			{repeatOpen && s.repeat ? (
 				<RepeatEditor days={s.repeat.days} from={s.repeat.from} today={s.repeat.today} time={s.repeat.time} minutes={s.repeat.minutes} busy={!!s.loading} onDirty={setTapping} onChange={s.setRepeat} />
 			) : null}
-			{s.msg ? <EditMessage msg={s.msg} onKeepLate={s.late ? s.keepLate : undefined} disabled={!!s.loading} /> : null}
+			{s.msg ? <EditMessage msg={s.msg} onKeepLate={s.late ? s.keepLate : undefined} clash={s.clash} onSaveAnyway={() => void s.saveAnyway()} disabled={!!s.loading} /> : null}
 
 			<EditLine
 				value={s.text}

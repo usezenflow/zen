@@ -15,9 +15,11 @@ import { useColorScheme } from "@/lib/useColorScheme";
 
 /** What the sheet waits on: a line previewing, or a save. */
 type Loading = "preview" | "save" | null;
+/** The first fixed event a change lands on, and how many more. */
+type Clash = { title: string; when: string; more: number };
 
 /** What the sheet says back to a line it could not take (mockups/app.js `MSG`). */
-function lines(msg: Exclude<EditMsg, "">): { kind: Kind; icon: "warn" | "offline"; title: string; body: string } {
+function lines(msg: Exclude<EditMsg, "">, clash?: Clash | null): { kind: Kind; icon: "warn" | "offline"; title: string; body: string } {
 	switch (msg) {
 		case "unclear":
 			return { kind: "task", icon: "warn", title: t("Didn't get that"), body: t("Try tomorrow evening") };
@@ -29,6 +31,13 @@ function lines(msg: Exclude<EditMsg, "">): { kind: Kind; icon: "warn" | "offline
 			return { kind: "task", icon: "warn", title: t("No session then"), body: t("Try another day") };
 		case "last":
 			return { kind: "task", icon: "warn", title: t("Only 1 session left"), body: t("Keep the last one") };
+		case "clash":
+			return {
+				kind: "exam",
+				icon: "warn",
+				title: t("Lands on a fixed event"),
+				body: clash ? [clash.title, clash.when, ...(clash.more ? [t("and {count} more", { count: clash.more })] : [])].join(", ") : "",
+			};
 		case "offline":
 			return { kind: "task", icon: "offline", title: t("You're offline"), body: t("Your text is saved") };
 		case "quota":
@@ -37,8 +46,21 @@ function lines(msg: Exclude<EditMsg, "">): { kind: Kind; icon: "warn" | "offline
 }
 
 /** The sheet's answer to the line: a banner, with "keep it late" when the preview has no room before the deadline. */
-export function EditMessage({ msg, onKeepLate, disabled }: { msg: Exclude<EditMsg, "">; onKeepLate?: () => void; disabled?: boolean }) {
-	const m = lines(msg);
+export function EditMessage({
+	msg,
+	onKeepLate,
+	clash,
+	onSaveAnyway,
+	disabled,
+}: {
+	msg: Exclude<EditMsg, "">;
+	onKeepLate?: () => void;
+	clash?: Clash | null;
+	onSaveAnyway?: () => void;
+	disabled?: boolean;
+}) {
+	const m = lines(msg, clash);
+	const [action, run] = msg === "clash" ? [t("Save anyway"), onSaveAnyway] : msg === "full" && onKeepLate ? [t("Keep it late"), onKeepLate] : [];
 	return (
 		<Animated.View entering={APPEAR} testID={`edit.msg.${msg}`} style={{ marginTop: 12 }}>
 			<Banner
@@ -46,8 +68,8 @@ export function EditMessage({ msg, onKeepLate, disabled }: { msg: Exclude<EditMs
 				kind={m.kind}
 				title={m.title}
 				body={m.body}
-				action={msg === "full" && onKeepLate ? t("Keep it late") : undefined}
-				onAction={disabled ? undefined : onKeepLate}
+				action={action}
+				onAction={disabled ? undefined : run}
 			/>
 		</Animated.View>
 	);

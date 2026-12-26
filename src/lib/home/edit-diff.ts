@@ -46,6 +46,10 @@ export interface Change {
 	was: string | null;
 }
 
+/** A session's own reminder in words; null when it has none of its own and takes the default. */
+const remindText = (minutes: number[] = []): string | null =>
+	minutes.length ? (minutes.some((m) => m > 0) ? t("Remind {when} before", { when: minutes.filter((m) => m > 0).map(minsText).join(", ") }) : t("No reminder")) : null;
+
 /** The lines `after` changes against `before`, one per field of the sheet. */
 export function changesOf(before: Session, after: Session, tz: string, today: string): Change[] {
 	const out: Change[] = [];
@@ -55,8 +59,8 @@ export function changesOf(before: Session, after: Session, tz: string, today: st
 	if (before.title !== after.title) out.push({ field: "title", now: after.title, was: before.title });
 	if ((before.location ?? null) !== (after.location ?? null)) out.push({ field: "place", now: after.location ?? t("Place removed"), was: before.location ?? null });
 	if ((before.note ?? null) !== (after.note ?? null)) out.push({ field: "note", now: after.note ? t("Note updated") : t("Note removed"), was: null });
-	const [had, has] = [before, after].map((s) => (s.reminderMinutes ?? []).map(minsText).join(", "));
-	if (had !== has && has) out.push({ field: "remind", now: t("Remind {when} before", { when: has }), was: had ? t("Remind {when} before", { when: had }) : null });
+	const [had, has] = [before, after].map((s) => remindText(s.reminderMinutes));
+	if (had !== has && has) out.push({ field: "remind", now: has, was: had });
 	return out;
 }
 
@@ -74,9 +78,8 @@ export function saidOf(before: Session, after: Session, tz: string): string[] {
 	if (before.title !== after.title) out.push(t("Rename to {title}", { title: after.title }));
 	if (before.note !== after.note) out.push(after.note ? t("Note updated") : t("Note removed"));
 	if (before.location !== after.location) out.push(after.location ? t("Place {place}", { place: after.location }) : t("Place removed"));
-	const was = (before.reminderMinutes ?? []).join();
-	const now = after.reminderMinutes ?? [];
-	if (was !== now.join() && now.length) out.push(t("Remind {when} before", { when: now.map(minsText).join(", ") }));
+	const remind = remindText(after.reminderMinutes);
+	if (remind && remind !== remindText(before.reminderMinutes)) out.push(remind);
 	return out;
 }
 

@@ -114,6 +114,12 @@ export async function patchSeries(seriesId: string, input: SeriesPatch): Promise
 	return data.data;
 }
 
+/** Where a series edit would put the occurrences it changes or adds. Saves nothing. */
+export async function previewSeries(seriesId: string, input: SeriesPatch): Promise<NonNullable<SeriesPatchResponse["spans"]>> {
+	const { data } = await api.patch(`/sessions/series/${encodeURIComponent(seriesId)}`, { ...input, dryRun: true }, { timeout: SAVE_TIMEOUT_MS });
+	return data.data.spans;
+}
+
 /** Reverts a steward plan whose changes have not started. */
 export async function undoPlan(planId: string): Promise<{ planId: string; reverted: number }> {
 	const { data } = await api.post(`/sessions/plans/${encodeURIComponent(planId)}/undo`);

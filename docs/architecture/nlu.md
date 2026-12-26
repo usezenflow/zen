@@ -125,3 +125,13 @@ How it is tested and trained: [eval.md](eval.md).
 ## Tasks that prepare for an event
 
 "Chuẩn bị cho họp nhóm", "ôn thi CSDL" and "làm slide trước buổi họp" name an event already in the calendar. `src/server/prep/named.ts` looks for it among the next 30 days: exams, classes, busy blocks, assignments and other tasks, the nearest first. The task is linked to it (`prepForSessionId`), its deadline is the event's start, and the screens show the event's name with the deadline. A time said for the work itself stays: "tối nay chuẩn bị cho họp nhóm" is done tonight. "Ôn" alone looks only at exams. When a student moves the event, open tasks due at its old start take the new one. No match leaves the task as it was read.
+
+## Changes said in the same line
+
+`changesIn` in [reader.ts](../../src/server/reader.ts) finds the first clause after a comma that only changes something: "thêm 30p", "dời sang 10h", "thêm t7". The words before it are read as usual. That clause and the ones after it go through `editItem`, the code the add screen uses for an edit line, on the last item said. If one of them is not understood, the whole line is read as before.
+
+A reminder of `0` minutes is no reminder ("không nhắc"). An empty list is the student's default one.
+
+## A change that lands on a fixed event
+
+Save first asks where the change would put each session. A series edit answers with a dry run (`dryRun` on `PATCH /sessions/series/:id`). When one runs into a class, an exam or busy time ([covers.ts](../../src/lib/home/covers.ts)), the sheet names the first and waits for "Vẫn lưu".

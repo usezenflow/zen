@@ -1,4 +1,4 @@
-import { zonedDate } from "@/core";
+import { zonedDate, zonedWallClockToUtc } from "@/core";
 import type { CreateSessionInput, EditFields, EditPreview, SeriesText, Session, SittingsEdit, UpdateSessionInput } from "@/shared";
 import { EDIT_NOTE_MAX, isFlexible, MAX_SERIES_ROWS } from "@/shared";
 import { isAxiosError } from "axios";
@@ -6,14 +6,15 @@ import { format } from "date-fns";
 import * as Haptics from "expo-haptics";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { editText } from "@/api/nlu";
-import { createSession, getSessionDetails, patchSeries, previewEdit, previewSessionsBatch, removeSession, undoPlan, updateSession } from "@/api/tasks";
+import { createSession, getSessionDetails, listSessionsSpan, patchSeries, previewEdit, previewSeries, previewSessionsBatch, removeSession, undoPlan, updateSession } from "@/api/tasks";
 import { repeatText, spanText } from "@/components/home/repeat-editor";
 import type { Reach } from "@/components/home/scope-menu";
 import { useToast } from "@/components/ui/toast";
 import { useOffline } from "@/hooks/use-offline";
 import { removeLater, useRemoveSessions } from "@/hooks/use-remove-sessions";
 import { fallbackText } from "@/lib/fallback-toast";
-import { clock } from "@/lib/home/edit";
+import { coveredBy } from "@/lib/home/covers";
+import { clock, wdmOf } from "@/lib/home/edit";
 import { type Change, changesOf, deleteScopes, dueText, movedTimes, saidOf, sentence } from "@/lib/home/edit-diff";
 import { editPatch, undoPatch } from "@/lib/home/edit-fields";
 import { isDueMark, kindOf, samePrep } from "@/lib/home/kind";
@@ -28,7 +29,7 @@ import { unshort } from "@/zen/lib/nlu/reader/short";
 import { sittingsIn } from "@/zen/lib/nlu/reader/sittings";
 
 /** What the sheet says back to the line (mockups/app.js `MSG`), or "" when the line was taken. */
-export type EditMsg = "" | "unclear" | "full" | "same" | "last" | "none" | "offline" | "quota";
+export type EditMsg = "" | "unclear" | "full" | "same" | "last" | "none" | "offline" | "quota" | "clash";
 
 /** A session the line adds: where it lands, and the create that saves it there. */
 interface Added extends Sitting {
@@ -126,6 +127,8 @@ export function useEditState({
 	/** A preview with no room before the deadline, held until the student keeps it late. */
 	const [late, setLate] = useState<Pending | null>(null);
 	const [review, setReview] = useState(false);
+	/** The fixed events the waiting change would land on, once Save found them. */
+	const [covered, setCovered] = useState<Session[]>([]);
 	const [asking, setAsking] = useState<ReturnType<typeof deleteScopes> | null>(null);
 	const busy = useRef(false);
 	/** What is in flight, for the buttons: they stay disabled until it settles. */
@@ -244,7 +247,9 @@ export function useEditState({
 		if (typeof sat === "string") return sat;
 		let fields: EditFields = said;
 		let next = sw;
-		const moves = next ? movesBy(next, fields, dayOf(startOf(fromOf(next)))) : 0;
+		// "tất cả 1h sáng" on a series at 23:30 is the night it already runs into, so each sitting goes to the next day.
+		const overnight = !!next?.rest && next.scope === "following" && !fields.range && !fields.days && !fields.shift && fields.time !== undefined && fields.time < 5 * 60 && minutesOf(startOf(base)) >= 20 * 60;
+		const moves = next ? (overnight ? 1 : movesBy(next, fields, dayOf(startOf(fromOf(next))))) : 0;
 		if (next && moves) {
 			// "tất cả lùi 1 ngày", "tất cả sang tuần sau": every sitting ahead moves, none is dropped.
 			// Series words that already wait would be undone by a move of the saved days.
@@ -453,7 +458,7 @@ export function useEditState({
 	}, [pending]);
 	useEffect(() => () => onPreview(null), []);
 
-	const save = async () => {
+	const save = async (anyway: boolean) => {
 		if (!pending || busy.current) return;
 		busy.current = true;
 		setLoading("save");
@@ -471,6 +476,43 @@ export function useEditState({
 			delete row.scheduledStartTime;
 			delete row.durationMinutes;
 		}
+		const seriesId = session.seriesId as string;
+		const seriesPatch = () => {
+			const { stop: _, ...body } = series!;
+			return { ...body, scope: body.scope ?? "one", fromSessionId: fromOf(words).id, alsoId: session.id };
+		};
+		if (!anyway) {
+			try {
+				const own = preview?.session;
+				const spans = [
+					...(series ? await previewSeries(seriesId, seriesPatch()) : []),
+					...(!series && own?.scheduledStartTime && (at(own.scheduledStartTime) !== at(session.scheduledStartTime) || own.durationMinutes !== session.durationMinutes)
+						? [{ start: own.scheduledStartTime, durationMinutes: own.durationMinutes }]
+						: []),
+					...adds.map((a) => ({ start: zonedWallClockToUtc(a.start, tz).toISOString(), durationMinutes: (+a.end - +a.start) / 60_000 })),
+				];
+				if (spans.length) {
+					const starts = spans.map((s) => Date.parse(s.start));
+					const near = await listSessionsSpan(new Date(Math.min(...starts) - 864e5), new Date(Math.max(...starts) + 864e5));
+					const mine = new Set(group.map((s) => s.id));
+					const hit = coveredBy(spans, near.filter((s) => !mine.has(s.id) && (!session.seriesId || s.seriesId !== session.seriesId)));
+					if (hit.length) {
+						setCovered(hit);
+						setReview(false);
+						setMsg("clash");
+						busy.current = false;
+						setLoading(null);
+						return;
+					}
+				}
+			} catch (error) {
+				fail(error);
+				busy.current = false;
+				setLoading(null);
+				return;
+			}
+		}
+		setMsg("");
 		const was = undoPatch(session, row);
 		/** Newest first: what Undo runs, and what a half-done save takes back. */
 		const undo: (() => Promise<unknown>)[] = [];
@@ -479,15 +521,13 @@ export function useEditState({
 			for (const step of undo) await step().catch((error) => failed.push(error));
 			if (failed.length) throw failed[0];
 		};
-		const id = session.seriesId as string;
 		try {
 			if (Object.keys(text).length) {
-				const res = await patchSeries(id, { fromSessionId: session.id, scope: "all", text });
-				undo.unshift(() => patchSeries(id, { fromSessionId: session.id, scope: "all", restore: res.was }));
+				const res = await patchSeries(seriesId, { fromSessionId: session.id, scope: "all", text });
+				undo.unshift(() => patchSeries(seriesId, { fromSessionId: session.id, scope: "all", restore: res.was }));
 			}
 			if (series) {
-				const { stop: _, ...body } = series;
-				const { planId } = await patchSeries(id, { ...body, scope: body.scope ?? "one", fromSessionId: fromOf(words).id, alsoId: session.id });
+				const { planId } = await patchSeries(seriesId, seriesPatch());
 				undo.unshift(() => undoPlan(planId));
 			}
 			const saved = Object.keys(row).length ? await updateSession(session.id, row) : null;
@@ -593,7 +633,10 @@ export function useEditState({
 		pending: pending && { sentence: sentence(pending.said), count },
 		/** How far the waiting change goes, when the series could share it. */
 		reach: pending && askReach(pending) ? pending.reach : null,
-		setReach: (reach: Reach) => setPending((p) => p && { ...p, reach }),
+		setReach: (reach: Reach) => {
+			setMsg((m) => (m === "clash" ? "" : m));
+			setPending((p) => p && { ...p, reach });
+		},
 		setRepeat,
 		/** What the repeat controls start from; null off a series. */
 		repeat: session.seriesId
@@ -624,7 +667,12 @@ export function useEditState({
 		submit,
 		keepLate,
 		discard,
-		save,
+		save: () => save(false),
+		saveAnyway: () => save(true),
+		/** The first fixed event the change lands on, in words, and how many more there are. */
+		clash: covered.length
+			? { title: covered[0].title, when: `${wdmOf(dayOf(startOf(covered[0])))} ${clock(minutesOf(startOf(covered[0])))}`, more: covered.length - 1 }
+			: null,
 		del,
 		hintCtx: {
 			series: !!session.seriesId,

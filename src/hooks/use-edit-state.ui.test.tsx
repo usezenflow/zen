@@ -12,7 +12,7 @@ jest.mock("@/hooks/use-offline", () => ({ useOffline: () => false }));
 jest.mock("@/hooks/use-remove-sessions", () => ({ useRemoveSessions: () => jest.fn() }));
 jest.mock("@/components/ui/type-badge", () => ({ TypeBadge: () => null }));
 jest.mock("@/api/nlu", () => ({ editText: jest.fn() }));
-jest.mock("@/api/tasks", () => ({ previewEdit: jest.fn(), updateSession: jest.fn(), undoPlan: jest.fn(async () => {}), patchSeries: jest.fn(), getSessionDetails: jest.fn(async () => ({ seriesSessions: [] })) }));
+jest.mock("@/api/tasks", () => ({ listSessionsSpan: jest.fn(async () => []), previewSeries: jest.fn(async () => []), previewEdit: jest.fn(), updateSession: jest.fn(), undoPlan: jest.fn(async () => {}), patchSeries: jest.fn(), getSessionDetails: jest.fn(async () => ({ seriesSessions: [] })) }));
 
 const row = (id: string, start: string, over: Partial<Session> = {}) =>
 	({ id, title: id, type: "TASK", source: "USER", scheduledStartTime: start, durationMinutes: 60, deadline: null, note: null, location: null, ...over }) as unknown as Session;

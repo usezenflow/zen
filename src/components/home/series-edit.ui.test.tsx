@@ -174,3 +174,42 @@ it("taps change it: a weekday off, one session fewer, and a preset end", async (
 	expect(days(await rows())).toEqual(["11-18", "11-19", "11-20", "11-21", "11-23"]);
 	await view.unmount();
 });
+
+it("warns before a series lands on a class; Save anyway saves it", async () => {
+	await createSession({ type: "LECTURE", title: "Giải tích", durationMinutes: 90, scheduledStartTime: "2026-11-20T00:30:00.000Z" } as never); // Fri 07:30
+	const view = await open();
+	await say("tất cả 8h");
+	await save();
+	expect(screen.getByTestId("edit.msg.clash")).toHaveTextContent(/Giải tích.*07:30/);
+	expect((await rows()).map((s) => local(s).slice(11, 16))).toEqual(Array(10).fill("06:00"));
+	expect(onClose).not.toHaveBeenCalled();
+	await fireEvent.press(screen.getByText(t("Save anyway")));
+	await settle();
+	expect((await rows()).map((s) => local(s).slice(11, 16))).toEqual(Array(10).fill("08:00"));
+	await view.unmount();
+});
+
+it("a single sitting moved onto an exam warns too, and a free hour does not", async () => {
+	await createSession({ type: "EXAM", title: "Thi Lý", durationMinutes: 90, scheduledStartTime: "2026-11-18T06:00:00.000Z" } as never); // Wed 13:00
+	const view = await open();
+	await say("14h");
+	await save();
+	expect(screen.getByTestId("edit.msg.clash")).toBeTruthy();
+	await say("15h");
+	expect(screen.queryByTestId("edit.msg.clash")).toBeNull();
+	await save();
+	expect(onClose).toHaveBeenCalled();
+	expect(local((await rows())[0]).slice(0, 16)).toBe("2026-11-18T15:00");
+	await view.unmount();
+});
+
+it("a late series moved to 1h sáng goes to the night it runs into", async () => {
+	const s = await localServer();
+	await s.prisma.session.deleteMany({ where: {} });
+	await createSession({ type: "DND", title: "Trực", durationMinutes: 30, scheduledStartTime: "2026-11-18T16:30:00.000Z", rrule: "FREQ=DAILY;COUNT=3" } as never); // Wed 23:30
+	const view = await open();
+	await say("tất cả 1h sáng");
+	await save();
+	expect((await rows()).map((x) => local(x).slice(5, 16))).toEqual(["11-19T01:00", "11-20T01:00", "11-21T01:00"]);
+	await view.unmount();
+});
