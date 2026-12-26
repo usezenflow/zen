@@ -39,6 +39,9 @@ const sameStart = (a: Slot, b: Slot) => +a.start === +b.start;
 const withTotal = (item: ReaderItem, minutes: number): ReaderItem =>
 	item.rrule ? item : { ...item, durationMinutes: minutes, inferred: item.inferred.filter((k) => k !== "durationMinutes") };
 
+/** `item` at `minutes`, its sittings still to place each as long as `longest`: without it the server may cut one in two. */
+const uncut = (item: ReaderItem, minutes: number, longest: number): ReaderItem => ({ ...withTotal(item, minutes), sittingMinutes: longest });
+
 /** The item and its list without sitting `i`. What stays is held, so Add saves exactly the sittings that are listed. */
 export function withoutSitting(item: ReaderItem, list: Slot[], i: number): [ReaderItem, Slot[]] {
 	const rest = list.filter((_, j) => j !== i).map((s) => ({ ...s, held: true }));
@@ -54,7 +57,7 @@ const alone = (item: ReaderItem, minutes: number, days: string[]): ReaderItem =>
 	startsAt: undefined,
 	notBefore: undefined,
 	durationMinutes: minutes,
-	sittingMinutes: undefined,
+	sittingMinutes: minutes,
 	inferred: item.inferred.filter((k) => k !== "durationMinutes"),
 	days,
 	deadline: `${[...days].sort().at(-1)} 23:59`,
@@ -254,16 +257,17 @@ export function SittingSheet({
 				const asked = { windows: patch.windows as ReaderWindow[] | undefined, clocks: patch.clocks ?? undefined };
 				const around = item.rrule
 					? await peek({ ...alone(item, len, patch.days?.length ? patch.days : [format(own.start, "yyyy-MM-dd")]), ...asked }, [], kept)
-					: await peek({ ...withTotal(item, len + total(kept)), ...asked, days: patch.days }, kept);
-				const mine = around.find((p) => !kept.some((k) => sameStart(k, p)));
-				if (!mine) return setMsg("full");
-				target = { ...mine, held: true };
+					: await peek({ ...uncut(item, len + total(kept), len), ...asked, days: patch.days }, kept);
+				const mine = around.filter((p) => !kept.some((k) => sameStart(k, p)));
+				if (mine.length !== 1) return setMsg("full");
+				target = { ...mine[0], held: true };
 			}
 			if (target.start < now || kept.some((k) => k.start < target.end && target.start < k.end)) return setMsg("full");
 
+			const rest = others.filter((s) => !kept.includes(s));
 			const next = item.rrule
 				? [...kept, target].sort((a, b) => +a.start - +b.start)
-				: await peek(withTotal(item, total(list) - lengthOf(own) + len), [...kept, target]);
+				: await peek(rest.length ? uncut(item, total(others) + len, Math.max(...rest.map(lengthOf))) : withTotal(item, total(others) + len), [...kept, target]);
 			// Closed while the preview ran: the list behind keeps the times Add will save.
 			if (closed.current) return;
 			const follow = next.filter((s) => !sameStart(s, target) && !list.some((o) => sameStart(o, s))).length;
