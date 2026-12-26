@@ -66,7 +66,8 @@ export class DeviceEventsService {
           if (ev.type === "DND") hasDndChanges = true;
           continue;
         }
-        if (prev.source !== "DEVICE") continue;
+        // zen: a row this sync removed comes back with its event; one the student deleted does not.
+        if (prev.source !== "DEVICE" || prev.dismissed) continue;
         const changed =
           prev.deleted ||
           prev.type !== ev.type ||

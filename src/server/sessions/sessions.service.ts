@@ -1607,7 +1607,8 @@ export class SessionsService {
     await this.prisma.$transaction(async (tx) => {
       await tx.session.update({
         where: { id: row.id },
-        data: { deleted: true },
+        // zen: `dismissed` tells the student's delete from one the phone calendar sync made.
+        data: { deleted: true, dismissed: true },
       });
       if (unstarted)
         await tx.sessionEvent.create({

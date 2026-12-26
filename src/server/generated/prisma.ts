@@ -28,6 +28,8 @@ export interface Session {
   lmsCourseId: number | null; planGroupId: string | null; seriesId: string | null; detached: boolean;
   /** zen: the length was guessed, not said, so a tighter deadline may cut it. */
   guessed?: boolean;
+  /** zen: the student deleted it, so the phone calendar sync does not bring it back. */
+  dismissed?: boolean;
 }
 export interface SessionEvent {
   id: number; eventType: SessionEventType; oldSnapshot: Prisma.JsonValue | null; newSnapshot: Prisma.JsonValue;
