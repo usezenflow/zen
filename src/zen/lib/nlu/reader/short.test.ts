@@ -13,6 +13,15 @@ it.each([
   ["t2,4,6 19h", "t2 t4 t6 19h"],
   ["t7cn", "t7 cn"],
   ["19h-21", "19h-21h"],
+  // a 3- or 4-digit clock on a quarter hour; the numbers that look like one and are lengths stay lengths
+  ["930", "9h30"],
+  ["0730", "7h30"],
+  ["1930", "19h30"],
+  ["150", "150p"],
+  ["240", "240p"],
+  ["100", "100p"],
+  ["120", "120p"],
+  ["90", "90p"],
   ["26/12-28", "26-28/12"],
   // more than one reading, or no day at all
   ["19-21", "19-21"],

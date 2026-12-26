@@ -31,7 +31,7 @@ it.each<[string, object]>([
   ["làm slide trong 3 ngày tới", { title: "Làm slide", deadline: "2026-12-26 23:59" }],
   ["3 ngày sau nộp đồ án", { title: "Nộp đồ án", deadline: "2026-12-26 23:59" }],
   ["2 tuần sau nộp đồ án", { title: "Nộp đồ án", deadline: "2027-01-10 23:59" }],
-  ["học tiếng anh mỗi tối 2 4 6 lúc 8h", { title: "Học tiếng anh", startsAt: "2026-12-28 20:00", rrule: "FREQ=WEEKLY;BYDAY=MO,WE,FR" }],
+  ["học tiếng anh mỗi tối 2 4 6 lúc 8h", { title: "Học tiếng anh", startsAt: "2026-12-23 20:00", rrule: "FREQ=WEEKLY;BYDAY=MO,WE,FR" }],
   ["họp lab mai 14h", { type: "BUSY", title: "Họp lab", startsAt: "2026-12-24 14:00" }],
 ])("%s", (text, want) => {
   const got = items(text).filter((x) => !x.prep);

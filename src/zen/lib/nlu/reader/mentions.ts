@@ -492,6 +492,18 @@ const RULES: Rule[] = [
     /(?<![a-z\d])(?:[1-9]\d{0,2}\s+(?:buoi|lan)(?:\s+trong)?(?=\s+tuan\s+(?:sau|toi|nay)(?![a-z]))|cach\s+tuan|every\s+other\s+week|\d{1,3}\s+tuan\s+1\s+lan|moi\s+\d{1,3}\s+tuan|moi\s+tuan|[1-9]\d{0,2}\s+(?:buoi|lan)\s*(?:\/|mot|moi)?\s*tuan|[1-9]\d{0,2}\s+(?:buoi|lan)\s+trong\s+[1-9]\d{0,2}\s+tuan|1\s+tuan\s+[1-9]\d{0,2}\s+buoi)(?![a-z])/g,
     () => ({ k: "recur", freq: "WEEKLY" }),
   ],
+  // "every other day": every second day
+  [
+    "recur",
+    /(?<![a-z])every\s+other\s+day(?![a-z])/g,
+    () => ({ k: "recur", freq: "DAILY", interval: 2 }),
+  ],
+  // "every morning", "every night": a daily repeat in that part of the day
+  [
+    "recur",
+    /(?<![a-z])every\s+(?:morning|afternoon|evening|night)(?![a-z])/g,
+    () => ({ k: "recur", freq: "DAILY" }),
+  ],
   [
     "recur",
     /(?<![a-z])every\s+(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*(?:\s*(?:,|and|&)\s*(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)*(?![a-z])/g,
@@ -550,10 +562,16 @@ const RULES: Rule[] = [
       return min ? { k: "dur", min: Math.min(MAX_TASK_MINUTES, saidMin(min)) } : null;
     },
   ],
+  // "30 minutes", "30 min": English minutes
+  [
+    "dur",
+    /(?<![\d.,:a-z])(\d{1,3})\s*(?:minutes?|mins?)(?![a-z])/g,
+    (m) => (+m[1] ? { k: "dur", min: Math.min(MAX_TASK_MINUTES, saidMin(+m[1])) } : null),
+  ],
   // "3 ngày" is a span of days, read as a busy block only with a travel or rest word (see assemble)
   [
     "dur",
-    /(?<![\d.,:a-z])(?<!cach\s)(?<!thu\s)(?<!gio\s)(\d{1,2})\s+ngay(?![a-z])(?!\s+(?:nua|toi|sau|tuoi))/g,
+    /(?<![\d.,:a-z])(?<!cach\s)(?<!thu\s)(?<!gio\s)(?<!sau\s)(\d{1,2})\s+ngay(?![a-z])(?!\s+(?:nua|toi|sau|tuoi))/g,
     (m) => ({ k: "dur", min: +m[1] * 1440, days: true }),
   ],
 
@@ -574,6 +592,8 @@ const RULES: Rule[] = [
     /(?<![a-z])(?:(next|on|by|this)\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|tues|thurs|thur|sun|mon|tue|wed|thu|fri|sat)(?![a-z])/g,
     (m, raw, f) => {
       if (!m[1] && EN_DAY_ABBR_ONLY.has(m[2])) return null;
+      // "thi thu sat 3 tiếng": "sát" written plain, a length after it is Vietnamese
+      if (!m[1] && m[2] === "sat" && /^\s+\d+\s*(?:tieng|gio|h|phut|p)(?![a-z])/.test(f.text.slice((m.index ?? 0) + m[0].length))) return null;
       // an English day word is a Vietnamese word when it carries a tone mark: "sát" is not sat
       const fe = (m.index ?? 0) + m[0].length;
       if (
@@ -877,6 +897,18 @@ const RULES: Rule[] = [
     /(?<![\d.a-z])(\d{1,4})\s+(?:ngay|hom|bua)\s+nua(?![a-z])/g,
     (m) => ({ k: "rel", off: +m[1] }),
   ],
+  // "hai hôm nữa", "ba ngày nữa": the count in words ("sau" is no count word, it is "after")
+  [
+    "date",
+    /(?<![a-z])(hai|ba|bon|nam|bay|tam|chin|muoi|mot)\s+(?:ngay|hom|bua)\s+nua(?![a-z])/g,
+    (m) => ({ k: "rel", off: { hai: 2, ba: 3, bon: 4, nam: 5, bay: 7, tam: 8, chin: 9, muoi: 10, mot: 1 }[m[1]] ?? 1 }),
+  ],
+  // "sau 3 ngày học bơi": that many days from today
+  [
+    "date",
+    /(?<![a-z])sau\s+(\d{1,3})\s+(?:ngay|hom|bua)(?![a-z])/g,
+    (m) => ({ k: "rel", off: +m[1] }),
+  ],
   // "3 tháng nữa", "2 năm nữa": calendar months from today, the day clamped to the month's end
   [
     "date",
@@ -890,10 +922,10 @@ const RULES: Rule[] = [
   ],
   [
     "date",
-    /(?<![\d.,a-z])(?:(\d{1,3})\s*(tieng|gio|phut|p)|(nua)\s+tieng)\s+nua(?![a-z])/g,
+    /(?<![\d.,a-z])(?:(\d{1,3})\s*(tieng|gio|h|phut|p)|(nua)\s+tieng)\s+nua(?![a-z])/g,
     (m) => ({
       k: "after",
-      min: m[3] ? 30 : m[2] === "tieng" || m[2] === "gio" ? +m[1] * 60 : +m[1],
+      min: m[3] ? 30 : m[2] === "tieng" || m[2] === "gio" || m[2] === "h" ? +m[1] * 60 : +m[1],
     }),
   ],
   [
@@ -1033,6 +1065,18 @@ const RULES: Rule[] = [
     /(?<=\d{4}[/-]\d{1,2}[/-]\d{1,2}[t ]+)(\d{1,2}):(\d{2})(?!\d)/g,
     (m) =>
       +m[1] <= 23 && +m[2] <= 59 ? timeVal(+m[1], +m[2], undefined) : null,
+  ],
+  // "7r mai", "7rưỡi mai": seven and a half, read only before a day word (folded "ruoi")
+  [
+    "time",
+    /(?<![\d./a-z])(\d{1,2})\s*r(?:uoi)?(?=\s+(?:mai|nay|hom|toi|sang|chieu|trua|t[2-7]|thu\s*[2-7]|cn|chu\s*nhat)(?![a-z]))/g,
+    (m) => (+m[1] <= 23 ? timeVal(+m[1], 30, undefined) : null),
+  ],
+  // "1730 mai": a four-digit clock, read only with a day word after it (a year, room or phone number has none)
+  [
+    "time",
+    /(?<![\d./a-z])([01]\d|2[0-3])([0-5]\d)(?=\s+(?:mai|nay|hom|toi|sang|chieu|trua|t[2-7]|thu\s*[2-7]|cn|chu\s*nhat)(?![a-z]))/g,
+    (m) => timeVal(+m[1], +m[2], undefined),
   ],
   // times: word clocks need a suffix or a part word, so "hai gio" (two hours) is not a clock
   // "08:00 SA", "3:30 CH": the phone's own morning and afternoon marks after a clock with minutes

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { repeatDaysOf, repeatEnd } from "./repeat";
+import { moveDayOf, repeatDaysOf, repeatEnd } from "./repeat";
 
 const ref = { y: 2026, m: 12, d: 23, h: 19, mi: 4 }; // Wednesday
 const cut = (raw: string, e?: { start: number; end: number }) => (e ? (raw.slice(0, e.start) + " " + raw.slice(e.end)).replace(/\s+/g, " ").trim() : raw);
@@ -69,4 +69,41 @@ describe("repeatDaysOf", () => {
   ])("%s", (raw, want) => expect(repeatDaysOf(raw, ref)).toMatchObject(want));
   it.each(["thứ 6", "tối thứ 4 hoặc thứ 5", "evening Wed or Thu", "between Tue and Sat next week", "t3 đến t7 tuần sau", "T7 9:00-11:00", "cuối tuần sau", "3 buổi", "thêm 15 phút"])("%s is no weekday set", (raw) =>
     expect(repeatDaysOf(raw, ref)).toBeUndefined());
+});
+
+describe("repeat words of a series", () => {
+  it.each<[string, object]>([
+    ["1 tuần 2 buổi", { byday: [1, 4] }],
+    ["2 tuần 1 lần", { every: { n: 2, unit: "week" } }],
+    ["cách tuần", { every: { n: 2, unit: "week" } }],
+    ["every other week", { every: { n: 2, unit: "week" } }],
+    ["cách ngày", { every: { n: 2, unit: "day" } }],
+    ["2 ngày 1 lần", { every: { n: 2, unit: "day" } }],
+    ["hàng tuần", { every: { n: 1, unit: "week" } }],
+    ["weekly", { every: { n: 1, unit: "week" } }],
+    ["lặp lại hàng tuần", { every: { n: 1, unit: "week" } }],
+    ["mỗi tối", { every: { n: 1, unit: "day" } }],
+    ["mỗi ngày", { byday: [0, 1, 2, 3, 4, 5, 6], every: { n: 1, unit: "day" } }],
+    ["t2 t4 t6 20h", { byday: [1, 3, 5] }],
+    ["t2 t4 t6 7pm", { byday: [1, 3, 5] }],
+    ["thứ 2, 4 và 6 lúc 20h", { byday: [1, 3, 5] }],
+    ["nghỉ tết", { skip: ["2027-02-06", "2027-02-07", "2027-02-08", "2027-02-09", "2027-02-10"] }],
+    ["nghỉ tối nay", { skip: ["2026-12-23"] }],
+    ["tất cả tuần sau", {}],
+  ])("%s", (raw, want) => expect(repeatDaysOf(raw, ref)).toMatchObject(want));
+  it.each(["t2 t4 t6 23/11", "t2 23/11", "tất cả tuần sau", "gia hạn 2 ngày"])("%s is no weekday set", (raw) =>
+    expect(repeatDaysOf(raw, ref)?.byday).toBeUndefined());
+  it("reads a two-weekday list in full when a date follows", () => {
+    expect(repeatDaysOf("t2 t4 t6 23/11", ref)).toBeUndefined();
+  });
+  it("gives a length said with 'nữa' or 'more' from the last sitting when there are sittings", () => {
+    expect(repeatEnd("2 tuần nữa", ref, true, true)).toMatchObject(w(2, "last"));
+    expect(repeatEnd("2 more weeks", ref, true, true)).toMatchObject(w(2, "last"));
+    expect(repeatEnd("2 tuần nữa", ref, true)).toBeUndefined();
+  });
+  it("moves a weekday", () => {
+    expect(moveDayOf("đổi t4 sang t5")).toMatchObject({ from: 3, to: 4 });
+    expect(moveDayOf("move wed to thu")).toMatchObject({ from: 3, to: 4 });
+    expect(moveDayOf("dời t4 này sang t5")).toBeUndefined();
+  });
 });

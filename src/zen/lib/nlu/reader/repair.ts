@@ -1,6 +1,6 @@
 // S0 repair: decodes markup, cleans unicode and punctuation, dewraps PDF lines.
 // `map[i]` is the raw index of repaired char i, so every span found later maps back to the input.
-import { repeatRange, SHORT } from "./short";
+import { repeatRange, MINUTES, SHORT } from "./short";
 import { fold, osa } from "./fold";
 import { findMentions } from "./mentions";
 import { timeOnly } from "./segment";
@@ -665,6 +665,8 @@ const TYPO_KEEP = new Set([
   "add",
   "all",
   "call",
+  "calc", // not "call"
+  "bus", // not "bữa"
   "class",
   "pass",
   "off",
@@ -704,6 +706,12 @@ function typoFix(w: string): string | undefined {
   const f = fold(w).text;
   return VARIANTS.get(f) ?? SWAP_FIX.get(f) ?? (EN_WORDS.has(f) || canonWord(w) || TYPO.has(fold(w.slice(1)).text) ? undefined : nearCue(f)) // "ptrước" is the letter-moved rule's, below;
 }
+
+const DAY_TASK_SRC = "(?:thứ|thu)\\s*[2-7](?:\\s+(?:\\d{1,2}(?:h\\d{0,2}|:\\d{2})|sáng|trưa|chiều|tối))*\\s+(?:học|ôn|làm|nộp|họp|thi|đi|gym|chạy|tập|bơi|đọc|viết)(?!\\p{L})";
+/** A weekday, its clock and a task verb, after another word. */
+const DAY_TASK = new RegExp(`(?<=[\\p{L}\\d])\\s+${DAY_TASK_SRC}`, "giu");
+/** A line that opens with one of those and has another further on. */
+const DAY_TASK_LINE = new RegExp(`^\\s*${DAY_TASK_SRC}[^,;\\n]*[\\p{L}\\d]\\s+${DAY_TASK_SRC}`, "iu");
 
 /** One typo per word, and a letter moved across a space ("tậ ptrước" is "tập trước"). */
 function repairTypos(src: Repaired): Repaired {
@@ -1888,6 +1896,7 @@ export function repair(raw: string, source: ReaderSource): Repaired {
   }
   // 3 punctuation
   r = sub(r, /[‐-―−]/g, () => "-");
+  for (const [rule, to] of MINUTES) r = sub(r, rule, to);
   r = sub(r, /[‘’]/g, () => "'");
   r = sub(r, /[“”]/g, () => '"');
   r = sub(r, /：/g, () => ":");
@@ -1914,7 +1923,19 @@ export function repair(raw: string, source: ReaderSource): Repaired {
   if (/\p{M}/u.test(r.text.normalize("NFD")))
     r = sub(r, / +nha(?=[ .!]*$)/giu, () => "");
   // "3 buổi, mỗi buổi 2 tiếng": the length of one sitting, said as a plain length ("mỗi" is no title word, the comma no new item)
-  r = sub(r, /\s*,?\s*(?<!\p{L})(?:mỗi|moi)\s+(?:buổi|buoi|lần|lan)\s+(?=(?:\d|một|hai|ba|bốn|năm|nửa|mot|nua)[^,.;\n]*?(?:tiếng|tieng|giờ|gio|phút|phut|p|h)(?!\p{L}))/giu, () => " ");
+  // with no count said ("5 tiếng, mỗi buổi 1 tiếng") the phrase stays: assemble reads the length of one sitting from it
+  const counted = /(?<!\p{L})\d{1,2} (?:buổi|buoi|lần|lan)(?!\p{L})/iu.test(r.text);
+  r = sub(r, /\s*,?\s*(?<!\p{L})(?:mỗi|moi)\s+(?:buổi|buoi|lần|lan)\s+(?=(?:\d|một|hai|ba|bốn|năm|nửa|mot|nua)[^,.;\n]*?(?:tiếng|tieng|giờ|gio|phút|phut|p|h)(?!\p{L}))/giu, (m) => (counted ? " " : " mỗi-buổi "));
+  // "1,5 tiếng": a decimal comma in a length, not a list ("1" and "5 tiếng")
+  r = sub(r, /(?<![\p{L}\d.,])(\d),(\d)\s*(tiếng|tieng|giờ|gio)(?!\p{L})/giu, (m) => `${m[1]}.${m[2]} ${m[3]}`);
+  // "thứ 2 9h học toán thứ 3 10h học lý": each weekday opens a task of its own, as with a comma between them
+  if (DAY_TASK_LINE.test(r.text)) r = sub(r, DAY_TASK, (m) => `, ${m[0].trimStart()}`);
+  // "học toán 2 tiếng mai, tối": the only part of the day, after a comma, is that task's
+  r = sub(r, /^([^,;\n]*),\s*((?:buổi\s+)?(?:sáng|trưa|chiều|tối))\s*$/giu, (m) => (/(?<!\p{L})(?:sáng|trưa|chiều|tối|đêm)(?!\p{L})|\d\s*h(?!\p{L})/iu.test(m[1]) ? m[0] : `${m[1]} ${m[2]}`));
+  // "mỗi ngày 21h, 30p": the length after the comma is that task's
+  r = sub(r, /(?<![\p{L}\d:.,-])(1[3-9]|2[0-3])\s*h\s*,\s*(\d{1,3})\s*(?:p|phút|phut|mins?)(?!\p{L})/giu, (m) => `lúc ${m[1]}h trong ${m[2]} phút`);
+  // "18h 22h": a second bare clock right after the first is its end ("18h-22h"), never a length
+  r = sub(r, /(?<![\p{L}\d:.,-])(\d{1,2})\s*h\s+(\d{1,2})\s*h(?![\p{L}\d:.,])/giu, (m) => `${m[1]}h-${m[2]}h`);
   // "2 giờ đồng hồ": a length, never the clock 2:00
   r = sub(r, /(?<![\p{L}\d])(\d{1,2}|một|hai|ba|bốn|năm|sáu)\s+(?:giờ|tiếng)\s+đồng\s+hồ(?!\p{L})/giu, (m) => `${m[1]} tiếng`);
   // ", giúp mình", ", nhé": a closing courtesy after a comma is no item of its own

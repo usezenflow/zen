@@ -8,7 +8,7 @@ import { fold } from "./fold";
  * comma, which names no day of its own.
  */
 const EXCEPT =
-  /(?<![a-z])(?:tru|except)\s+(?:(?:thu\s*[2-7]|t[2-7]|cn|chu nhat|mon|tue|wed|thu|fri|sat|sun)(?![a-z])(?:\s*(?:,|va|voi)\s*(?:thu\s*[2-7]|t[2-7]|cn|chu nhat)(?![a-z]))*|(?:cac\s+)?(?:hom|ngay|buoi)\b[^,;.!?\n]*)/g;
+  /(?<![a-z])(?:tru|except)\s+(?:(?:thu\s*[2-7]|t[2-7]|cn|chu nhat|mon|tue|wed|thu|fri|sat|sun)(?![a-z])(?:\s*(?:,|va|voi)\s*(?:thu\s*[2-7]|t[2-7]|cn|chu nhat)(?![a-z]))*|(?:cac\s+)?(?:hom|ngay|buoi)\b[^,;.!?\n]*|tuan\s+(?:sau|toi|nay)(?![a-z]))/g;
 
 /** Raw spans of the "trừ thứ N" phrases, to blank before the mention pass. */
 export function exceptSpans(raw: string): [number, number][] {
@@ -80,7 +80,7 @@ export function ruleBase(f: string, clause: string = f): string | undefined {
     return "FREQ=WEEKLY;BYDAY=SA,SU";
   // English weekdays: "every Mon and Thu"
   const en =
-    /(?<![a-z])every ((?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)(?:\s*(?:,|and|&)\s*(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)*)(?![a-z])/.exec(
+    /(?<![a-z])every ((?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)(?:\s*(?:,|and|&)?\s*(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)*)(?![a-z])/.exec(
       f,
     );
   if (en) {

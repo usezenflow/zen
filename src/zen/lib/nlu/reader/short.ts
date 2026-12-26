@@ -14,8 +14,18 @@ const days = (m: RegExpExecArray, digits: string, tail = "") => {
   return rising(ds) ? ds.map((d) => `t${d}`).join(" ") + tail : m[0];
 };
 
+/** Minutes, read before any other rule sees the mark or the clock beside them. */
+export const MINUTES: Rule[] = [
+  // "5'", "90'", "1h30'", with the straight mark or the curly one iPhones put in; not the end of a quote ('chương 5')
+  [re("(?<!(?:^|[\\s(,])['‘’′][^'‘’′\\n]*)(?<!\\d)(\\d{1,3}|\\d{1,2}h\\d{1,2})\\s?['‘’′](?![\\p{L}\\d'‘’′])"), (m) => `${m[1]}p`],
+  // "9h30p": from seven on the clock 9:30, and "21h 30p" a clock and a length, never so many hours
+  [/(?<![\p{L}\d:.,-])(0?[7-9]|1\d|2[0-3])h([0-5]\d)(?:p|\s?phút|\s?phut)(?!\p{L}|\.\p{L})/giu, (m) => `${m[1]}h${m[2]}`],
+  [/(?<![\p{L}\d:.,-])(0?[7-9]|1\d|2[0-3])\s*h\s+(\d{1,3})\s*(?:p|phút|phut|mins?)(?!\p{L})/giu, (m) => `lúc ${m[1]}h trong ${m[2]} phút`],
+];
+
 /** Read the same in a new line, an edit and a series. Each result reads as itself, so running them twice is safe. */
 export const SHORT: Rule[] = [
+  ...MINUTES,
   // "t2-6", "t2 - 6", "thứ 2 đến 6"
   [re(`${L}${NO_ROOM}(thứ\\s*|thu\\s+|t)([2-7])(\\s*-\\s*|\\s+(?:đến|tới|den)\\s+)([2-7])${END}`), (m) => (+m[4] > +m[2] ? `${m[1]}${m[2]}${m[3]}${m[1]}${m[4]}` : m[0])],
   // "t246", "t7cn", "t2,4,6", "t2 4 6"
@@ -27,8 +37,6 @@ export const SHORT: Rule[] = [
     re(`${L}((\\d{1,2})(?:h|g|:)(?:\\d{2})?)(\\s*-\\s*|\\s+(?:đến|tới|den)\\s+)(\\d{1,2})(?![\\d:/.]|\\s*-)(?!\\p{L})${UNIT}`),
     (m) => (+m[4] > +m[2] && +m[4] <= 24 ? `${m[1]}${m[3]}${m[4]}h` : m[0]),
   ],
-  // "90'", "1h30'"
-  [re("(\\d{2,3})\\s?['’′](?![\\p{L}\\d'])"), (m) => `${m[1]}p`],
   // "26/12-28", "26/12-28/12": one range, as "26-28/12"
   [re(`${L}(\\d{1,2})/(\\d{1,2})\\s*-\\s*(\\d{1,2})(?:/(\\d{1,2}))?${END}`), (m) => (+m[3] > +m[1] && +m[3] <= 31 && +m[2] <= 12 && (!m[4] || +m[4] === +m[2]) ? `${m[1]}-${m[3]}/${m[2]}` : m[0])],
   // "ngày 26-28"
@@ -36,9 +44,16 @@ export const SHORT: Rule[] = [
 ];
 
 const PART = "(sáng|trưa|chiều|tối)";
+/** "930" is 9:30 and "1930" 19:30. A 3-digit number is a clock only on a quarter hour and not a whole hour or a multiple of 50: "100", "150", "240" are lengths. */
+const clockOf = (h: string, mm: string): string | undefined => {
+  const n = +(h + mm), hour = +h, min = +mm;
+  if (h.length === 2 ? hour > 23 || min > 59 : ![0, 15, 30, 45].includes(min) || n % 60 === 0 || n % 50 === 0) return undefined;
+  return `${hour}h${mm}`;
+};
 /** Read only as a whole edit, where a bare number can be nothing else. From 25 up a number is no clock; a multiple of 5 may be minutes. */
 const EDIT: Rule[] = [
   [/^([+-]\s*\d{1,3})$/gu, (m) => `${m[1]}p`],
+  [/^(\d{1,2})(\d{2})$/gu, (m) => clockOf(m[1], m[2]) ?? m[0]],
   [/^(\d{2,3})$/gu, (m) => (+m[1] > 31 && +m[1] % 5 === 0 ? `${m[1]}p` : +m[1] >= 25 && +m[1] <= 31 && +m[1] % 5 ? `ngày ${m[1]}` : m[0])],
   [/^((?:dời|chuyển|đổi)\s+)(\d{2})$/giu, (m) => (+m[2] >= 25 && +m[2] <= 31 && +m[2] % 5 ? `${m[1]}sang ngày ${m[2]}` : m[0])],
   [/^((?:(?:dời|chuyển|đổi|nộp|xong)\s+)?(?:sang|qua|đến|tới|trước|sau)\s+)(\d{2})$/giu, (m) => (+m[2] >= 25 && +m[2] <= 31 ? `${m[1]}ngày ${m[2]}` : m[0])],

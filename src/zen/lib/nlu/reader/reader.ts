@@ -132,8 +132,19 @@ function pieceTask(raw: string, ref: ReaderWC): ReaderItem | undefined {
 const LIST_MARK = /^([ \t]*)(?:bước|buổi|day)[ \t]+(\d{1,2})[ \t]+/gimu;
 
 /** "nhắc trước 1 tiếng", "nhắc tôi trước 30 phút và 10 phút", folded. "trước 5h" is a clock, so hours need "tiếng". */
-const REMIND_AMOUNT = "(\\d{1,3}|nua|mot|hai|ba)\\s*(phut|p|tieng|ngay)";
+const REMIND_AMOUNT = "(\\d{1,3}|nua|mot|hai|ba)\\s*(phut|p|['‘’′]|tieng|ngay)";
 const REMIND = new RegExp(`[,;]?\\s*(?<![a-z])(?:nhac(?: nho)?|bao)(?: (?:toi|minh|em|tui))? truoc ${REMIND_AMOUNT}(?:\\s*(?:va|,)\\s*${REMIND_AMOUNT})?(?![a-z\\d])(?!\\s*(?:ruoi|\\d))`);
+// "nhắc 1 tiếng trước họp", "nhắc tôi 30p trước khi đi học": the amount comes before the word "trước"
+const REMIND_BEFORE = new RegExp(`[,;]?\\s*(?<![a-z])(?:nhac(?: nho)?|bao)(?: (?:toi|minh|em|tui))? ${REMIND_AMOUNT}\\s*truoc(?: khi)?(?![a-z\\d])`);
+// "reminder 1h before", "remind me 30 min before": English, the amount then "before"
+const REMIND_EN = /[,;]?\s*(?<![a-z])(?:reminder|remind me)\s+(\d{1,3})\s*(hours?|hrs?|h|minutes?|mins?|m)\s+before(?![a-z\d])/;
+/** The reminder phrase in folded text: where it starts and ends, and the minutes it sets. */
+function remindIn(text: string): { index: number; length: number; mins: number[] } | undefined {
+  const r = REMIND.exec(text) ?? REMIND_BEFORE.exec(text);
+  if (r) return { index: r.index, length: r[0].length, mins: [remindMin(r[1], r[2]), ...(r[3] ? [remindMin(r[3], r[4])] : [])] };
+  const e = REMIND_EN.exec(text);
+  return e ? { index: e.index, length: e[0].length, mins: [+e[1] * (e[2].startsWith("h") ? 60 : 1)] } : undefined;
+}
 const stampDay = (r: ReaderWC) => `${r.y}-${String(r.m).padStart(2, "0")}-${String(r.d).padStart(2, "0")}`;
 /** "Cho công việc chạy bộ …", "tạo công việc …", "lên lịch cho việc …": how the line asks, not what it names. */
 const ASK_LEAD = /^\s*(?:(?:hay|giup (?:toi|minh|em|tui)|them|tao|(?:len|xep|dat|lap) lich|cho|ghi|add|create|schedule)\s+)+(?:(?:mot|1|a|an|the|cho)\s+)*(?:(?:cong viec|nhiem vu|dau viec|task)(?: la)?|viec(?! (?:nha|nhom|lam|rieng|vat)))\s+(?!(?:nha|nhom|lam them|rieng)(?![a-z]))(?=[a-z])/;
@@ -183,16 +194,16 @@ export function read(raw: string, opts: ReadOpts): ReaderResult {
 function readLine(raw: string, opts: ReadOpts): ReaderResult {
   // a reminder is set on the item said before it (the first when it leads); blanked, so it is no length, title or task and offsets hold
   const f = opts.source === "typed" || opts.source === "voice" ? fold(raw) : undefined;
-  const rem = f && REMIND.exec(f.text);
+  const rem = f && remindIn(f.text);
   if (f && rem) {
-    const from = f.map[rem.index], to = f.map[rem.index + rem[0].length] ?? raw.length;
+    const from = f.map[rem.index], to = f.map[rem.index + rem.length] ?? raw.length;
     const rest = raw.slice(0, from) + " ".repeat(to - from) + raw.slice(to);
     if (rest.trim()) {
       const res = read(rest, opts);
       const own = res.items.filter((it) => !it.prep);
       const at = (it: ReaderItem) => rest.indexOf(it.evidence);
       const it = own.filter((x) => at(x) >= 0 && at(x) < from).sort((a, b) => at(b) - at(a))[0] ?? own[0];
-      if (it) it.reminderMinutes = [...new Set([remindMin(rem[1], rem[2]), ...(rem[3] ? [remindMin(rem[3], rem[4])] : [])])];
+      if (it) it.reminderMinutes = [...new Set(rem.mins)];
       return res;
     }
   }

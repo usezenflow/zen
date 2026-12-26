@@ -181,6 +181,8 @@ const TU_WORDS = new Set(["vung", "dien", "khoa"]);
 /** Folded word pairs whose cue word is part of a name. */
 // "bạn" after a verb is the object, not the pronoun: "gặp bạn", "hẹn bạn"
 const KEEP_PAIRS = new Set([
+  // "giáo viên" is the teacher: "viên" is no cue here
+  "giao vien",
   "kham da",
   "sang tay",
   // "em" after a verb is the person: "đón em", "chở em"; "giao ban" is the briefing; "đi đến" the going
@@ -218,7 +220,7 @@ const ASSIGN =
   /\b(bai\s*tap|bt|btl|bai\s*tap\s*lon|(?<!phong\s+|\b(?:hop|gap)\s+(?:nhom\s+)?)lab|bai\s*lab|assignment|asm|homework|hw|tieu\s*luan|tl|do\s*an|khoa\s*luan|kltn|datn)\b|(?:\b(?:bao\s*cao|bc)\s+(?:mon|hoc\s*phan|lab|thuc\s*tap)\b)|(?:\b(?:nop|submit)\s+(?:bai|bai\s*tap|bt|lab|bao\s*cao|bc|slide|do\s*an|tieu\s*luan|khoa\s*luan|kltn|form|ho\s*so|don)\b)|(?:\b(?:lam|viet)\s+(?:bai\s*tap|bt|lab|bc\s+mon|bao\s*cao\s+mon|tieu\s*luan|do\s*an|khoa\s*luan|kltn)\b)|(?:\b(?:gui|hoan\s*thien)\s+(?:bao\s*cao|bc)\b.*?\bgv(?:pb|hd)?\b)|(?:\b(?:bao\s*cao|bc)\s+(?!toan\s+(?:van|bo|dien|cuc)\b)(?:vat\s*ly|toan|hoa|tin|sinh|su|dia|van|triet|kinh\s*te|web|csdl|mang|cntt)\b)|(?:\b(?:dien\s+(?:vao\s+)?form|nop\s+form)\b)|(?:\ble\s*phi\b)/i;
 // "kiểm tra" is an exam only with a course, a part-term, a period or a number ("kiểm tra lại app" is a task)
 const EXAM =
-  /(?<!\bsieu\s)\b(thi(?!\s+(?:truong|xa|tran|luc|giac|hieu|nghiem|hanh)\b)|ktra|van dap|trac nghiem)\b|\bkiem tra\b(?=.*\b(mon|giua ky|cuoi ky|phut|tiet)\b|.*\d)|\d.*\bkiem tra\b/;
+  /(?<!\bsieu\s)\b(thi(?!\s+(?:truong|xa|tran|luc|giac|hieu|nghiem|hanh)\b)|ktra|van dap|trac nghiem)\b|\bkiem tra\b(?=.*\b(mon|giua ky|cuoi ky|phut|tiet)\b|.*\d)|\d.*\bkiem tra\b|(?<!\b(?:for|hoc|on)\b.*)\b(?:exam|midterm)\b/;
 // "3 tiết" is a length, not a class
 const LECT =
   /\b(buoi hoc|buoi cuoi|hoc mon|(?<!\d\s?)tiet|lop hoc|lich hoc|hoc bu|lop bu|day bu)\b/;
@@ -274,7 +276,7 @@ const TRUOC_NGAY =
 /** Cues that make a part of the day the deadline's clock before it. */
 const BEFORE_CUE = /\b(truoc|trc|cham nhat|muon nhat|tre nhat|kip)\b/;
 const PHRASE_CUE =
-  /\b(trong gio hanh chinh|ngoai gio hoc|dau tien (?=(?:moi |hang |cua )?thang)|cuoi cung (?=(?:moi |hang |cua )?thang)|cham nhat|muon nhat|tre nhat|kip|(?<!(?:kham|danh|nho|nieng|tram|lam|tay|chua|boc|nhuc|dau) )rang sang|sang som|buoi trua|giua trua|(?<!(?:rua|lai|sua|dat|di) )xe chieu|cuoi gio chieu|dau gio (?:sang|chieu)|chieu toi|nua dem|trong (?:vong |khoang )?\d{1,3} ?(?:ngay|tuan|thang)|\d{1,3} (?:buoi|lan)|bat dau|keo dai|ket thuc(?=\s*:|\s+\d)|mat(?=\s+(?:khoang\s+|hon\s+|gan\s+|tam\s+)?\d)|tong cong|tong(?=\s+(?:khoang\s+|hon\s+|gan\s+|tam\s+)?\d)|in total|sau (?:bua|an) (?:trua|toi)|truoc khi ngu|sau khi thuc day|viec dau tien)\b/g;
+  /\b(trong gio hanh chinh|ngoai gio hoc|dau tien (?=(?:moi |hang |cua )?thang)|cuoi cung (?=(?:moi |hang |cua )?thang)|cham nhat|muon nhat|tre nhat|kip|(?<!(?:kham|danh|nho|nieng|tram|lam|tay|chua|boc|nhuc|dau) )rang sang|sang som|buoi trua|moi[- ]buoi(?= \d)|cho den(?= \d)|buoi(?= (?:sang|trua|chieu|toi|dem)(?![a-z]))|giua trua|(?<!(?:rua|lai|sua|dat|di) )xe chieu|cuoi gio chieu|dau gio (?:sang|chieu)|chieu toi|nua dem|trong (?:vong |khoang )?\d{1,3} ?(?:ngay|tuan|thang)|\d{1,3} (?:buoi|lan)|bat dau|keo dai|ket thuc(?=\s*:|\s+\d)|mat(?=\s+(?:khoang\s+|hon\s+|gan\s+|tam\s+)?\d)|tong cong|tong(?=\s+(?:khoang\s+|hon\s+|gan\s+|tam\s+)?\d)|in total|sau (?:bua|an) (?:trua|toi)|truoc khi ngu|sau khi thuc day|viec dau tien)\b/g;
 /** Raw spans of the deadline cues and multi-word parts of the day in `text`: they are cues, not title words. */
 function phraseCueSpans(text: string): [number, number][] {
   // a list of parts ("sáng/tối", "sáng hoặc tối") is a cue too, separators included
@@ -961,6 +963,25 @@ interface DateRes {
 }
 
 /** The Monday of the week `ref` is in. */
+/** The week a "trừ tuần này/sau/tới" clause leaves out, Monday to Sunday. */
+function excludedWeek(folded: string, ref: ReaderWC): { from: ReaderWC; to: ReaderWC } | undefined {
+  const m = /(?<![a-z])tru tuan (nay|sau|toi)(?![a-z])/.exec(folded);
+  if (!m) return undefined;
+  const from = addDays(mondayOf(ref), m[1] === "nay" ? 0 : 7);
+  return { from, to: addDays(from, 6) };
+}
+const stampOf = (w: ReaderWC) => `${w.y}-${String(w.m).padStart(2, "0")}-${String(w.d).padStart(2, "0")}`;
+/** EXDATE stamps (YYYYMMDD) of the days in a week a BYDAY list names. */
+function weekDaysOf(week: { from: ReaderWC; to: ReaderWC }, byday: string | undefined): string[] {
+  if (!byday) return [];
+  const days = byday.split(",");
+  const out: string[] = [];
+  for (let k = 0; k < 7; k++) {
+    const d = addDays(week.from, k);
+    if (days.includes(BYDAY[dowOf(d.y, d.m, d.d)])) out.push(`${d.y}${String(d.m).padStart(2, "0")}${String(d.d).padStart(2, "0")}`);
+  }
+  return out;
+}
 const mondayOf = (ref: ReaderWC): ReaderWC =>
   addDays(ref, -((dowOf(ref.y, ref.m, ref.d) + 6) % 7));
 
@@ -1572,6 +1593,8 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
       // the comma of a street address ("Lê Lợi, P. Bến Nghé") is inside its place
       !all.some((m) => m.kind === "place" && i >= m.start && i < m.end) &&
       !weekRange(i) &&
+      // "every mon, wed and fri": a comma between English weekdays is inside the list
+      !(/(?<![a-z])(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\s*$/.test(fold(blank.slice(0, i)).text) && /^\s*(?:and\s+|&\s*)?(?:mon|tue|wed|thu|fri|sat|sun)(?![a-z])/.test(fold(blank.slice(i + 1)).text)) &&
       !(/\d/.test(blank[i - 1] ?? "") && /\d/.test(blank[i + 1] ?? "")) &&
       // "bắt đầu 9h, kéo dài 90 phút" is one block: the length piece joins its clock
       !/^\s*keo dai\b/.test(fold(blank.slice(i + 1, i + 12)).text)
@@ -1587,6 +1610,15 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
     const timeBefore = all.some(
       (m) => m.kind === "time" && m.start >= cutRaw && m.end <= rawS,
     );
+    const timeAfter = all.some((m) => m.kind === "time" && m.start >= rawN);
+    if (timeBefore && timeAfter) bounds.push(rawN);
+  }
+  // "đi khám 9h + mua thuốc 10h": a spaced "+" between two clocks is two pieces, as "và" is
+  for (const pm of fbl.text.matchAll(/\s\+\s/g)) {
+    const rawS = fbl.map[pm.index ?? 0];
+    const rawN = fbl.map[(pm.index ?? 0) + pm[0].length];
+    if (rawS === undefined || rawN === undefined || rawS < cutRaw) continue;
+    const timeBefore = all.some((m) => m.kind === "time" && m.start >= cutRaw && m.end <= rawS);
     const timeAfter = all.some((m) => m.kind === "time" && m.start >= rawN);
     if (timeBefore && timeAfter) bounds.push(rawN);
   }
@@ -1621,11 +1653,13 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
     changed = false;
     for (let p = 0; p + 1 < bounds.length && !changed; p++) {
       const seg = (k: number) => blank.slice(bounds[k], bounds[k + 1] - 1);
-      if (!timeOnly(seg(p))) continue;
+      // "bơi mỗi cn 7h, 4 buổi": a bare count is the repeat of the piece before it
+      const count = /^\s*[1-9]\d{0,2} (?:buoi|lan)\s*$/.test(fold(seg(p)).text);
+      if (!timeOnly(seg(p)) && !count) continue;
       const mine = valueKinds(seg(p));
       const fits = (k: number) => k >= 0 && k + 1 < bounds.length && ![...valueKinds(seg(k))].some((x) => mine.has(x));
       if (p > 0 && blank[bounds[p] - 1] === "," && fits(p - 1)) bounds.splice(p, 1);
-      else if (p + 2 < bounds.length && blank[bounds[p + 1] - 1] === "," && fits(p + 1)) bounds.splice(p + 1, 1);
+      else if (!count && p + 2 < bounds.length && blank[bounds[p + 1] - 1] === "," && fits(p + 1)) bounds.splice(p + 1, 1);
       else continue;
       changed = true;
     }
@@ -1652,15 +1686,20 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
   const inPiece = (m: Found, a: number, b: number) =>
     m.start >= a && m.start < b;
   // a date after "đến/tới" in a recurring clause is the series' UNTIL, not its day: "… 8h và 14h đến 20/12" ends both
-  const clauseRecur = all.some((m) => m.kind === "recur");
+  // "cho đến 20/12" after a weekday is the series' end, as "đến" is for a repeat
+  const choDen = /(?<![a-z])cho den\s+(?:ngay\s+)?\d/.test(folded);
+  const clauseRecur = all.some((m) => m.kind === "recur") || choDen;
+  // "từ mai đến t6": a weekday ends the series only beside a said start
+  const spanFrom = all.some((m) => m.kind === "date" && roleOf(blank.slice(0, m.start).replace(/\s*(?:ngày|ngay)\s*$/iu, ""))?.role === "from");
   const untilDate = clauseRecur
     ? all.find(
         (m) =>
           m.kind === "date" &&
-          (m.v.k === "date" || m.v.k === "holiday" || m.v.k === "month_end") &&
-          roleOf(
+          (m.v.k === "date" || m.v.k === "holiday" || m.v.k === "month_end" || (m.v.k === "dow" && !m.v.more?.length && spanFrom)) &&
+          (roleOf(
             blank.slice(0, m.start).replace(/\s*(?:ngày|ngay)\s*$/iu, ""),
-          )?.role === "until",
+          )?.role === "until" ||
+            (choDen && m.v.k === "date" && /(?<![a-z])cho den\s*$/.test(fold(blank.slice(0, m.start)).text))),
       )
     : undefined;
   // "từ 1/12", "bắt đầu từ thứ 2 tuần sau" in a recurring piece: the day the series starts, not a day of it
@@ -1669,7 +1708,7 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
         (m) =>
           m.kind === "date" &&
           m !== untilDate &&
-          (m.v.k === "date" || m.v.k === "dow" || m.v.k === "rel") &&
+          (m.v.k === "date" || m.v.k === "dow" || m.v.k === "rel" || m.v.k === "week") &&
           roleOf(
             blank.slice(0, m.start).replace(/\s*(?:ngày|ngay)\s*$/iu, ""),
           )?.role === "from",
@@ -1786,7 +1825,8 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
           m.start >= pieceSpans[absorbed][0] &&
           m.start < pieceSpans[absorbed][1]),
     );
-    const seriesFrom = (fromDate && resolveDate(fromDate, ctx.ref)?.wc) || ctx.ref;
+    // "từ tuần sau": the series starts on the first day of that week
+    const seriesFrom = (fromDate && (fromDate.v.k === "week" ? spanOf(fromDate.v, ctx.ref)?.from : resolveDate(fromDate, ctx.ref)?.wc)) || ctx.ref;
     const pieceDates = piece.filter(
       (m) => m.kind === "date" && m !== untilDate && m !== fromDate,
     );
@@ -1798,7 +1838,14 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
       !!holidayM && roleOf(blank.slice(a, holidayM.start))?.role === "before";
     const pieceExplicit = pieceDates.some((m) => m.v.k === "date");
     // "họp t2, t4 9h" with no repeat said: Monday and Wednesday, once each; a said repeat or a timetable row keeps the list for its weekly rule
-    const listOnce = !piece.some((m) => m.kind === "recur") && !c.timetable;
+    // "gym t2 t4 t6 18h trong 2 tuần": a weekday list over weeks repeats weekly, as "mỗi" does
+    const spanWeeks =
+      !piece.some((m) => m.kind === "recur") &&
+      !c.timetable &&
+      ((/(?<![a-z])trong (?:vong |khoang )?\d{1,3} tuan(?![a-z])/.test(fold(fpiece).text) &&
+        pieceDates.some((m) => m.kind === "date" && m.v.k === "dow" && !!m.v.more?.length)) ||
+        (choDen && pieceDates.some((m) => m.kind === "date" && m.v.k === "dow")));
+    const listOnce = !piece.some((m) => m.kind === "recur") && !c.timetable && !spanWeeks;
     const pDates = ownDates(pieceDates).flatMap((m) => {
       const v = m.v;
       return listOnce && m.kind === "date" && v.k === "dow" && v.more?.length
@@ -1866,6 +1913,9 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
             v: { k: "time" as const, h: nc.h, mi: nc.mi, part: nc.part },
           };
         }
+        // a bare clock of 1–5 with no part, beside a weekday (6h30 stays morning, golden reader.jsonl:281), is the afternoon: "họp 1h thứ 4" is 13:00 ("họp 1h mai" stays 01:00, fixes.grid)
+        if (!piecePart && m.v.k === "time" && !m.v.part && m.v.h >= 1 && m.v.h <= 5 && !sleepy && !wake && !untilClock && clocks.length === 1 && pieceDates.some((d) => d.v.k === "dow"))
+          return { ...m, v: { ...m.v, h: m.v.h + 12, part: "toi" } };
         if (!piecePart) return m;
         const w = withPart(m, piecePart);
         // "từ 11h đến 1h chiều": the part is the end's; a bare start it would push past that end stays in the morning
@@ -1893,7 +1943,7 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
     // a weekday list ("t2, t4, t6") repeats weekly on all its days
     // a weekday list ("t2, t4, t6") repeats weekly only with a said repeat; alone it is those days, once each
     const plainRule =
-      weekday?.v.k === "dow" && weekday.v.more?.length && recur
+      weekday?.v.k === "dow" && (weekday.v.more?.length || choDen) && (recur || spanWeeks)
         ? `FREQ=WEEKLY;BYDAY=${bydayOf(weekday.v)}`
         : c.timetable && weekday?.v.k === "dow"
           ? `FREQ=WEEKLY;BYDAY=${bydayOf(weekday.v)}`
@@ -1910,6 +1960,9 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
                       ? "FREQ=MONTHLY;BYMONTHDAY=1"
                       : "FREQ=MONTHLY";
                 })()
+              : recur.v.freq === "DAILY" && weekday?.v.k === "dow" && /(?<![a-z])(?:moi|hang) (?:sang|trua|chieu|toi|dem|khuya) (?:thu\s*[2-7]|t[2-7]|cn|chu nhat)(?![a-z])/.test(fpiece)
+                // "mỗi tối thứ 7": the part of the day repeats on that weekday, not daily
+                ? `FREQ=WEEKLY;BYDAY=${bydayOf(weekday.v)}`
               : recur.v.freq === "DAILY"
                 ? every("DAILY", recur.v.interval ?? 1)
                 : weekday?.v.k === "dow"
@@ -1923,7 +1976,7 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
       ? /(?<![a-z])trong\s+(?:vong\s+|khoang\s+)?(\d{1,3})\s+(ngay|thang)(?![a-z])/.exec(folded)
       : null;
     const untilWc =
-      untilDate?.v.k === "date" || untilDate?.v.k === "month_end"
+      untilDate?.v.k === "date" || untilDate?.v.k === "month_end" || untilDate?.v.k === "dow"
         ? resolveDate(untilDate, ctx.ref)?.wc
         : lasting
           ? addDays(seriesFrom, +lasting[1] * (lasting[2] === "thang" ? 30 : 1) - 1)
@@ -1936,7 +1989,12 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
       phraseRule && weekday?.v.k === "dow" && phraseRule === "FREQ=WEEKLY"
         ? `FREQ=WEEKLY;BYDAY=${bydayOf(weekday.v)}`
         : (phraseRule ?? plainRule);
-    const rrule = baseRule ? withBounds(baseRule, fpiece, untilWc) : undefined;
+    // "trừ tuần sau": the days of that week are left out, EXDATE on a repeat, and no one-off lands in it
+    const exWeek = excludedWeek(folded, ctx.ref);
+    const exDays = exWeek && baseRule ? weekDaysOf(exWeek, /BYDAY=([A-Z,]+)/.exec(baseRule)?.[1]) : [];
+    const rrule = baseRule
+      ? withBounds(baseRule, fpiece, untilWc) + (exDays.length ? `;EXDATE=${exDays.join(",")}` : "")
+      : undefined;
     // a dateless piece makes nothing next to other dated pieces; alone, it takes their date when it has a clock
     if (
       !pieceDates.length &&
@@ -2436,7 +2494,7 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
     // an event beside the holiday's own words: "họp lớp tết", "thi giáng sinh", "đi chơi noel" (a birthday alone is none)
     const eventWords = activityWords.join(" ").replace(ALL_DAY_CUE, " ");
     const holidayActivity =
-      !playfulTitle && (DNDCUE.test(eventWords) || EXAM.test(eventWords) || /\b(choi|ve que|cung|thap huong|len chua|vieng|tao mo|hai loc|cau an|le chua)\b/.test(eventWords));
+      !playfulTitle && (DNDCUE.test(eventWords) || EXAM.test(eventWords) || /\b(choi|ve que|cung|thap huong|len chua|vieng|tao mo|tang|hai loc|cau an|le chua)\b/.test(eventWords));
     const allDayHere =
       !hasTimeHint &&
       !range &&
@@ -2544,8 +2602,18 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
         date = addDays(date, byWeekday ? 7 : 1);
       // a said start moves the series' first day; a relative start of a BYDAY rule is its first listed day
       if (recur && rrule && fromDate && dayNo(date) < dayNo(seriesFrom)) date = seriesFrom;
-      if (recur && rrule && (how === "rel" || how === "inherit" || fromDate))
+      // a weekday list with a repeat starts on its first listed day ahead; today's clock, once passed, is not ahead
+      if ((recur || spanWeeks) && rrule && weekday?.v.k === "dow" && weekday.v.more?.length && !fromDate) {
+        const passedToday = !!stop && stop[0] * 60 + stop[1] < (ctx.ref.h ?? 0) * 60 + (ctx.ref.mi ?? 0);
+        let today = firstByDay(ctx.ref, rrule);
+        if (dayNo(today) === dayNo(ctx.ref) && passedToday) today = firstByDay(addDays(today, 1), rrule);
+        // a day of the excluded week is not ahead: the next listed day after it
+        for (let k = 0; exWeek && k < 60 && dayNo(today) >= dayNo(exWeek.from) && dayNo(today) <= dayNo(exWeek.to); k++) today = firstByDay(addDays(today, 1), rrule);
+        date = today;
+      } else if ((recur || spanWeeks) && rrule && (how === "rel" || how === "inherit" || fromDate))
         date = firstByDay(date, rrule);
+      // a repeat that starts in the week left out starts on its first day after it
+      if (exWeek && rrule && dayNo(date) >= dayNo(exWeek.from) && dayNo(date) <= dayNo(exWeek.to)) date = firstByDay(addDays(exWeek.to, 1), rrule);
       const inferred: string[] = [];
       const noteHtml =
         ctx.sectionNote?.get(c.section ?? -1) ?? ctx.sectionNote?.get(-1);
@@ -2567,6 +2635,9 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
         checked: false,
       };
       if (!durMin) inferred.push("durationMinutes");
+      // "5 tiếng, mỗi buổi 1 tiếng": the length of one sitting, the total stays
+      const perSitting = /(?<![a-z])moi[- ]buoi (\d{1,3}) (tieng|h|gio|phut|p)(?![a-z])/.exec(fold(pieceText).text);
+      if (perSitting && durMin) item.sittingMinutes = +perSitting[1] * (/^(?:phut|p)$/.test(perSitting[2]) ? 1 : 60);
       const dateF = how === "explicit" ? 1 : how === "short" ? 0.95 : 0.9;
       let timeF = 1;
       // the clock of the item: a count from now ("at"), else the phrase's own time
@@ -3022,6 +3093,13 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
       if (leadsFiller(fpiece))
         for (const it of produced.slice(producedBefore)) laterToday(it, ctx.ref);
     }
+    // "trừ tuần sau": a one-off that lands in the week left out is no item
+    if (exWeek)
+      for (let k = produced.length - 1; k >= producedBefore; k--) {
+        const at = produced[k].startsAt ?? produced[k].deadline ?? produced[k].notBefore ?? "";
+        const w = at.slice(0, 10);
+        if (!produced[k].rrule && w >= stampOf(exWeek.from) && w <= stampOf(exWeek.to)) produced.splice(k, 1);
+      }
     for (const it of produced.slice(producedBefore))
       if (recur) ruledItems.add(it);
       else if (!pieceDates.length) looseItems.add(it);
