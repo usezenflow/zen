@@ -42,7 +42,6 @@ import { DAY_MS, MS_PER_MINUTE } from "./time";
 import type { Interval } from "./types";
 
 /** Calendar hold kept free on each side of fixed busy time. */
-const BUFFER_MS = 30 * MS_PER_MINUTE;
 /** A fixed block this short is a sliver that never blocks placement. */
 const SLIVER_MINUTES = 15;
 /** Python's request limits: 400 pieces (one is the new one), 2000 fixed blocks. */
@@ -423,8 +422,8 @@ export class SchedulerService {
       ...(hold
         ? [
             [
-              ms(hold.start) - BUFFER_MS,
-              ms(hold.start) + hold.durationMinutes * MS_PER_MINUTE + BUFFER_MS,
+              ms(hold.start),
+              ms(hold.start) + hold.durationMinutes * MS_PER_MINUTE,
             ] as [number, number],
           ]
         : []),
@@ -460,16 +459,16 @@ export class SchedulerService {
     // Overdue or detached future rows are not planned, and their time stays blocked.
     const block = (r: Session) =>
       fixed.push({
-        startMs: startMs(r) - BUFFER_MS,
-        endMs: endMs(r) + BUFFER_MS,
+        startMs: startMs(r),
+        endMs: endMs(r),
       });
     for (const r of rows)
       if (frozen(r) && !r.completedAt && endMs(r) > at) block(r);
     if (hold)
       fixed.push({
-        startMs: ms(hold.start) - BUFFER_MS,
+        startMs: ms(hold.start),
         endMs:
-          ms(hold.start) + hold.durationMinutes * MS_PER_MINUTE + BUFFER_MS,
+          ms(hold.start) + hold.durationMinutes * MS_PER_MINUTE,
       });
     for (const { live, afterMs, beforeMs } of runs) {
       const ownDeadlineMs = Math.min(...live.map((r) => ms(eff(r).deadline)));
@@ -604,8 +603,8 @@ export class SchedulerService {
         ...busy.map((b) => ({ startMs: b.start, endMs: b.end })),
         ...fixed,
         ...(opts.taken ?? []).map((s) => ({
-          startMs: s.startMs - BUFFER_MS,
-          endMs: s.startMs + s.durationMinutes * MS_PER_MINUTE + BUFFER_MS,
+          startMs: s.startMs,
+          endMs: s.startMs + s.durationMinutes * MS_PER_MINUTE,
         })),
       ].slice(0, MAX_FIXED),
       learned: snapshot ? snapshot.learned : await this.loadLearned(user.id),
@@ -1065,7 +1064,7 @@ export class SchedulerService {
     }
   }
 
-  /** Fixed busy time in `[from, to)`, padded by the buffer. Flexible rows never count. */
+  /** Fixed busy time in `[from, to)`, with no padding: the planner prefers starts that keep a gap. Flexible rows never count. */
   async busy(
     user: Pick<User, "id" | "timezone">,
     from: Date,
@@ -1086,8 +1085,8 @@ export class SchedulerService {
         continue;
       const s = ms(r.scheduledStartTime);
       out.push({
-        start: s - BUFFER_MS,
-        end: s + r.durationMinutes * MS_PER_MINUTE + BUFFER_MS,
+        start: s,
+        end: s + r.durationMinutes * MS_PER_MINUTE,
       });
     }
     return out.slice(0, MAX_FIXED);

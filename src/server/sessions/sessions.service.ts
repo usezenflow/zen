@@ -86,7 +86,6 @@ import { assertDeadlineWithinCap, assertTaskBounds } from "./task-bounds";
 import type { SessionRow } from "./types";
 
 const MS_PER_MINUTE = 60_000;
-const FIXED_BUFFER_MS = 30 * MS_PER_MINUTE;
 const FIXED_SLIVER_MINUTES = 15;
 
 /** Plain error text of a Nest HttpException, joining validation arrays with newlines. */
@@ -614,11 +613,10 @@ export class SessionsService {
           null,
           [],
           starts.map((s) => ({
-            start: s.getTime() - FIXED_BUFFER_MS,
+            start: s.getTime(),
             end:
               s.getTime() +
-              dto.durationMinutes * MS_PER_MINUTE +
-              FIXED_BUFFER_MS,
+              dto.durationMinutes * MS_PER_MINUTE,
           })),
         );
       }

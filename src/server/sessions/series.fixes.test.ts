@@ -150,3 +150,14 @@ it("a count below the sittings before the edited one drops no earlier day", () =
 });
 
 void MIN;
+
+it("a task fits an hour free between two classes, and keeps 15 minutes clear when it can", async () => {
+  const lecture = (at: string, durationMinutes: number) => call("POST", "/sessions", { type: "LECTURE", title: "Class", durationMinutes, scheduledStartTime: `2026-10-05T${at}:00+07:00` });
+  const task = async () => {
+    const res = await call("POST", "/sessions/preview", { type: "TASK", title: "Read", durationMinutes: 60, deadline: "2026-10-05T21:00:00+07:00", notBefore: "2026-10-05T12:00:00+07:00" });
+    return res.data.data.slots.map((x: { start: string }) => new Date(Date.parse(x.start) + 7 * 60 * MIN).toISOString().slice(11, 16));
+  };
+  await lecture("12:00", 180); // to 15:00
+  await lecture("16:00", 300); // to 21:00: only 15:00 to 16:00 is free
+  expect(await task()).toEqual(["15:00"]);
+});

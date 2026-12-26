@@ -2,11 +2,12 @@
  *  and make room for one with no free start before its deadline (swap). An urgent piece may start at
  *  now instead. zenflow's v9 policy; a line-for-line port of `services/bandit/src/plan.py`. Pure. */
 import { priorFit, stateOf, valuer, type Fit } from "./linucb";
-import { busyCells, DAY_MS, GRID_MS, HOUR_MS, localCells, localDay, MID_W, midEntropy, MIN_MS, prefix, slotScores, type Span } from "./score";
+import { DAY_MS, GRID_MS, HOUR_MS, localCells, localDay, MID_W, midEntropy, MIN_MS, prefix, slotScores, type Span } from "./score";
 import type { Change, ChangeReason, Piece, PlanRequest, PlanResponse } from "./types";
 
 const AWAY_MS = 3 * HOUR_MS; // a Later start keeps 3 h from now and from the start it left
-const GAP_CELLS = 1; // a start that keeps 30 min clear of busy time on both sides wins when one exists
+const GAP_MS = 15 * MIN_MS; // a start that keeps 15 min clear of busy time on both sides wins when one exists
+const LATE_DAYS = 14; // days past the deadline a late sitting looks for free time before it overlaps
 const URGENT_MS = 3 * HOUR_MS; // a piece due sooner may start at now, off the grid
 const STEP_MIN = 5; // lengths are multiples of 5 min
 const WIDEN_MIN = [60, 120, 180]; // ranges grow by these before relax drops them
@@ -145,7 +146,7 @@ function pick(ctx: Ctx, st: State, p: Piece, m: number, end: number, { late = fa
   if (!found) return null;
   const { scores } = found;
   let usable = found.usable;
-  const n = usable.length, cells = cellsOf(m);
+  const n = usable.length;
   if (tier) { const ap = apart(ctx, st, p, m, n, tier); usable = usable.map((v, i) => v & ap[i]); }
   if (back != null) usable = usable.map((v, i) => (v && i < back - ctx.c0 ? 1 : 0));
   if (!any(usable)) return null;
@@ -155,8 +156,12 @@ function pick(ctx: Ctx, st: State, p: Piece, m: number, end: number, { late = fa
     usable = prefer(usable, (i) => { const s = (ctx.c0 + i) * GRID_MS; return s >= ctx.now + AWAY_MS && Math.abs(s - away) >= AWAY_MS; });
   }
   if (st.busy.length) {
-    const w = cells + 2 * GAP_CELLS, cs = prefix(busyCells(ctx.c0 - GAP_CELLS, n + w - 1, st.busy));
-    usable = prefer(usable, (i) => cs[w + i] === cs[i]);
+    const near = new Uint8Array(n);
+    for (const [a, b] of st.busy) {
+      const to = Math.min(n, ceil(b + GAP_MS, GRID_MS) - ctx.c0);
+      for (let i = Math.max(0, fdiv(a - GAP_MS - m * MIN_MS, GRID_MS) + 1 - ctx.c0); i < to; i++) near[i] = 1;
+    }
+    usable = prefer(usable, (i) => !near[i]);
   }
   if (back != null) { let last = 0; for (let i = 0; i < n; i++) if (usable[i]) last = i; return ctx.c0 + last; }
   let best = -1, top = -Infinity;
@@ -301,7 +306,7 @@ function relax(ctx: Ctx, st: State, p: Piece): State | null {
 }
 
 /** Place the piece past its deadline: the best free start that ends by the deadline under a tier, else up to a day past,
- *  else overlap at the first allowed start. */
+ *  else on the first of LATE_DAYS with free time, else overlap from the first allowed start, each sitting after the last. */
 function late(ctx: Ctx, st0: State, p: Piece): State {
   const rem = st0.left(p.id), k = ceil(rem, p.maxSit), m = per(p, rem, k);
   const end = Math.max(ctx.now, p.deadlineMs) + DAY_MS;
@@ -309,6 +314,7 @@ function late(ctx: Ctx, st0: State, p: Piece): State {
   const uniq: Tier[] = [];
   for (const t of [...ts, null]) if (!uniq.some((u) => u === t || (u && t && u[0] === t[0] && u[1] === t[1]))) uniq.push(t);
   const steps: [number, Tier][] = [...ts.map((t): [number, Tier] => [p.deadlineMs, t]), ...uniq.map((t): [number, Tier] => [end, t])];
+  for (let d = 1; d < LATE_DAYS; d++) steps.push([end + d * DAY_MS, null]);
   const first = firstCell(ctx, p), n = fdiv(end - m * MIN_MS, GRID_MS) - ctx.c0 + 1;
   let fallback = first;
   if (n > first - ctx.c0) {
@@ -320,7 +326,7 @@ function late(ctx: Ctx, st0: State, p: Piece): State {
     const len = Math.min(m, st.left(p.id));
     let cell: number | null = null;
     for (const [e, t] of steps) if ((cell = pick(ctx, st, p, len, e, { late: true, tier: t })) != null) break;
-    if (cell == null) { cell = fallback; st.late.add(p.id); }
+    if (cell == null) { cell = Math.max(fallback, ...st.own(p.id).map(([a, l]) => ceil(a + l * MIN_MS, GRID_MS))); st.late.add(p.id); }
     place(st, p, cell * GRID_MS, len);
   }
   return st;
