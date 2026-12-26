@@ -50,6 +50,7 @@ export function understoodOfItem(it: ReaderItem & { reader?: Understood["reader"
 	if (it.sittingMinutes) u.sittingMinutes = it.sittingMinutes;
 	if (it.rrule) u.rrule = it.rrule;
 	if (it.planKey) u.planKey = it.planKey;
+	if (it.prepFor) u.link = { sessionId: it.prepFor.id, startsAt: new Date(it.prepFor.startsAt), kind: it.prepFor.type, subject: it.prepFor.title };
 	if (it.location) u.place = it.location;
 	if (it.windows?.length) {
 		u.windows = it.windows;

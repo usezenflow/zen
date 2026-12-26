@@ -1,7 +1,6 @@
 import { DAILY_HORIZON } from "../common/constants";
 import {
   BadRequestException,
-  ConflictException,
   NotFoundException,
 } from "../nest";
 import { uuid as randomUUID } from "@/server/prisma/store";
@@ -81,20 +80,16 @@ export async function insertTask(
   });
 }
 
-/** The real row a prep `TASK` links to. One live prep per target. */
+/** The real row a prep `TASK` links to. */
 export async function prepTarget(
   prisma: Pick<PrismaService, "session">,
   user: User,
   ref: string,
 ): Promise<{ id: string }> {
   const target = await findSession(prisma, { id: ref }, user, ref);
-  if (!["LECTURE", "EXAM", "ASSIGNMENT"].includes(target.type))
-    throw new BadRequestException("Prep needs a lecture, exam or assignment");
-  const taken = await prisma.session.findFirst({
-    where: { userId: user.id, deleted: false, prepForSessionId: target.id },
-    select: { id: true },
-  });
-  if (taken) throw new ConflictException("Prep already exists");
+  // zen: any event of the student's own too, with as many tasks for it as they write
+  if (target.type === "HOLIDAY")
+    throw new BadRequestException("Prep needs an event");
   return { id: target.id };
 }
 

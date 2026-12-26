@@ -55,6 +55,8 @@ More on speech and the roadmap: [mind.md](../mind.md).
 
 A saved series is one row per sitting, because each sitting has its own time and done state. No rule is stored: the weekdays come from the rows (`seriesWeekdays`). So a series that lasts one week and skips a day counts that weekday as off, and one every two weeks grows weekly.
 
+`every` says how often ("hàng tuần", "cách tuần", "2 tuần 1 lần"): on a plan it becomes the rule; on a saved series the days between are skipped, from this sitting on. "tất cả lùi 1 ngày" and "tất cả sang tuần sau" move each sitting ahead by that much, and "đổi t4 sang t5" swaps one weekday. A move that would put a sitting in the past is refused.
+
 A new title, place or note on a sitting asks how far it goes: this one, or the whole series. Text goes to every sitting, past ones too. A new time or length goes to the sittings still ahead.
 
 ## Sessions, added and dropped
@@ -62,6 +64,10 @@ A new title, place or note on a sitting asks how far it goes: this one, or the w
 A line that adds or drops sessions ("thêm 1 buổi tối nay", "+2 buổi cuối tuần", "bớt 1 buổi t6") leaves the item where it is. [`sittings.ts`](../../src/zen/lib/nlu/reader/sittings.ts) finds each count and the words that belong to it, `POST /nlu/edit` returns them as `sittings`, and [`home/sittings.ts`](../../src/lib/home/sittings.ts) turns each into one create per session. The server previews their times, and `joins` links the saved rows to the item's repeat, prep or plan. Words after a count describe the new sessions, up to a part that moves, renames or resizes the item. On a repeat, a count alone ("thêm 2 buổi") grows it by its rule.
 
 A new task's count goes through [`repair.ts`](../../src/zen/lib/nlu/reader/repair.ts), which turns each wording into one the rules read: "3 buổi tối tuần sau" is "buổi tối 3 buổi tuần sau", "mỗi ngày 2 buổi" is "mỗi sáng và tối", "vài buổi" is three. "2 buổi sáng 1 buổi tối" becomes two tasks. Beside named days ("2 buổi t3 t5") the count is shared by them, in [`sizing.ts`](../../src/zen/lib/nlu/reader/sizing.ts).
+
+## Words added to a plan
+
+Words typed after the line on the add screen change the plan shown, also one already changed by hand. Taking them off goes back to the earlier plan. When no edit reads them, [`use-capture-submit.ts`](../../src/hooks/use-capture-submit.ts) tries them as more of the name, place or note, then as another task. Otherwise the plan stays and the screen says it did not get them.
 
 ## Start and end, edited
 
@@ -115,3 +121,7 @@ Understanding gets more personal with use. Whenever you fix a task by hand, `app
 | 14 | [outline.ts:309](../../src/lib/nlu/reader/outline.ts#L309) `outline` | pasted lists and syllabi, read by their lines |
 
 How it is tested and trained: [eval.md](eval.md).
+
+## Tasks that prepare for an event
+
+"Chuẩn bị cho họp nhóm", "ôn thi CSDL" and "làm slide trước buổi họp" name an event already in the calendar. `src/server/prep/named.ts` looks for it among the next 30 days: exams, classes, busy blocks, assignments and other tasks, the nearest first. The task is linked to it (`prepForSessionId`), its deadline is the event's start, and the screens show the event's name with the deadline. A time said for the work itself stays: "tối nay chuẩn bị cho họp nhóm" is done tonight. "Ôn" alone looks only at exams. When a student moves the event, open tasks due at its old start take the new one. No match leaves the task as it was read.

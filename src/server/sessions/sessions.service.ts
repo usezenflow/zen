@@ -915,6 +915,18 @@ export class SessionsService {
           },
           data: { deadline: next.deadline },
         });
+      // zen: open tasks due when this event starts stay due when it starts.
+      if (startMoved && oldStart && start)
+        await tx.session.updateMany({
+          where: {
+            userId: user.id,
+            prepForSessionId: row.id,
+            deadline: oldStart,
+            deleted: false,
+            completedAt: null,
+          },
+          data: { deadline: start },
+        });
       if (startMoved && oldStart)
         await tx.sessionEvent.create({
           data: moveEventData({

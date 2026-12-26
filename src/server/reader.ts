@@ -17,7 +17,10 @@ import * as kv from "@/zen/lib/store";
 import type { Session } from "./generated/prisma";
 import type { Extension, Route, Server } from "./index";
 import { LOCAL_USER_ID } from "./index";
+import { preparing } from "./prep/named";
 
+/** The planner takes no deadline further out. */
+const MAX_DEADLINE_DAYS = 30;
 const VN = 7 * 3600_000; // the app's clock is Vietnam's, a flat UTC+7
 const wall = (ms: number) => new Date(ms + VN);
 const dateOf = (ms: number) => wall(ms).toISOString().slice(0, 10);
@@ -44,9 +47,11 @@ export async function marks(): Promise<ParsedMarks | null> {
 
 async function readWith(s: Server, req: ReadRequest, now = Date.now()): Promise<ReaderResult> {
   const rows = await s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID, deleted: false, type: { in: ["LECTURE", "EXAM"] }, scheduledStartTime: { gte: new Date(now - 86400_000), lte: new Date(now + 15 * 86400_000) } } });
+  const events = await s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID, deleted: false, completedAt: null, scheduledStartTime: { gte: new Date(now), lte: new Date(now + MAX_DEADLINE_DAYS * 86400_000) } } });
+  const stamp = (ms: number) => `${dateOf(ms)} ${wall(ms).toISOString().slice(11, 16)}`;
   const r = read(String(req.text ?? "").slice(0, 5000), { ref: req.ref ?? refOf(now), source: req.source ?? "typed", hint: req.hint, calendar: calendarOf(rows, now), affinity: affinityOf((await marks())?.marks ?? []) });
   // zen marks a prep it sized with `prep: true`; on the wire `prep` is a model-written plan, which the rule reader has none of
-  return { ...r, mentions: r.mentions.filter((m): m is typeof m & { kind: Exclude<typeof m.kind, "dur"> } => m.kind !== "dur"), items: r.items.map(({ prep: _prep, type, windows, ...it }) => ({ ...it, type: type === "PLAN" ? "TASK" : type === "BUSY" ? "DND" : type, windows: windowsOf(windows) })) };
+  return { ...r, mentions: r.mentions.filter((m): m is typeof m & { kind: Exclude<typeof m.kind, "dur"> } => m.kind !== "dur"), items: r.items.map(({ prep: _prep, type, windows, ...it }) => preparing({ ...it, type: type === "PLAN" ? "TASK" : type === "BUSY" ? "DND" : type, windows: windowsOf(windows) }, events, now, stamp)) };
 }
 
 // zen's DAWN is zenflow's EARLY_MORNING, its EVENING zenflow's NIGHT
