@@ -92,6 +92,8 @@ describe("buildSpecs", () => {
 		expect(two.alarms).toEqual([1440, 10]);
 		const [none] = buildSpecs([session("none")], ctx);
 		expect(none.alarms).toEqual([30]);
+		const [off] = buildSpecs([session("s3", { reminderMinutes: [0] })], ctx);
+		expect(off.alarms).toEqual([]); // "không nhắc"
 	});
 
 	it("gives DND no alarm", () => {

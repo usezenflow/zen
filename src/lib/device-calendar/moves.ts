@@ -49,7 +49,8 @@ export function reviewDeviceEvents(links: DeviceLinks, phone: Record<string, Pho
 			const alarms = device.alarms!;
 			const fits = alarms.length <= MAX_SESSION_REMINDERS && alarms.every((minutes) => minutes >= 0 && minutes <= MAX_REMINDER_MINUTES);
 			if (fits) {
-				review.reminders.push({ key, minutes: alarms });
+				// Every alarm deleted on the phone is no reminder (0), not the default one.
+				review.reminders.push({ key, minutes: alarms.length ? alarms : [0] });
 			} else {
 				review.restore.add(key);
 				continue;

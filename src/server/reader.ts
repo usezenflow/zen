@@ -1,7 +1,8 @@
 /** `/nlu/*` on the phone: zen's rule reader in place of zenflow's language model. It reads with what the app knows:
  *  the student's classes and exams (for "the day of my Calculus class") and their marks (a weak course gets longer prep). */
-import type { EditFields, ReaderResult, ReaderSource, SittingsEdit, ReaderWC, ReadRequest, EditRequest, SessionWindow } from "@/shared";
-import { SESSION_WINDOWS } from "@/shared";
+import type { EditFields, ReaderItem, ReaderResult, ReaderSource, SittingsEdit, ReaderWC, ReadRequest, EditRequest, SessionWindow } from "@/shared";
+import { MAX_SERIES_ROWS, SESSION_WINDOWS } from "@/shared";
+import { editItem, wordsOf } from "@/lib/capture/edit-item";
 import { affinityOf } from "@/zen/lib/nlu/context";
 import { intentOf } from "@/zen/lib/nlu/intent";
 import { fold } from "@/zen/lib/nlu/reader/fold";
@@ -18,6 +19,7 @@ import type { Session } from "./generated/prisma";
 import type { Extension, Route, Server } from "./index";
 import { LOCAL_USER_ID } from "./index";
 import { preparing } from "./prep/named";
+import { expandRrule } from "./scheduler/recurrence";
 
 /** The planner takes no deadline further out. */
 const MAX_DEADLINE_DAYS = 30;
@@ -45,13 +47,73 @@ export async function marks(): Promise<ParsedMarks | null> {
   try { return raw ? (JSON.parse(raw) as ParsedMarks) : null; } catch { return null; }
 }
 
+/** "thi giải tích 25/11 và ôn giải tích 4 tiếng": the exam and the study are two parts, as with a comma. Same length, so offsets hold. */
+const ownPrep = (text: string) => (/(?:^|[\s,])(?:thi|kiểm tra|kiem tra)\s/iu.test(text) ? text.replace(/\s(?:và|va)(?=\s+(?:ôn|on)\s)/giu, (m) => `,${" ".repeat(m.length - 1)}`) : text);
+
+/** An exam read with the student's own "ôn 4 tiếng" gets that length for its prep, not a second prep. */
+function onePrep<T extends { prep?: boolean; type: string; title: string; durationMinutes?: number; sittingMinutes?: number; inferred: string[] }>(items: T[]): T[] {
+  const exams = items.filter((i) => i.type === "EXAM"), preps = items.filter((i) => i.prep);
+  if (exams.length !== 1 || preps.length !== 1) return items;
+  const subject = fold(exams[0].title).text.replace(/^(?:thi|kiem tra|exam)\s+/, "").trim();
+  const own = items.filter((i) => {
+    const m = !i.prep && i.type === "PLAN" && i.durationMinutes ? /^on(?: tap| thi| bai)*(?:\s+(.*))?$/.exec(fold(i.title).text.trim()) : null;
+    return !!m && (!m[1] || /^(?:do|truoc(?: do)?)$/.test(m[1]) || m[1] === subject);
+  });
+  if (own.length !== 1) return items;
+  const { durationMinutes, sittingMinutes } = own[0];
+  return items.filter((i) => i !== own[0]).map((i) => (i.prep ? { ...i, durationMinutes, sittingMinutes, inferred: i.inferred.filter((k) => k !== "durationMinutes") } : i));
+}
+
+const CLOCK_WORD = "\\d{1,2}\\s*(?:h|g|gio|:)\\s*\\d{0,2}(?:\\s+(?:sang|trua|chieu|toi))?";
+const DAY_SAID = "(?:t[2-7]|thu\\s*[2-7]|cn|chu nhat|mai|ngay mai|ngay kia)(?:\\s+tuan (?:sau|nay|toi))?|tuan sau";
+const SPAN_SAID = "(?:\\d+(?:[.,]\\d+)?|nua|mot|hai|ba)\\s*(?:phut|p|['‘’′]|tieng|gio|h)(?:\\s*(?:ruoi|\\d{1,2}))?";
+/** A clause that only changes what stands before it: "thêm 30p", "dời sang 10h", "thêm t7". "thêm 2 quả trứng" is not one. */
+const CHANGE = new RegExp(`^(?:(?:them|bot|giam|cong|tang|keo dai|rut ngan)(?: them)?\\s+${SPAN_SAID}(?: nua)?|(?:doi|lui|chuyen|hoan)(?: (?:sang|den|qua|thanh|lai|vao))*\\s+(?:${CLOCK_WORD}|${DAY_SAID}|${SPAN_SAID})|(?:them|bo)\\s+(?:${DAY_SAID}))$`);
+const BARE_CLOCK = new RegExp(`^${CLOCK_WORD}$`);
+
+/** "viết luận 6 tiếng trước cn, thêm 1 giờ, tối, ở nhà": the item, then what changes on it. Undefined when no clause is a change. */
+function changesIn(text: string): { head: string; changes: string[] } | undefined {
+  const parts = text.trim().includes("\n") ? [] : text.split(",").map((p) => p.trim());
+  const said = parts.map((p) => fold(p).text.trim());
+  let at = said.findIndex((p, i) => i > 0 && CHANGE.test(p));
+  if (at < 0) return undefined;
+  while (at > 1 && BARE_CLOCK.test(said[at - 1])) at--;
+  return { head: parts.slice(0, at).join(", "), changes: parts.slice(at).filter(Boolean) };
+}
+
+/** `item` with each change made in turn, as the add screen would; undefined when one of them is not understood. */
+function withChanges(item: ReaderItem, changes: string[], req: ReadRequest, now: number): ReaderItem | undefined {
+  const ref = req.ref ?? refOf(now), at = new Date(ref.y, ref.m - 1, ref.d, ref.h, ref.mi);
+  for (const text of changes) {
+    const from = (item.startsAt ?? item.notBefore ?? ISO(ref)).slice(0, 10);
+    const days = item.rrule ? expandRrule(item.rrule, new Date(from), new Date(from), new Date(Date.parse(from) + MAX_SERIES_ROWS * 86400_000), "UTC").map((d) => d.toISOString().slice(0, 10)) : [];
+    const { words, days: on } = wordsOf(text, item, days, at);
+    const fields = words.rest ? editFields({ ...req, text: words.rest, title: item.title }, now) : {};
+    const next = editItem(item, words, on ? { ...fields, days: on } : fields, days, at);
+    if (!next) return undefined;
+    item = next;
+  }
+  return item;
+}
+
 async function readWith(s: Server, req: ReadRequest, now = Date.now()): Promise<ReaderResult> {
   const rows = await s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID, deleted: false, type: { in: ["LECTURE", "EXAM"] }, scheduledStartTime: { gte: new Date(now - 86400_000), lte: new Date(now + 15 * 86400_000) } } });
   const events = await s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID, deleted: false, completedAt: null, scheduledStartTime: { gte: new Date(now), lte: new Date(now + MAX_DEADLINE_DAYS * 86400_000) } } });
+  const affinity = affinityOf((await marks())?.marks ?? []);
   const stamp = (ms: number) => `${dateOf(ms)} ${wall(ms).toISOString().slice(11, 16)}`;
-  const r = read(String(req.text ?? "").slice(0, 5000), { ref: req.ref ?? refOf(now), source: req.source ?? "typed", hint: req.hint, calendar: calendarOf(rows, now), affinity: affinityOf((await marks())?.marks ?? []) });
+  const text = String(req.text ?? "").slice(0, 5000);
+  const readText = (raw: string) => read(raw, { ref: req.ref ?? refOf(now), source: req.source ?? "typed", hint: req.hint, calendar: calendarOf(rows, now), affinity });
+  const typed = req.source === undefined || req.source === "typed" || req.source === "voice";
+  const full = readText(typed ? ownPrep(text) : text);
+  const r = { ...full, items: typed ? onePrep(full.items) : full.items };
   // zen marks a prep it sized with `prep: true`; on the wire `prep` is a model-written plan, which the rule reader has none of
-  return { ...r, mentions: r.mentions.filter((m): m is typeof m & { kind: Exclude<typeof m.kind, "dur"> } => m.kind !== "dur"), items: r.items.map(({ prep: _prep, type, windows, ...it }) => preparing({ ...it, type: type === "PLAN" ? "TASK" : type === "BUSY" ? "DND" : type, windows: windowsOf(windows) }, events, now, stamp)) };
+  const wire = (items: typeof r.items): ReaderItem[] => items.map(({ prep: _prep, type, windows, ...it }) => preparing({ ...it, type: type === "PLAN" ? "TASK" : type === "BUSY" ? "DND" : type, windows: windowsOf(windows) }, events, now, stamp));
+  const split = typed ? changesIn(text) : undefined;
+  const head = split && onePrep(readText(ownPrep(split.head)).items);
+  // the changes are about the item said last
+  const said = split && head?.filter((i) => !i.prep).sort((a, b) => split.head.indexOf(b.evidence) - split.head.indexOf(a.evidence))[0];
+  const changed = split && said && withChanges(wire([said])[0], split.changes, req, now);
+  return { ...r, mentions: r.mentions.filter((m): m is typeof m & { kind: Exclude<typeof m.kind, "dur"> } => m.kind !== "dur"), items: changed ? head!.map((i) => (i === said ? changed : wire([i])[0])) : wire(r.items) };
 }
 
 // zen's DAWN is zenflow's EARLY_MORNING, its EVENING zenflow's NIGHT
@@ -283,7 +345,7 @@ export function editFields(req: EditRequest, now = Date.now()): EditFields {
   const rem = new RegExp(`(?<![a-z])(?:khong|bo|tat|xoa)\\s+nhac(?: nho)?(?![a-z])|(?<![a-z])(?:nhac|bao|remind)(?: (?:toi|minh|em|me))?(?: truoc)? ${AMOUNT}(?:\\s*(?:va|,|and)\\s*${AMOUNT})?(?: (?:truoc|before))?(?![a-z])`).exec(f0.text);
   // "nhắc tôi 8h tối" is a clock, not an amount before the start
   if (rem && !(rem[1] && /^(?:h|gio)$/.test(rem[2]) && !/truoc|before/.test(rem[0]))) {
-    out.reminders = rem[1] ? [rem.slice(1, 5), rem.slice(5, 9)].flatMap((g) => { const a = g[0] ? amountOf(g) : undefined; return a ? [a.minutes + (a.days ?? 0) * 1440] : []; }) : [];
+    out.reminders = rem[1] ? [rem.slice(1, 5), rem.slice(5, 9)].flatMap((g) => { const a = g[0] ? amountOf(g) : undefined; return a ? [a.minutes + (a.days ?? 0) * 1440] : []; }) : [0]; // 0 is no reminder; [] would be the default one
     text = `${text.slice(0, f0.map[rem.index])} ${text.slice(f0.map[rem.index + rem[0].length] ?? text.length)}`.replace(/^[\s,;]+|[\s,;]+$/g, "");
     if (!text) return out;
   }

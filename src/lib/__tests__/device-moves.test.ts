@@ -86,6 +86,11 @@ describe("reviewDeviceEvents reminders", () => {
 		expect(review.restore.size).toBe(0);
 	});
 
+	it("keeps an alarm deleted on the phone as no reminder, not the default one", () => {
+		const review = reviewDeviceEvents(linkWithAlarm, { e1: { startMs: START, endMs: START + HOUR, alarms: [] } }, new Map([["s1", task()]]));
+		expect(review.reminders).toEqual([{ key: "s1", minutes: [0] }]);
+	});
+
 	it("rewrites phone alarms over the two-alarm limit", () => {
 		const review = reviewDeviceEvents(linkWithAlarm, { e1: { startMs: START, endMs: START + HOUR, alarms: [60, 30, 10] } }, new Map([["s1", task()]]));
 		expect(review.reminders).toEqual([]);

@@ -113,7 +113,7 @@ export function buildSpecs(sessions: Session[], ctx: PlanContext): DeviceEventSp
 			timeZone: ctx.timeZone,
 			location: session.location ?? null,
 			notes: [dueNote(session.deadline, ctx), noteText(session.note)].filter(Boolean).join("\n\n"),
-			alarms: session.type === "DND" ? [] : session.reminderMinutes.length ? session.reminderMinutes : [ctx.defaultReminderMinutes],
+			alarms: session.type === "DND" ? [] : (session.reminderMinutes.length ? session.reminderMinutes : [ctx.defaultReminderMinutes]).filter((m) => m > 0),
 		};
 		specs.push({
 			...base,

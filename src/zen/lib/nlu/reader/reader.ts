@@ -138,10 +138,14 @@ const REMIND = new RegExp(`[,;]?\\s*(?<![a-z])(?:nhac(?: nho)?|bao)(?: (?:toi|mi
 const REMIND_BEFORE = new RegExp(`[,;]?\\s*(?<![a-z])(?:nhac(?: nho)?|bao)(?: (?:toi|minh|em|tui))? ${REMIND_AMOUNT}\\s*truoc(?: khi)?(?![a-z\\d])`);
 // "reminder 1h before", "remind me 30 min before": English, the amount then "before"
 const REMIND_EN = /[,;]?\s*(?<![a-z])(?:reminder|remind me)\s+(\d{1,3})\s*(hours?|hrs?|h|minutes?|mins?|m)\s+before(?![a-z\d])/;
+// "không nhắc", "khỏi nhắc", "no reminder": 0 minutes is none
+const REMIND_NONE = /[,;]?\s*(?<![a-z])(?:(?:khong(?: can)?|khoi|dung|tat|bo) nhac(?: nho)?(?! (?:lai|den|toi (?!nua)))|no reminders?|don'?t remind(?: me)?)(?![a-z])/;
 /** The reminder phrase in folded text: where it starts and ends, and the minutes it sets. */
 function remindIn(text: string): { index: number; length: number; mins: number[] } | undefined {
   const r = REMIND.exec(text) ?? REMIND_BEFORE.exec(text);
   if (r) return { index: r.index, length: r[0].length, mins: [remindMin(r[1], r[2]), ...(r[3] ? [remindMin(r[3], r[4])] : [])] };
+  const none = REMIND_NONE.exec(text);
+  if (none) return { index: none.index, length: none[0].length, mins: [0] };
   const e = REMIND_EN.exec(text);
   return e ? { index: e.index, length: e[0].length, mins: [+e[1] * (e[2].startsWith("h") ? 60 : 1)] } : undefined;
 }
