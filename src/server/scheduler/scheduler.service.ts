@@ -178,6 +178,8 @@ export function planEvent(args: {
   reason: ChangeReason;
   before: Snap | null;
   after: Snap | null;
+  /** zen: the new occurrence that took the place of a removed one. */
+  heir?: { id: string; startMs: number };
 }): Prisma.SessionEventUncheckedCreateInput {
   const { before, after, planId, reason } = args;
   return {
@@ -200,7 +202,7 @@ export function planEvent(args: {
           planId,
           reason,
         }
-      : { deleted: true, planId, reason },
+      : { deleted: true, planId, reason, ...(args.heir && { heir: args.heir }) },
   };
 }
 
@@ -844,6 +846,7 @@ export class SchedulerService {
         scheduledStartTime?: string;
         durationMinutes?: number;
         deleted?: boolean;
+        heir?: { id: string; startMs: number };
       } | null;
       // A sitting that began before now stays as it is; one that starts this minute still goes back.
       const started = old ? Date.parse(old.scheduledStartTime) : startMs(row);
@@ -872,6 +875,17 @@ export class SchedulerService {
               data: { deleted: true },
             }),
       );
+      const from = put?.heir ?? { id: row.id, startMs: startMs(row) };
+      if (old && (put?.heir || !put?.deleted))
+        writes.push(
+          this.moveLinked(
+            user.id,
+            from.id,
+            from.startMs,
+            Date.parse(old.scheduledStartTime),
+            row.id,
+          ),
+        );
       reverted++;
     }
     writes.push(
@@ -885,6 +899,26 @@ export class SchedulerService {
     );
     await this.prisma.$transaction(writes);
     return { planId, reverted };
+  }
+
+  /** zen: open tasks due when an event starts stay due when it starts, wherever it moved. */
+  moveLinked(
+    userId: string,
+    id: string,
+    fromMs: number,
+    toMs: number,
+    newId = id,
+  ): Prisma.PrismaPromise<unknown> {
+    return this.prisma.session.updateMany({
+      where: {
+        userId,
+        prepForSessionId: id,
+        deadline: iso(fromMs),
+        deleted: false,
+        completedAt: null,
+      },
+      data: { deadline: iso(toMs), prepForSessionId: newId },
+    });
   }
 
   /** The learner's kind of a session. */

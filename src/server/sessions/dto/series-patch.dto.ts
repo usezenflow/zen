@@ -29,4 +29,6 @@ export class SeriesPatchDto implements SeriesPatch {
   startTime?: string;
 
   durationMinutes?: number;
+
+  dryRun?: boolean;
 }

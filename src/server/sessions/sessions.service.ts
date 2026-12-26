@@ -1327,6 +1327,17 @@ export class SessionsService {
       dto,
       user.timezone,
     );
+    if (dto.dryRun)
+      return {
+        planId: "",
+        changed: edits.length,
+        added: added.length,
+        removed: removed.length,
+        spans: [...edits, ...added].map((e) => ({
+          start: new Date(e.startMs).toISOString(),
+          durationMinutes: e.durationMinutes,
+        })),
+      };
     const was = await this.seriesText(rows, from, dto, user);
     const planId = randomUUID();
     const writes: Prisma.PrismaPromise<unknown>[] = [];
@@ -1339,8 +1350,17 @@ export class SessionsService {
         }),
       );
     const template = templateOf(rows);
+    // zen: a series moved to other days drops as many occurrences as it adds: a task due at one follows it.
+    const heirs = new Map<string, { id: string; startMs: number }>();
+    const gone = [...removed].sort((a, b) => startOf(a) - startOf(b));
+    const come = [...added].sort((a, b) => a.startMs - b.startMs);
+    const newIds = new Map(added.map((a) => [a, randomUUID()]));
+    if (gone.length === come.length)
+      gone.forEach((r, i) =>
+        heirs.set(r.id, { id: newIds.get(come[i])!, startMs: come[i].startMs }),
+      );
     for (const add of added) {
-      const id = randomUUID();
+      const id = newIds.get(add)!;
       const start = new Date(add.startMs);
       const flexible = template.deadline !== null;
       writes.push(
@@ -1404,6 +1424,7 @@ export class SessionsService {
             proposedStartTime: start,
           },
         }),
+        this.scheduler.moveLinked(user.id, row.id, startOf(row), startMs),
       );
       events.push(
         planEvent({
@@ -1433,6 +1454,17 @@ export class SessionsService {
           data: { deleted: true },
         }),
       );
+      const heir = heirs.get(row.id);
+      if (heir)
+        writes.push(
+          this.scheduler.moveLinked(
+            user.id,
+            row.id,
+            startOf(row),
+            heir.startMs,
+            heir.id,
+          ),
+        );
       events.push(
         planEvent({
           userId: user.id,
@@ -1445,6 +1477,7 @@ export class SessionsService {
             type: row.type,
           },
           after: null,
+          heir,
         }),
       );
     }

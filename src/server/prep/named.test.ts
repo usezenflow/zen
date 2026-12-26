@@ -65,3 +65,28 @@ it("two tasks may prepare for one event, and follow it when it moves", async () 
   const preps = await s.prisma.session.findMany({ where: { prepForSessionId: meeting.id } });
   expect(preps.map((p) => p.deadline!.getTime())).toEqual([later.getTime(), later.getTime()]);
 });
+
+it("follows an event its whole series moves, on the same day or to another, and Undo puts it back", async () => {
+  const made = await call("POST", "/sessions", { type: "DND", title: "CLB Anh", durationMinutes: 60, scheduledStartTime: new Date("2026-11-19T18:00:00+07:00").toISOString(), rrule: "FREQ=WEEKLY;COUNT=2;BYDAY=TH" });
+  const { id, seriesId } = made.data.data;
+  const task = (await call("POST", "/sessions", { type: "TASK", title: "Soạn bài nói", durationMinutes: 30, deadline: new Date("2026-11-19T18:00:00+07:00").toISOString(), prepForSessionId: id })).data.data.id as string;
+  const due = async () => {
+    const t = (await s.prisma.session.findFirst({ where: { id: task } }))!;
+    const event = (await s.prisma.session.findFirst({ where: { id: t.prepForSessionId! } }))!;
+    expect(event.deleted).toBe(false);
+    expect(t.deadline).toEqual(event.scheduledStartTime);
+    return new Date(t.deadline!.getTime() + 7 * 3600_000).toISOString().slice(0, 16);
+  };
+  for (const [change, at] of [
+    [{ startTime: "20:00" }, "2026-11-19T20:00"],
+    [{ byday: [5], start: "2026-11-20", until: "2026-11-27", startTime: "19:00" }, "2026-11-20T19:00"],
+  ] as const) {
+    const dry = await call("PATCH", `/sessions/series/${seriesId}`, { fromSessionId: id, scope: "following", ...change, dryRun: true });
+    expect(dry.data.data.spans).toHaveLength(2);
+    expect(await due()).toBe("2026-11-19T18:00");
+    const res = await call("PATCH", `/sessions/series/${seriesId}`, { fromSessionId: id, scope: "following", ...change });
+    expect(await due()).toBe(at);
+    expect((await call("POST", `/sessions/plans/${res.data.data.planId}/undo`)).status).toBe(200);
+    expect(await due()).toBe("2026-11-19T18:00");
+  }
+});

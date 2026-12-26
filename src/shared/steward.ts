@@ -121,6 +121,8 @@ export interface SeriesPatch {
   /** Local `HH:mm`. */
   startTime?: string;
   durationMinutes?: number;
+  /** zen: writes nothing; the reply's `spans` say where the changed and added occurrences would be. */
+  dryRun?: boolean;
 }
 
 /** `PATCH /sessions/series/:seriesId`: the changed, added and removed occurrences; `planId` undoes the change. */
@@ -129,6 +131,8 @@ export interface SeriesPatchResponse {
   changed: number;
   added: number;
   removed: number;
+  /** zen: what a `dryRun` would place. */
+  spans?: { start: string; durationMinutes: number }[];
   /** zen: the words `text` replaced, by occurrence. */
   was?: ({ id: string } & SeriesText)[];
 }
