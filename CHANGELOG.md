@@ -1,5 +1,15 @@
 # zen
 
+## 27.1.11
+
+### Patch Changes
+
+- Sửa giờ mà trúng buổi học, buổi thi hay lúc bận thì app báo trước, bấm “Vẫn lưu” mới lưu
+- Việc được xếp vào cả khoảng trống ngắn giữa hai tiết. App vẫn ưu tiên chừa 15 phút nghỉ
+- Gõ một dòng là đủ: “viết luận 6 tiếng trước cn, thêm 1 giờ, tối, ở nhà”, hay “thi giải tích 25/11 8h, ôn 4 tiếng”
+- “Không nhắc” tắt hẳn lời nhắc của việc đó
+- Dời cả chuỗi buổi thì hạn của việc chuẩn bị dời theo. Việc trễ hạn không còn chồng lên nhau
+
 ## 27.1.10
 
 ### Patch Changes
