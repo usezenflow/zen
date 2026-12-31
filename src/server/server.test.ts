@@ -211,8 +211,9 @@ it("a phone event the student deleted stays deleted, and one the phone took away
 
 it("answers the connection rows while a slow login holds the lock", async () => {
   s = await Server.open(memoryStorage(), [() => [["GET", /^\/integrations$/, async () => ({ integrations: [] }), true]]]);
-  let free = () => {};
-  const held = s.serial(() => new Promise<void>((r) => { free = r; }));
+  let free = () => {}, held!: Promise<void>;
+  // The lock is taken a moment later on a busy machine: freed before that, it would be held forever.
+  await new Promise<void>((taken) => { held = s.serial(() => new Promise<void>((r) => { free = r; taken(); })); });
   const got = await Promise.race([call("GET", "/integrations"), new Promise((r) => setTimeout(() => r("stuck"), 200))]);
   free();
   await held;
