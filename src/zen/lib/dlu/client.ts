@@ -16,11 +16,10 @@ export type UpstreamItem = Pick<ParsedBlock, "externalKey" | "title" | "type" | 
   };
 
 export type Source = "portal" | "lms";
-/** One job's answer. Only what it asked for is authoritative, so materialize reads no other absence as removal:
- *  `failed` lists sources not asked, `skipped` key prefixes of portal parts not asked ("portal:lecture", "portal:exam"),
+/** One job's answer. Only what it asked for is authoritative, so the sync reads no other absence as removal:
+ *  `failed` lists sources not asked, `skipped` keys or key prefixes not answered ("portal:lecture", "portal:exam", "lms:quiz:5"),
  *  and `window` limits lectures to the one week fetched. */
-/** `only`: when set, the answer may delete only these keys (exams this term listed before), not every key of its kind. */
-export type Fetched = UpstreamItem[] & { failed?: Source[]; skipped?: string[]; window?: [number, number]; only?: string[] };
+export type Fetched = UpstreamItem[] & { failed?: Source[]; skipped?: string[]; window?: [number, number] };
 /** Sessions a fetch opened, kept for the next one so a login is not repeated. */
 export type Sessions = { portalToken?: PortalToken; lmsSession?: LmsSession };
 
@@ -261,13 +260,20 @@ export async function fetchWeek(c: Creds, term: Pick<Term, "academicYear" | "sem
   return Object.assign(p.items, { failed: ["lms"] as Source[], skipped, window: [lo, Math.max(lo, from + 7 * 86_400_000)] as [number, number] });
 }
 
-/** Exams of the term being examined now (not the one starting in two weeks). */
+/** Exams of the term in progress, and the coming ones of the term before: those are sat after the new term began, and a list without them would read as cancelled. */
 export async function fetchExams(c: Creds, now: number, out: Sessions): Promise<Fetched> {
   const base = c.portalUrl ?? PORTAL;
-  const et = termNow(now);
-  const rows = await withPortal(c, base, now, out, (token) => portalGet<PortalExamRow>(c, base, token, `/api/student/exam?namhoc=${et.academicYear}&hocky=${et.semester}`));
-  const p = parseExams(rows, TZ); // an unreadable row is not a cancelled exam: no deletes from this answer
-  return Object.assign(p.items, { failed: ["lms"] as Source[], skipped: p.skipped.length ? ["portal:lecture", "portal:exam"] : ["portal:lecture"] });
+  const term = termNow(now), before = termNow(vnMidnight(term.start) - 1);
+  const [rows, late] = await withPortal(c, base, now, out, async (token) => {
+    const list = (t: Term) => portalGet<PortalExamRow>(c, base, token, `/api/student/exam?namhoc=${t.academicYear}&hocky=${t.semester}`);
+    // Without the old term's answer this term's still counts; it only deletes nothing.
+    return [await list(term), await list(before).catch(() => null)];
+  });
+  const p = parseExams(rows, TZ), old = parseExams(late, TZ);
+  const items = [...p.items, ...old.items.filter((i) => i.scheduledStartTime.getTime() > now)];
+  // An unreadable row is not a cancelled exam. One of this term may be any exam listed again; one of the old term, often a project with no date, is only itself.
+  const unread = !late || p.skipped.length ? ["portal:exam"] : old.skipped.map((x) => x.ref);
+  return Object.assign(items, { failed: ["lms"] as Source[], skipped: ["portal:lecture", ...unread] });
 }
 
 /** This month's LMS calendar and the next three, so month and week views can cross months (keep in step with lmsCoverageEnd). */

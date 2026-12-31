@@ -35,9 +35,6 @@ export function resolveTerm(now: number): Term {
 /** Months of LMS calendar fetched, this one included. */
 export const LMS_MONTHS = 2;
 
-/** How far ahead sync and series reach: five weeks. Exams keep their dates at any distance (countdowns). */
-export const SYNC_HORIZON = 35 * DAY;
-
 /** Start of the month after the last fetched one, VN time: LMS coverage ends here. */
 export function lmsCoverageEnd(now: number): number {
   const [y, m] = vnDate(now).split("-").map(Number);
@@ -70,8 +67,8 @@ export function feeMonth(now: number): string | null {
   return [3, 6, 10].includes(m) && (d > 15 || (d === 15 && h >= 12)) ? `${y}-${String(m).padStart(2, "0")}` : null;
 }
 
-/** Mondays (`YYYY-MM-DD`, VN) from this week to the term end, capped: one timetable job each. */
-export function termMondays(now: number, term: Term, cap = 5): string[] {
+/** Mondays (`YYYY-MM-DD`, VN) from this week to the term end, at most `cap`: one timetable job each. */
+export function termMondays(now: number, term: Term, cap = Infinity): string[] {
   const out: string[] = [];
   for (let m = weekStart(vnDate(now)); m < term.end && out.length < cap; m = addDays(m, 7)) out.push(m);
   return out;

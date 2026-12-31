@@ -6,7 +6,7 @@ import { checkLogin, clearCreds, fetchExams, fetchFees, fetchLms, fetchMarks, fe
 import { CampusLoginError, CampusSlowError, fetchName, type Fetched, type Source as CampusSource, type UpstreamItem } from "@/zen/lib/dlu/client";
 import { marksNotice } from "@/zen/lib/dlu/marks-notice";
 import { type ParsedMarks, tidyMarks } from "@/zen/lib/dlu/parse/student";
-import { examMonth, feeMonth, lmsCoverageEnd, marksOpen, resolveTerm, termMondays, vnMidnight } from "@/zen/lib/dlu/season";
+import { examMonth, feeMonth, lmsCoverageEnd, marksOpen, resolveTerm, termMondays, termNow } from "@/zen/lib/dlu/season";
 import { plain, t } from "@/zen/lib/i18n";
 import * as queue from "@/zen/lib/queue";
 import * as kv from "@/zen/lib/store";
@@ -28,6 +28,8 @@ export type Part = "tt" | "ex" | "marks" | "fees" | "lms";
 const SRC: Record<Part, CampusSource> = { tt: "portal", ex: "portal", marks: "portal", fees: "portal", lms: "lms" };
 const AT: Record<Part, string> = { tt: "sync.tt.at", ex: "sync.exam.at", marks: "marks.at", fees: "fees.at", lms: "sync.last.lms" };
 const PROVIDER: Record<CampusSource, IntegrationProvider> = { portal: "PORTAL", lms: "LMS" };
+/** Weeks of the timetable asked at every refresh; the rest of the term is asked once a day. */
+const NEAR_WEEKS = 5;
 const older = async (key: string, now: number) => now - Number((await kv.kvGet(key)) || 0) >= DAY;
 
 /** Which accounts the campus refused; such an account is not asked again until its password is typed again. */
@@ -41,29 +43,32 @@ async function setRefused(src: CampusSource, on: boolean) {
   await kv.kvSet("sync.loginError", cur.size === 2 ? "both" : [...cur][0] ?? "");
 }
 
-function jobsFor(p: Part, now: number, auto = false): Omit<queue.Job, "tries" | "next">[] {
+function jobsFor(p: Part, now: number, auto = false, weeks?: number): Omit<queue.Job, "tries" | "next">[] {
   if (p !== "tt") return [{ key: p, kind: p, auto }];
-  const term = resolveTerm(now);
-  return termMondays(now, term).map((m) => ({ key: `tt:${m}`, kind: "tt", arg: `${term.academicYear}|${term.semester}|${m}|${term.start}`, auto }));
+  const next = resolveTerm(now), running = termNow(now); // the next term is asked two weeks early, but the weeks before it are the running one's
+  return termMondays(now, next, weeks).map((m) => {
+    const term = m < next.start ? running : next;
+    return { key: `tt:${m}`, kind: "tt", arg: `${term.academicYear}|${term.semester}|${m}|${term.start}`, auto };
+  });
 }
 
-/** Queues what is due on its own: the LMS daily, the timetable once a term, exams in exam months, marks while they land, fees once per fee month. */
+/** Queues what is due on its own: the LMS and the whole term's timetable daily, exams in exam months, marks while they land, fees once per fee month. */
 export async function schedule(s: Server, now = Date.now()): Promise<void> {
   const c = await loadCreds();
   if (!c) return;
   const bad = await refused(), parts: Part[] = [];
   if (hasLms(c) && !bad.has("lms") && (await older("sync.last.lms", now))) parts.push("lms");
   if (hasPortal(c) && !bad.has("portal")) {
-    const term = resolveTerm(now);
-    if ((await kv.kvGet("sync.tt")) !== `${term.academicYear}${term.semester}` && (await older("sync.tt.try", now))) {
-      parts.push("tt");
-      await kv.kvSet("sync.tt.try", String(now));
-    }
     if (examMonth(now) && (await older("sync.exam.at", now))) parts.push("ex");
     const exams = await s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID, source: "PORTAL", type: "EXAM", deleted: false } });
     if (marksOpen(now, exams.map((x) => x.scheduledStartTime!.getTime() + x.durationMinutes * 60_000)) && (await older("marks.at", now))) parts.push("marks");
     const month = feeMonth(now);
     if (month && (await kv.kvGet("fees.month")) !== month) parts.push("fees");
+    // Last: some twenty requests, which the short background run may not finish.
+    if (await older("sync.tt.try", now)) {
+      parts.push("tt");
+      await kv.kvSet("sync.tt.try", String(now));
+    }
   }
   await queue.enqueue(parts.flatMap((p) => jobsFor(p, now, true)), now);
 }
@@ -74,17 +79,38 @@ const blockOf = (i: UpstreamItem): ParsedBlock => ({ ...i, type: (i.type as stri
 type Notice = { eventName: "marks.updated" | "fees.owed" | "login.refused"; title: string; content: string };
 interface Acc { digest: SyncDigest; notices: Notice[]; wrote: boolean }
 
-/** Soft-deletes what a clean answer no longer lists: only future items of the parts asked, a fetched week's lectures, the `only` keys. */
+/** A class or exam the campus moved comes back under a new key. The stored row takes that key, so it is changed in place and an exam keeps its prep. */
+async function rekeyMoved(s: Server, type: "LECTURE" | "EXAM", items: Fetched, now: number) {
+  if (items.skipped?.includes(`portal:${type.toLowerCase()}`)) return; // one not listed may be the row that could not be read
+  const keys = items.map((i) => i.externalKey);
+  const stored = new Set((await s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID, externalKey: { in: keys } } })).map((r) => r.externalKey));
+  const coming = items.filter((i) => i.scheduledStartTime.getTime() > now);
+  const week = items.window && { gte: new Date(items.window[0]), lt: new Date(items.window[1]) };
+  const gone = await s.prisma.session.findMany({
+    where: { userId: LOCAL_USER_ID, source: "PORTAL", type, deleted: false, completedAt: null, lastMovedAt: null, externalKey: { not: null, notIn: [...keys, ...(items.skipped ?? [])] }, scheduledStartTime: { gt: new Date(now), ...week } },
+    orderBy: { scheduledStartTime: "asc" },
+  });
+  // The same section first; then the same name, for one whose section changed. Two rows that both lack a section are not the same.
+  for (const by of ["scheduleStudyUnitId", "title"] as const) for (const i of coming) {
+    const at = stored.has(i.externalKey) || !i[by] ? -1 : gone.findIndex((r) => r[by] === i[by]);
+    if (at < 0) continue;
+    const [row] = gone.splice(at, 1);
+    stored.add(i.externalKey);
+    await s.prisma.session.update({ where: { id: row.id }, data: { externalKey: i.externalKey, scheduleStudyUnitId: i.scheduleStudyUnitId } });
+  }
+}
+
+/** Soft-deletes what a clean answer no longer lists: only future items of the parts asked, and of lectures only the fetched week's. */
 async function retire(s: Server, src: CampusSource, items: Fetched, digest: SyncDigest, now: number) {
   const seen = new Set(items.map((i) => i.externalKey)), failed = new Set(items.failed);
   if (failed.has(src)) return;
-  const skipped = (key: string) => (items.skipped ?? []).some((p) => key.startsWith(`${p}:`));
+  const skipped = (key: string) => (items.skipped ?? []).some((p) => key === p || key.startsWith(`${p}:`));
   const outside = (key: string, at: number) => !!items.window && key.startsWith("portal:lecture:") && (at < items.window[0] || at >= items.window[1]);
   const lmsEnd = lmsCoverageEnd(now);
   const rows = await s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID, source: PROVIDER[src], deleted: false, completedAt: null, externalKey: { not: null }, prepForSessionId: null } });
   const gone = rows.filter((r) => {
     const key = r.externalKey!;
-    if (seen.has(key) || skipped(key) || (items.only && !items.only.includes(key))) return false;
+    if (seen.has(key) || skipped(key)) return false;
     if (r.type === "ASSIGNMENT" && r.planGroupId && r.scheduledStartTime && r.deadline) return false; // a sitting of a plan: its group goes with the item
     const at = (r.type === "ASSIGNMENT" || r.type === "TASK" ? r.deadline : r.scheduledStartTime)?.getTime();
     return at !== undefined && at > now && !outside(key, at) && (src !== "lms" || at < lmsEnd);
@@ -102,8 +128,7 @@ async function run(s: Server, j: queue.Job, acc: Acc): Promise<void> {
   try {
     if (p === "tt") {
       const [academicYear, semester, monday, start] = (j.arg ?? "").split("|");
-      fetched = await fetchWeek(c, { academicYear, semester: semester as "HK01" }, monday, now, out);
-      if (fetched.some((i) => i.type === "LECTURE") || now >= vnMidnight(start) + 7 * DAY) await kv.kvSet("sync.tt", `${academicYear}${semester}`);
+      fetched = await fetchWeek(c, { academicYear, semester: semester as "HK01", start }, monday, now, out);
     } else if (p === "ex") fetched = await fetchExams(c, now, out);
     else if (p === "lms") fetched = await fetchLms(c, now, out);
     else if (p === "marks") {
@@ -143,6 +168,7 @@ async function run(s: Server, j: queue.Job, acc: Acc): Promise<void> {
     for (const i of fetched!) if (i.scheduleStudyUnitId && (i.examCredits != null || i.examFormat != null))
       await s.prisma.portalSection.upsert({ where: { scheduleStudyUnitId: i.scheduleStudyUnitId }, create: { credits: i.examCredits ?? null, examFormat: i.examFormat ?? null }, update: { ...(i.examCredits != null ? { credits: i.examCredits } : {}), ...(i.examFormat != null ? { examFormat: i.examFormat } : {}) } });
     for (const i of fetched!) if (i.lmsCourse) await s.prisma.lmsCourse.upsert({ where: { lmsCourseId: i.lmsCourse.lmsCourseId }, create: { fullName: i.lmsCourse.fullName }, update: { fullName: i.lmsCourse.fullName } });
+    if (src === "portal") await rekeyMoved(s, p === "tt" ? "LECTURE" : "EXAM", fetched!, now);
     await s.writer.upsertAll(LOCAL_USER_ID, PROVIDER[src], fetched!.map(blockOf), acc.digest);
     await retire(s, src, fetched!, acc.digest, now);
   });
@@ -159,7 +185,7 @@ async function refresh(now: number, parts: Part[], ttl: number): Promise<void> {
     if (!(src === "portal" ? hasPortal : hasLms)(c) || bad.has(src) || (p === "ex" && !examMonth(now))) continue;
     if (now - Number((await kv.kvGet(AT[p])) || 0) >= ttl) due.push(p);
   }
-  if (due.length) await queue.enqueue(due.flatMap((p) => jobsFor(p, now, true)), now);
+  if (due.length) await queue.enqueue(due.flatMap((p) => jobsFor(p, now, true, NEAR_WEEKS)), now);
 }
 
 /** Queues one part by hand (a tap, a Shortcut) and starts the queue. */
@@ -219,7 +245,8 @@ export function drain(s: Server, opts: { budget?: number } = {}): Promise<void> 
 export async function syncNow(s: Server, only?: CampusSource): Promise<void> {
   const now = Date.now();
   const parts: Part[] = only === "lms" ? ["lms"] : only === "portal" ? ["ex", "tt", "marks", "fees"] : ["ex", "lms", "tt", "marks", "fees"];
-  await queue.enqueue(parts.flatMap((p) => jobsFor(p, now)), now);
+  const near = parts.flatMap((p) => jobsFor(p, now, false, NEAR_WEEKS)), rest = parts.includes("tt") ? jobsFor("tt", now) : [];
+  await queue.enqueue([...near, ...rest], now); // a week in both is queued once, at its first place
   await Promise.race([drain(s), new Promise((r) => setTimeout(r, 8_000))]);
 }
 
@@ -275,7 +302,7 @@ async function disconnect(s: Server, src: CampusSource): Promise<IntegrationStat
     const ids = rows.map((r) => r.id);
     await s.prisma.session.updateMany({ where: { OR: [{ id: { in: ids } }, { prepForSessionId: { in: ids } }] }, data: { deleted: true, externalKey: null } }); // the key is freed, so a reconnect writes them again; what the student deleted keeps its own
     await s.prisma.user.update({ where: { id: LOCAL_USER_ID }, data: { email: "me@zen.local", name: "" } });
-    for (const k of ["tt.first", "marks", "fees.rows", "sync.last", "sync.last.portal", "sync.last.lms", "sync.tt", "sync.tt.at", "sync.tt.try", "sync.exam.at", "marks.at", "fees.at", "fees.month"]) await kv.kvSet(k, "");
+    for (const k of ["tt.first", "marks", "fees.rows", "sync.last", "sync.last.portal", "sync.last.lms", "sync.tt.at", "sync.tt.try", "sync.exam.at", "marks.at", "fees.at", "fees.month"]) await kv.kvSet(k, "");
   }
   await kv.kvSet(`sync.last.${src}`, "");
   await setRefused(src, false);

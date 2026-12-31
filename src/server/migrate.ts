@@ -53,7 +53,7 @@ export async function migrateZen(s: Server, now = Date.now()): Promise<number> {
     }
   });
   // Campus items come back through the sync: ask every part again.
-  for (const k of ["sync.tt", "sync.tt.try", "sync.exam.at", "sync.last.lms", "marks.at"]) await kv.kvSet(k, "");
+  for (const k of ["sync.tt.try", "sync.exam.at", "sync.last.lms", "marks.at"]) await kv.kvSet(k, "");
   await s.prisma.store.flush();
   await kv.kvSet(DONE, String(now));
   return n;

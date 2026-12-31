@@ -53,6 +53,20 @@ export class SyncDigest {
   }
 }
 
+/** zen: a class gone from one week and new in another was moved: one change, not one removed and one added.
+ *  shortcut: both weeks must come in one run; one moved past the five weeks of a quick refresh still reads as removed, then added. Keep removals a day if that confuses. */
+function pairMoved(items: readonly DigestItem[]): DigestItem[] {
+  const out = [...items];
+  for (const gone of items) {
+    if (gone.type !== "LECTURE" || gone.kind !== "removed") continue;
+    const at = out.findIndex((i) => i.type === "LECTURE" && i.kind === "created" && i.title === gone.title);
+    if (at < 0) continue;
+    out[at] = { ...out[at], kind: "updated" };
+    out.splice(out.indexOf(gone), 1);
+  }
+  return out;
+}
+
 /** The types a notification is grouped under. A `TASK` reads as an assignment. */
 type DigestType = Exclude<IngestedSessionType, "TASK">;
 
@@ -168,7 +182,7 @@ export function digestNotifications(
   now: Date,
 ): DigestNotification[] {
   const out: DigestNotification[] = [];
-  const grouped = items.map((i) => ({ ...i, type: digestTypeOf(i.type) }));
+  const grouped = pairMoved(items).map((i) => ({ ...i, type: digestTypeOf(i.type) }));
   for (const type of TYPE_ORDER) {
     const ofType = grouped.filter((i) => i.type === type);
     if (ofType.length === 0) continue;
