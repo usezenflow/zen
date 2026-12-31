@@ -41,9 +41,9 @@ it("runs once, writes one session per open task and one per repeat", async () =>
     task({ id: "r2", title: "Gym", seriesId: "g", rrule: "FREQ=WEEKLY", start: NOW + 198 * H, end: NOW + 199 * H }),
     task({ id: "done", doneAt: NOW - H }),
   ]);
-  await kvSet("sync.tt", "2026HK01");
+  await kvSet("sync.tt.try", String(NOW));
   expect(await migrateZen(s, NOW)).toBe(2);
-  expect(await kvGet("sync.tt")).toBe(""); // the timetable is asked again
+  expect(await kvGet("sync.tt.try")).toBe(""); // the timetable is asked again
   expect(await migrateZen(s, NOW)).toBe(0);
   const rows = await s.prisma.session.findMany({ where: { deleted: false, source: "USER" } });
   expect(rows.some((r) => r.title === "Đọc sách")).toBe(true);

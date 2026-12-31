@@ -34,6 +34,35 @@ it("a job's fetch throws refused or slow, and a week is authoritative only insid
   stub((url) => res(200, url.includes("authpsc") ? JSON.stringify({ Token: "x" }) : "[]"), lmsOk);
   const w = await fetchWeek(C, term, "2026-09-07", NOW, {});
   expect([w.failed, w.skipped, w.window]).toEqual([["lms"], ["portal:exam"], [Date.UTC(2026, 8, 6, 17), Date.UTC(2026, 8, 13, 17)]]);
+  const first = await fetchWeek(C, { ...term, start: "2026-09-10" }, "2026-09-07", NOW, {}); // the days before belong to the last term
+  expect(first.window).toEqual([Date.UTC(2026, 8, 9, 17), Date.UTC(2026, 8, 13, 17)]);
+});
+
+it("still lists last term's coming exams once the new term began, and none of its past ones", async () => {
+  const exam = (id: string, day: string) => ({ Examination: id, CurriculumName: `Exam ${id}`, NgayThi: day, GioThi: "07g30", ThoiLuong: "90" });
+  stub((url) => res(200, url.includes("authpsc") ? JSON.stringify({ Token: "x" }) : JSON.stringify(url.includes("namhoc=2026-2027&hocky=HK01") ? [exam("past", "20/11/2026"), exam("jan", "12/01/2027")] : [])), lmsOk);
+  const got = await fetchExams(C, Date.UTC(2026, 11, 31), {});
+  expect(got.map((i) => i.externalKey)).toEqual(["portal:exam:jan"]);
+  // HK3 starts 31/5, HK2 is examined in June
+  stub((url) => res(200, url.includes("authpsc") ? JSON.stringify({ Token: "x" }) : JSON.stringify(url.includes("namhoc=2026-2027&hocky=HK02") ? [exam("jun", "14/06/2027")] : [])), lmsOk);
+  expect((await fetchExams(C, Date.UTC(2027, 5, 2), {})).map((i) => i.externalKey)).toEqual(["portal:exam:jun"]);
+});
+
+it("a term before that cannot answer costs none of this term's exams, and deletes nothing", async () => {
+  const row = { Examination: "a", CurriculumName: "Exam a", NgayThi: "12/05/2027", GioThi: "07g30", ThoiLuong: "90" };
+  stub((url) => (url.includes("hocky=HK01") ? res(500) : res(200, url.includes("authpsc") ? JSON.stringify({ Token: "x" }) : JSON.stringify([row]))), lmsOk);
+  const got = await fetchExams(C, Date.UTC(2027, 0, 20), {});
+  expect([got.map((i) => i.externalKey), got.skipped]).toEqual([["portal:exam:a"], ["portal:lecture", "portal:exam"]]);
+});
+
+it("an undated exam of the term before holds back only itself, one of this term every delete", async () => {
+  const undated = { Examination: "project", CurriculumName: "Đồ án", NgayThi: "", GioThi: "", ThoiLuong: "" };
+  const skipped = async (semester: string) => {
+    stub((url) => res(200, url.includes("authpsc") ? JSON.stringify({ Token: "x" }) : JSON.stringify(url.includes(`hocky=${semester}`) ? [undated] : [])), lmsOk);
+    return (await fetchExams(C, Date.UTC(2027, 0, 20), {})).skipped;
+  };
+  expect(await skipped("HK01")).toEqual(["portal:lecture", "portal:exam:project"]);
+  expect(await skipped("HK02")).toEqual(["portal:lecture", "portal:exam"]);
 });
 
 it("carries the cookie a good LMS login sets, without following its redirect", async () => {
