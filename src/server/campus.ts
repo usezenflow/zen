@@ -32,6 +32,8 @@ const PROVIDER: Record<CampusSource, IntegrationProvider> = { portal: "PORTAL", 
 const NEAR_WEEKS = 5;
 /** The assignments the last LMS answer listed as handed in: each is ticked off once, so a session added afterwards stays open. */
 const HANDED_IN = "lms.handedIn";
+/** The changes of an unfinished drain, not told yet. */
+const PENDING = "sync.pending";
 const older = async (key: string, now: number) => now - Number((await kv.kvGet(key)) || 0) >= DAY;
 
 /** Which accounts the campus refused; such an account is not asked again until its password is typed again. */
@@ -259,17 +261,33 @@ async function prepExams(s: Server): Promise<void> {
   if ((await size()) !== had) notifySessionsMutated(); // no notice follows the prep, so the screens are told here
 }
 
+/** A new drain's account of what changed, starting with what a drain cut short by the app closing left untold. */
+async function untold(): Promise<Acc> {
+  try {
+    const left = JSON.parse((await kv.kvGet(PENDING)) || "null");
+    if (left) return { digest: SyncDigest.from(left.digest), notices: left.notices, wrote: true };
+  } catch (e) { console.warn("campus: untold changes lost", e); }
+  return { digest: new SyncDigest(new Date()), notices: [], wrote: false };
+}
+
 /** Works the campus queue until nothing is due (or `budget` ms passed), then lands one digest: notices and clash checks. Exam prep is
  *  planned before the fetches, which may be slow or never come, and again after them for the exams they brought. */
 export function drain(s: Server, opts: { budget?: number } = {}): Promise<void> {
   return (draining ??= (async () => {
-    const acc: Acc = { digest: new SyncDigest(new Date()), notices: [], wrote: false };
+    const acc = await untold();
     await prepExams(s);
-    await queue.work((j) => run(s, j, acc), opts.budget);
+    await queue.work(async (j) => {
+      await run(s, j, acc);
+      // Before the job leaves the queue: the app may be closed at any week of the term.
+      await s.prisma.store.flush();
+      if (acc.digest.size || acc.notices.length) await kv.kvSet(PENDING, JSON.stringify({ digest: acc.digest, notices: acc.notices }));
+    }, opts.budget);
     await s.serial(async () => {
       if (acc.wrote) await s.writer.flush(LOCAL_USER_ID, acc.digest, new Date());
       for (const n of acc.notices) await s.writer.raise(LOCAL_USER_ID, { ...n, sessionId: null, eventEndsAt: null, materializeSession: false });
     });
+    await s.prisma.store.flush();
+    await kv.kvSet(PENDING, "");
     await prepExams(s);
     await s.prisma.store.flush();
     const next = await queue.nextDue();
@@ -339,7 +357,7 @@ async function disconnect(s: Server, src: CampusSource): Promise<IntegrationStat
     const ids = rows.map((r) => r.id);
     await s.prisma.session.updateMany({ where: { OR: [{ id: { in: ids } }, { prepForSessionId: { in: ids } }] }, data: { deleted: true, externalKey: null } }); // the key is freed, so a reconnect writes them again; what the student deleted keeps its own
     await s.prisma.user.update({ where: { id: LOCAL_USER_ID }, data: { email: "me@zen.local", name: "" } });
-    for (const k of ["tt.first", "marks", "fees.rows", "sync.last", "sync.last.portal", "sync.last.lms", "sync.tt.at", "sync.tt.try", "sync.exam.at", "marks.at", "fees.at", "fees.month", HANDED_IN]) await kv.kvSet(k, "");
+    for (const k of ["tt.first", "marks", "fees.rows", "sync.last", "sync.last.portal", "sync.last.lms", "sync.tt.at", "sync.tt.try", "sync.exam.at", "marks.at", "fees.at", "fees.month", HANDED_IN, PENDING]) await kv.kvSet(k, "");
   }
   await kv.kvSet(`sync.last.${src}`, "");
   await setRefused(src, false);

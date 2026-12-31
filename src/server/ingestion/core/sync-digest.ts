@@ -51,6 +51,20 @@ export class SyncDigest {
     this.checks = new Map();
     return out;
   }
+
+  /** zen: a run is kept as JSON while it lasts, so that closing the app loses no notice. */
+  toJSON() {
+    return { startedAt: this.startedAt, items: this.items, checks: this.conflictChecks() };
+  }
+
+  /** zen: the run a JSON copy describes. */
+  static from(json: ReturnType<SyncDigest["toJSON"]>): SyncDigest {
+    const date = (d: Date | null) => d && new Date(d);
+    const run = new SyncDigest(new Date(json.startedAt));
+    run.items = json.items.map((i) => ({ ...i, startsAt: date(i.startsAt), endsAt: date(i.endsAt) }));
+    for (const c of json.checks) run.checks.set(`${c.source}:${c.type}`, c);
+    return run;
+  }
 }
 
 /** zen: a class gone from one week and new in another was moved: one change, not one removed and one added.
