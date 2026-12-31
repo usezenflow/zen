@@ -53,20 +53,20 @@
 <path d="M760,671.0 L720,671.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
 <circle cx="740.0" cy="671.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
 <text x="740.0" y="675.0" class="num">10</text>
-<path d="M400,642.0 L360,642.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
-<circle cx="380.0" cy="642.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
-<text x="380.0" y="646.0" class="num">11</text>
+<path d="M400,653.0 L360,653.0" fill="none" stroke="#9aa0ab" stroke-width="1.6" marker-end="url(#arr)"/>
+<circle cx="380.0" cy="653.0" r="11" fill="#ff8a5c" stroke="#faf9f6" stroke-width="3"/>
+<text x="380.0" y="657.0" class="num">11</text>
 <rect x="40" y="80" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
 <text x="54" y="101" class="cf" fill="#4a5162">Home · settings</text>
 <text x="54" y="119" class="cn">Connect, sync now, foreground</text>
 <rect x="400" y="80" width="320" height="114" rx="12" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/>
 <circle cx="706" cy="95" r="4.5" fill="#ff8a5c"/>
-<text x="414" y="101" class="cf" fill="#14223f">lib/sync.ts · triggers</text>
+<text x="414" y="101" class="cf" fill="#14223f">server/campus.ts · triggers</text>
 <text x="414" y="119" class="cn">Start here</text>
 <line x1="414" y1="128" x2="706" y2="128" stroke="#e6e3dc"/>
-<text x="414" y="146" class="fn">onForeground · onTick</text><text x="573.95" y="146" class="fw">app open, every minute</text>
-<text x="414" y="164" class="fn">syncNow · connect</text><text x="573.95" y="164" class="fw">by hand</text>
-<text x="414" y="182" class="fn">disconnect</text><text x="573.95" y="182" class="fw">drops jobs and data</text>
+<text x="414" y="146" class="fn">onForeground · inBackground</text><text x="615.65" y="146" class="fw">app open, OS</text>
+<text x="414" y="164" class="fn">syncNow · connect</text><text x="615.65" y="164" class="fw">by hand</text>
+<text x="414" y="182" class="fn">disconnect</text><text x="615.65" y="182" class="fw">drops jobs, data</text>
 <rect x="760" y="80" width="320" height="78" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
 <text x="774" y="101" class="cf" fill="#14223f">dlu/background.ts</text>
 <text x="774" y="119" class="cn">Runs the same code locked</text>
@@ -79,14 +79,14 @@
 <text x="54" y="318" class="fn">resolveTerm</text><text x="227.85" y="318" class="fw">now + 2 weeks</text>
 <text x="54" y="336" class="fn">examMonth · termMondays</text><text x="227.85" y="336" class="fw">when to ask</text>
 <rect x="400" y="252" width="320" height="114" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
-<text x="414" y="273" class="cf" fill="#14223f">lib/sync.ts · schedule()</text>
+<text x="414" y="273" class="cf" fill="#14223f">server/campus.ts · schedule()</text>
 <text x="414" y="291" class="cn">What to fetch</text>
 <line x1="414" y1="300" x2="706" y2="300" stroke="#e6e3dc"/>
-<text x="414" y="318" class="fn">schedule</text><text x="514" y="318" class="fw">which parts are due</text>
-<text x="414" y="336" class="fn">jobsFor</text><text x="514" y="336" class="fw">part → jobs</text>
-<text x="414" y="354" class="fn">drain</text><text x="514" y="354" class="fw">run the queue</text>
+<text x="414" y="318" class="fn">schedule · refresh</text><text x="553.1" y="318" class="fw">which parts are due</text>
+<text x="414" y="336" class="fn">jobsFor</text><text x="553.1" y="336" class="fw">part → jobs</text>
+<text x="414" y="354" class="fn">drain</text><text x="553.1" y="354" class="fw">run the queue</text>
 <rect x="760" y="252" width="320" height="114" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
-<text x="774" y="273" class="cf" fill="#14223f">lib/queue.ts</text>
+<text x="774" y="273" class="cf" fill="#14223f">zen/lib/queue.ts</text>
 <text x="774" y="291" class="cn">Survives restarts</text>
 <line x1="774" y1="300" x2="1066" y2="300" stroke="#e6e3dc"/>
 <text x="774" y="318" class="fn">enqueue</text><text x="885.3" y="318" class="fw">dedup by key</text>
@@ -100,30 +100,32 @@
 <text x="54" y="508" class="fn">forget</text><text x="213.95000000000002" y="508" class="fw">sign out</text>
 <rect x="400" y="424" width="320" height="96" rx="12" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/>
 <circle cx="706" cy="439" r="4.5" fill="#ff8a5c"/>
-<text x="414" y="445" class="cf" fill="#14223f">lib/sync.ts · run(job)</text>
+<text x="414" y="445" class="cf" fill="#14223f">server/campus.ts · run(job)</text>
 <text x="414" y="463" class="cn">One job</text>
 <line x1="414" y1="472" x2="706" y2="472" stroke="#e6e3dc"/>
-<text x="414" y="490" class="fn">run</text><text x="514" y="490" class="fw">fetch → materialize → fold</text>
+<text x="414" y="490" class="fn">run</text><text x="514" y="490" class="fw">fetch → write → fold</text>
 <text x="414" y="508" class="fn">acc.digest</text><text x="514" y="508" class="fw">what changed</text>
 <rect x="760" y="424" width="320" height="132" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
 <text x="774" y="445" class="cf" fill="#14223f">dlu/client.ts</text>
 <text x="774" y="463" class="cn">Network</text>
 <line x1="774" y1="472" x2="1066" y2="472" stroke="#e6e3dc"/>
 <text x="774" y="490" class="fn">fetchWeek · fetchExams</text><text x="940.9" y="490" class="fw">portal</text>
-<text x="774" y="508" class="fn">fetchLms</text><text x="940.9" y="508" class="fw">Moodle month</text>
+<text x="774" y="508" class="fn">fetchLms</text><text x="940.9" y="508" class="fw">Moodle months</text>
 <text x="774" y="526" class="fn">fetchMarks · fetchFees</text><text x="940.9" y="526" class="fw">portal</text>
 <text x="774" y="544" class="fn">withPortal · withLms</text><text x="940.9" y="544" class="fw">sign in, retry</text>
-<rect x="40" y="614" width="320" height="56" rx="12" fill="#efede7" stroke="#b9b5aa" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="54" y="635" class="cf" fill="#4a5162">lib/apply.ts · ingest()</text>
-<text x="54" y="653" class="cn">Upserts, deletes, replan</text>
+<rect x="40" y="614" width="320" height="78" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
+<text x="54" y="635" class="cf" fill="#14223f">ingestion/sync-digest.ts</text>
+<text x="54" y="653" class="cn">What changed</text>
+<line x1="54" y1="662" x2="346" y2="662" stroke="#e6e3dc"/>
+<text x="54" y="680" class="fn">digestNotifications</text><text x="200.05" y="680" class="fw">notices</text>
 <rect x="400" y="614" width="320" height="114" rx="12" fill="#fff" stroke="#ff8a5c" stroke-width="1.8"/>
 <circle cx="706" cy="629" r="4.5" fill="#ff8a5c"/>
-<text x="414" y="635" class="cf" fill="#14223f">dlu/materialize.ts</text>
-<text x="414" y="653" class="cn">Blocks into tasks</text>
+<text x="414" y="635" class="cf" fill="#14223f">server/campus.ts · writes</text>
+<text x="414" y="653" class="cn">Blocks into sessions</text>
 <line x1="414" y1="662" x2="706" y2="662" stroke="#e6e3dc"/>
-<text x="414" y="680" class="fn">materialize</text><text x="539.2" y="680" class="fw">blocks → tasks</text>
-<text x="414" y="698" class="fn">merge · syncKids</text><text x="539.2" y="698" class="fw">keep your edits</text>
-<text x="414" y="716" class="fn">digestNotices</text><text x="539.2" y="716" class="fw">notices</text>
+<text x="414" y="680" class="fn">rekeyMoved · tickSubmitted</text><text x="608.7" y="680" class="fw">moved, handed in</text>
+<text x="414" y="698" class="fn">retire</text><text x="608.7" y="698" class="fw">gone at school</text>
+<text x="414" y="716" class="fn">upsertAll</text><text x="608.7" y="716" class="fw">session-writer</text>
 <rect x="760" y="614" width="320" height="132" rx="12" fill="#fff" stroke="#14223f" stroke-width="1.2"/>
 <text x="774" y="635" class="cf" fill="#14223f">dlu/parse/</text>
 <text x="774" y="653" class="cn">Payload to blocks</text>

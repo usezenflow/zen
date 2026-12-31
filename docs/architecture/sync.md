@@ -18,10 +18,10 @@ Everything runs on the phone. There is no server between zen and the school.
 | 6 | Credentials → Secure store | Keychain or Keystore. Readable after the first unlock, so a locked phone can still sync |
 | 7 | Client → Portal API | Week timetable, exams, student info, marks, fees |
 | 8 | Client → Moodle LMS | The calendar month view: assignments and deadlines |
-| 9 | Client → Parsers | Raw payloads, marked with what was asked, so a missing item is never read as deleted |
-| 10 | Parsers → Materialize | Calendar blocks with stable external keys |
-| 11 | Materialize → Apply | Upserts and deletes through `ingest()`, then a replan around the new fixed time |
-| 12 | Materialize → Notices | A digest of what changed: new exam, room moved, class cancelled, marks out |
+| 9 | Client → Parsers | Raw payloads, marked with what was asked, so an item that was not asked for is never read as deleted |
+| 10 | Parsers → Sync writes | Calendar blocks with external keys |
+| 11 | Sync writes → Local store | Upserts, moves and deletes, then prep and assignment plans around the new fixed time |
+| 12 | Sync writes → Notices | A digest of what changed: new exam, class moved, class cancelled, marks out |
 
 ## Code
 
@@ -29,23 +29,26 @@ Everything runs on the phone. There is no server between zen and the school.
 
 | # | Open | Look for |
 | --- | --- | --- |
-| 1 | [sync.ts:331](../../src/lib/sync.ts#L331) `onForeground`, [sync.ts:314](../../src/lib/sync.ts#L314) `onTick`, [sync.ts:254](../../src/lib/sync.ts#L254) `connect` | start here: what wakes sync |
-| 2 | [background.ts:12](../../src/lib/dlu/background.ts#L12) `registerBackgroundSync` | the same code, run by the OS |
-| 3 | [sync.ts:111](../../src/lib/sync.ts#L111) `schedule`, [sync.ts:96](../../src/lib/sync.ts#L96) `jobsFor` | which parts are due: timetable per term, exams in exam month, LMS daily, marks, fees |
-| 4 | [season.ts:25](../../src/lib/dlu/season.ts#L25) `resolveTerm` | term math in fixed UTC+7 |
-| 5 | [queue.ts:30](../../src/lib/queue.ts#L30) `enqueue`, [queue.ts:50](../../src/lib/queue.ts#L50) `work` | one job at a time, retries alone, dedups, survives restarts |
-| 6 | [sync.ts:137](../../src/lib/sync.ts#L137) `run` | one job: fetch, materialize, fold into the digest |
-| 7 | [creds.ts:28](../../src/lib/dlu/creds.ts#L28) `loadCreds` | one password per source |
-| 8 | [client.ts:242](../../src/lib/dlu/client.ts#L242) `fetchWeek`, [client.ts:264](../../src/lib/dlu/client.ts#L264) `fetchLms`, [client.ts:107](../../src/lib/dlu/client.ts#L107) `withPortal` | sign in and fetch |
-| 9 | [portal.ts:184](../../src/lib/dlu/parse/portal.ts#L184) `parseTimetable`, [lms.ts:195](../../src/lib/dlu/parse/lms.ts#L195) `parseMonthlyView`, [student.ts:134](../../src/lib/dlu/parse/student.ts#L134) `parseMarks`, `period-map.ts`, `external-key.ts` | payloads to blocks |
-| 10 | [materialize.ts:115](../../src/lib/dlu/materialize.ts#L115) `materialize`, [materialize.ts:84](../../src/lib/dlu/materialize.ts#L84) `digestNotices` | blocks to tasks, keeping your edits |
-| 11 | [apply.ts:975](../../src/lib/apply.ts#L975) `ingest` | into the one door, then a replan |
+| 1 | [use-campus.ts](../../src/hooks/use-campus.ts) `useCampus`, [campus.ts](../../src/server/campus.ts) `onForeground`, `inBackground`, `syncNow` | start here: what wakes sync |
+| 2 | [background.ts](../../src/zen/lib/dlu/background.ts) `registerBackgroundSync` | the same code, run by the OS |
+| 3 | [campus.ts](../../src/server/campus.ts) `schedule`, `refresh`, `jobsFor` | which parts are due: the whole timetable and the LMS daily (the next five weeks at every refresh), exams in exam months, marks, fees |
+| 4 | [season.ts](../../src/zen/lib/dlu/season.ts) `resolveTerm`, `termNow` | term math in fixed UTC+7 |
+| 5 | [queue.ts](../../src/zen/lib/queue.ts) `enqueue`, `work` | one job at a time, retries alone, dedups, survives restarts |
+| 6 | [campus.ts](../../src/server/campus.ts) `run`, `drain` | one job: fetch, write, fold into the digest |
+| 7 | [creds.ts](../../src/zen/lib/dlu/creds.ts) `loadCreds` | one password per source |
+| 8 | [client.ts](../../src/zen/lib/dlu/client.ts) `fetchWeek`, `fetchExams`, `fetchLms`, `withPortal` | sign in and fetch |
+| 9 | [portal.ts](../../src/zen/lib/dlu/parse/portal.ts) `parseTimetable`, [lms.ts](../../src/zen/lib/dlu/parse/lms.ts) `parseMonthlyView`, [student.ts](../../src/zen/lib/dlu/parse/student.ts) `parseMarks`, `period-map.ts`, `external-key.ts` | payloads to blocks |
+| 10 | [campus.ts](../../src/server/campus.ts) `rekeyMoved`, `tickSubmitted`, `retire`, [session-writer.service.ts](../../src/server/ingestion/session-writer.service.ts) `upsertAll` | blocks to sessions, keeping your edits |
+| 11 | [sync-digest.ts](../../src/server/ingestion/core/sync-digest.ts) `digestNotifications` | what changed, as notices |
 
 ## Guarantees
 
-- **Idempotent.** The same item fetched twice is one task, keyed by its external key.
+- **Idempotent.** The same item fetched twice is one task, keyed by its external key. A class or exam that comes back under another key takes over its old row.
 - **Only what was asked is authoritative.** A job that fetched exams never deletes lectures.
+- **Gone at school, gone here.** An item missing from a clean answer is deleted with its prep or plan. A missing assignment is looked for in the next months first, in case its due date moved.
+- **Handed in is done.** Every open sitting of an assignment is ticked off once its own LMS page says it is handed in, up to a week after its due date when that was last month.
+- **Closing the app loses nothing.** Each job is saved before it leaves the queue, and the changes not told yet are told by the next sync.
 - **Disconnect wins.** If you disconnect while a job is fetching, its items do not come back.
 - **Fixed means fixed.** Synced lectures and exams are never moved by the scheduler. Prep and assignments are.
 
-Tests: `src/lib/dlu/**/*.spec.ts` with MSW mocks in `test/msw`, and the Maestro flow `e2e/connect.yaml`.
+Tests: `src/server/campus.test.ts` and `src/zen/lib/dlu/**/*.spec.ts` with MSW mocks in `test/msw`, and the Maestro flow `e2e/connect.yaml`.
