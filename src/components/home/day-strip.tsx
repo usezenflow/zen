@@ -5,9 +5,9 @@ import { Pressable, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { T } from "@/components/home/t";
 import { WeekPager } from "@/components/home/week-pager";
-import { UiIcon } from "@/components/Icons";
+import { UiIcon, type UiIconName } from "@/components/Icons";
 import { useLanguage } from "@/hooks/use-language";
-import { kindOf } from "@/lib/home/kind";
+import { isDueMark, kindOf } from "@/lib/home/kind";
 import { formatTitle, t, weekdayShort } from "@/lib/i18n";
 import { dateKey, getMonthGridDays } from "@/lib/month-date-math";
 import { DURATION, timeTo, useReducedMotion } from "@/lib/motion";
@@ -18,8 +18,16 @@ import { mondayOf, sameWeekday } from "@/lib/week";
 /** Dot size for no, one, two and three or more things. */
 const DOT = [0, 4, 6, 8];
 
-/** Undone classes, tasks, study sittings and due dates of a day. */
-const loadOf = (list: Session[]) => list.filter((s) => !s.completedAt && ["lec", "dnd", "task", "study", "asg"].includes(kindOf(s))).length;
+/** Marks a day has room for: a fourth is wider than a day on a small phone. */
+const MAX_MARKS = 3;
+
+/** What a day still holds: classes, due dates, and the work (tasks, busy blocks, prep, sittings of an assignment due another day). */
+function undone(list: Session[]) {
+	const left = list.filter((s) => !s.completedAt);
+	const lec = left.filter((s) => kindOf(s) === "lec").length;
+	const due = left.filter(isDueMark).length;
+	return { lec, due, work: left.filter((s) => ["dnd", "task", "study", "asg"].includes(kindOf(s)) && !isDueMark(s)).length };
+}
 
 /** One day. Plain props and memo: a tap redraws the two days that change, not the 126 of three months. */
 const DayCell = memo(function DayCell({
@@ -30,6 +38,8 @@ const DayCell = memo(function DayCell({
 	isToday,
 	exam,
 	hol,
+	lec,
+	asg,
 	load,
 	onPick,
 }: {
@@ -41,6 +51,9 @@ const DayCell = memo(function DayCell({
 	isToday: boolean;
 	exam: boolean;
 	hol: boolean;
+	lec: boolean;
+	asg: boolean;
+	/** Undone things with no icon of their own. */
 	load: number;
 	onPick: (d: Date) => void;
 }) {
@@ -52,12 +65,14 @@ const DayCell = memo(function DayCell({
 	const key = dateKey(d);
 	const dot = DOT[Math.min(3, load)];
 	const fill = out ? undefined : sel ? ink : exam ? token(dark, "kindExam") : hol ? token(dark, "kindHol") : undefined;
+	const marks: [boolean, UiIconName, Parameters<typeof token>[1]][] = [[exam, "cap", "kindExamInk"], [hol, "sun", "kindHolInk"], [lec, "book", "kindLecInk"], [asg, "page", "kindAsgInk"]];
+	const icons = marks.filter(([on]) => on).slice(0, MAX_MARKS);
 	const num = out ? quiet : sel ? token(dark, "background") : exam ? token(dark, "kindExamInk") : hol ? token(dark, "kindHolInk") : ink;
 	return (
 		<Pressable
 			testID={`day.${key}`}
 			accessibilityRole="button"
-			accessibilityLabel={[formatTitle(d, "EEEE, d MMMM"), isToday && t("Today"), exam && t("Exam"), hol && t("All day"), load > 0 && t("{count} items", { count: load })].filter(Boolean).join(", ")}
+			accessibilityLabel={[formatTitle(d, "EEEE, d MMMM"), isToday && t("Today"), exam && t("Exam"), hol && t("All day"), lec && t("Classes"), asg && t("Due"), load > 0 && t("{count} items", { count: load })].filter(Boolean).join(", ")}
 			accessibilityState={{ selected: sel }}
 			onPress={() => onPick(new Date(ms))}
 			style={{
@@ -87,9 +102,10 @@ const DayCell = memo(function DayCell({
 				</T>
 			</View>
 			<View style={{ height: 12, flexDirection: "row", alignItems: "center", gap: 2 }}>
-				{exam ? <UiIcon name="cap" size={12} strokeWidth={2} color={out ? quiet : token(dark, "kindExamInk")} /> : null}
-				{hol ? <UiIcon name="sun" size={12} strokeWidth={2} color={out ? quiet : token(dark, "kindHolInk")} /> : null}
-				{dot ? <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: quiet }} /> : null}
+				{icons.map(([, name, color]) => (
+					<UiIcon key={name} name={name} size={12} strokeWidth={2} color={out ? quiet : token(dark, color)} />
+				))}
+				{dot && icons.length < MAX_MARKS ? <View testID="dot" style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: quiet }} /> : null}
 			</View>
 		</Pressable>
 	);
@@ -116,6 +132,7 @@ function Pages({ month, on, selected, today, byDay, onPick }: { month: boolean; 
 						{(month ? getMonthGridDays(p) : Array.from({ length: 7 }, (_, i) => addDays(p, i))).map((d) => {
 							const key = dateKey(d);
 							const list = byDay.get(key) ?? [];
+							const { lec, due, work } = undone(list);
 							return (
 								<DayCell
 									key={key}
@@ -126,7 +143,10 @@ function Pages({ month, on, selected, today, byDay, onPick }: { month: boolean; 
 									isToday={dateKey(today) === key}
 									exam={list.some((s) => kindOf(s) === "exam")}
 									hol={list.some((s) => kindOf(s) === "hol")}
-									load={loadOf(list)}
+									// A month of class icons would hide the exams, so there they stay in the dot.
+									lec={!month && lec > 0}
+									asg={!month && due > 0}
+									load={month ? lec + due + work : work}
 									onPick={onPick}
 								/>
 							);
@@ -138,7 +158,7 @@ function Pages({ month, on, selected, today, byDay, onPick }: { month: boolean; 
 	);
 }
 
-/** One week or the whole month (mockups/ui.js `week`, `month`): a numeral disc per day, and under it a load dot and a glyph for an exam or a day off. */
+/** One week or the whole month (mockups/ui.js `week`, `month`): a numeral disc per day, and under it a load dot and a glyph for an exam or a day off, and in the week for classes and due dates. */
 export const DayStrip = memo(function DayStrip({
 	view,
 	selected,

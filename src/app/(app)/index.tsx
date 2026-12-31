@@ -134,12 +134,12 @@ export default function HomeScreen() {
 
 	// Due rows are drawn from deadlines and kept out of byDay, all and the now card.
 	const dueByDay = useMemo(() => groupSessionsByDate(dueRows(all), tz), [all, tz]);
-	// The strip counts an assignment once on a day that holds both a sitting of it and its deadline.
+	// The strip counts an assignment once on a day that holds both a sitting of it and its deadline: as due.
 	const stripByDay = useMemo(() => {
 		const map = new Map(byDay);
 		for (const [key, dues] of dueByDay) {
 			const items = byDay.get(key) ?? [];
-			map.set(key, withDueRows(items, dues.filter((d) => !items.some((s) => !s.completedAt && dueRows([s])[0]?.id === d.id))));
+			map.set(key, withDueRows(items.filter((s) => !dues.some((d) => dueRows([s])[0]?.id === d.id)), dues));
 		}
 		return map;
 	}, [byDay, dueByDay]);
