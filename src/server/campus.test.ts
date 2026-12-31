@@ -28,7 +28,7 @@ vi.mock("@/zen/lib/dlu/client", async (actual) => ({
 import { loadCreds, saveCreds } from "@/zen/lib/dlu";
 import { vnMidnight } from "@/zen/lib/dlu/season";
 import { _reset as resetQueue, snapshot } from "@/zen/lib/queue";
-import { reset as resetKv } from "../../test/mocks/store";
+import { kvGet, reset as resetKv } from "../../test/mocks/store";
 import { subscribeToSessionMutations } from "@/lib/session-cache";
 import { ask, campusRoutes, drain, onForeground, syncNow } from "./campus";
 import { Server } from "./index";
@@ -77,6 +77,17 @@ it("an exam the portal lists again under a new id is the same exam, moved, with 
   expect(await s.prisma.session.findFirst({ where: { externalKey: "portal:exam:a2" } })).toMatchObject({ id: a!.id, scheduledStartTime: new Date(now + 12 * DAY) });
   expect(await s.prisma.session.count({ where: { prepForSessionId: a!.id, deleted: false } })).toBeGreaterThan(0);
   expect((await s.prisma.notification.findMany({})).filter((n) => /removed/.test(n.title))).toEqual([]);
+});
+
+it("an LMS quiz whose close is past the fetched months stays", async () => {
+  await saveCreds({ studentId: "1", password: "p", portalApiKey: "k", lmsPassword: "q" });
+  fetched.lms = [{ ...exam("q", Date.now() + 5 * DAY), externalKey: "lms:quiz:5", scheduleStudyUnitId: undefined }];
+  await ask(s, "lms");
+  await drain(s);
+  Object.assign(fetched, { lms: [], skipped: ["lms:quiz:5"] });
+  await ask(s, "lms");
+  await drain(s);
+  expect(await live(s)).toEqual(["lms:quiz:5"]);
 });
 
 it("a source the fetch did not reach removes nothing", async () => {
@@ -234,6 +245,79 @@ it("an extra class next to a row the parser could not read is a new one", async 
   expect(await s.prisma.session.count({ where: { type: "LECTURE", deleted: false } })).toBe(2);
 });
 
+const assignment = (n: number, due: Date) => ({ externalKey: `lms:assign:${n}`, title: `Báo cáo ${n}`, type: "PLAN", scheduledStartTime: due, durationMinutes: 0, location: null, note: null, url: "", description: null, lmsCourse: null, submitted: false });
+const syncLms = async (...items: unknown[]) => { fetched.lms = items; await ask(s, "lms"); await drain(s); };
+const sittings = () => s.prisma.session.findMany({ where: { type: "ASSIGNMENT", deleted: false }, orderBy: { scheduledStartTime: "asc" } });
+const withLms = () => saveCreds({ studentId: "1", password: "p", portalApiKey: "k", lmsPassword: "q" });
+
+it("ticks off every sitting of an assignment handed in on the LMS, with no notice", async () => {
+  await saveCreds({ studentId: "1", password: "p", portalApiKey: "k", lmsPassword: "q" });
+  const due = new Date(Date.now() + 9 * DAY);
+  const report = assignment(1, due), sync = syncLms;
+  await sync(report);
+  const open = await sittings(), told = await titles();
+  expect(open.length).toBeGreaterThan(1);
+  expect(open.every((r) => !r.completedAt)).toBe(true);
+
+  let seen = 0;
+  const off = subscribeToSessionMutations(() => { seen++; });
+  await sync({ ...report, submitted: true, scheduledStartTime: new Date(+due + DAY) }); // a due date moved after the hand-in plans nothing again
+  off();
+  const done = await sittings();
+  expect(done.map((r) => r.id).sort()).toEqual(open.map((r) => r.id).sort());
+  expect(done.every((r) => r.completedAt)).toBe(true);
+  expect(await titles()).toEqual(told);
+  expect(seen).toBeGreaterThan(0);
+});
+
+it.each([["open", {}], ["done", { completedAt: new Date() }], ["deleted", { deleted: true }]])("an assignment the teacher removed goes with its whole plan, its first sitting being %s", async (_, first) => {
+  await withLms();
+  const due = new Date(Date.now() + 9 * DAY), stays = assignment(2, due);
+  await syncLms(assignment(1, due), stays);
+  const key = await s.prisma.session.findFirst({ where: { externalKey: "lms:assign:1" } });
+  await s.prisma.session.update({ where: { id: key!.id }, data: first });
+  await syncLms(stays);
+  expect(new Set((await sittings()).map((r) => r.planGroupId))).toEqual(new Set([(await s.prisma.session.findFirst({ where: { externalKey: "lms:assign:2" } }))!.planGroupId]));
+  await syncLms(stays);
+  expect((await titles()).filter((n) => /removed/.test(n))).toEqual(["An assignment removed"]);
+});
+
+it("an assignment all done stays when the teacher removes it", async () => {
+  await withLms();
+  const one = assignment(1, new Date(Date.now() + 9 * DAY));
+  await syncLms(one);
+  await syncLms({ ...one, submitted: true });
+  const n = (await sittings()).length;
+  await syncLms();
+  expect(await sittings()).toHaveLength(n);
+  expect((await titles()).filter((x) => /removed/.test(x))).toEqual([]);
+});
+
+it("ticks off the rest of a plan whose first sitting the student deleted, seen only after the deadline", async () => {
+  await withLms();
+  const one = assignment(1, new Date(Date.now() + 3 * DAY));
+  await syncLms(one);
+  const [first, ...rest] = await sittings();
+  await s.prisma.session.update({ where: { id: first.id }, data: { deleted: true } });
+  expect(rest.length).toBeGreaterThan(0);
+  vi.setSystemTime(+one.scheduledStartTime + HOUR);
+  await syncLms({ ...one, submitted: true });
+  expect(fetched.open).toEqual(new Map([["lms:assign:1", +one.scheduledStartTime]])); // so the fetch knows what to look for
+  expect((await sittings()).every((r) => r.completedAt)).toBe(true);
+  await syncLms();
+  expect([fetched.open, fetched.handedIn]).toEqual([new Map(), new Set(["lms:assign:1"])]);
+});
+
+it.each([["begun", () => ({ scheduledStartTime: new Date(Date.now() - HOUR) }), 0], ["moved by the student", () => ({ lastMovedAt: new Date() }), 1]])("a moved deadline is told once when a sitting was %s", async (_, change, at) => {
+  await withLms();
+  const one = assignment(1, new Date(Date.now() + 9 * DAY)), later = new Date(+one.scheduledStartTime + 3 * DAY);
+  await syncLms(one);
+  await s.prisma.session.update({ where: { id: (await sittings())[at].id }, data: change() });
+  for (let k = 0; k < 3; k++) await syncLms({ ...one, scheduledStartTime: later });
+  expect((await titles()).filter((n) => /change/.test(n))).toEqual(["An assignment change"]);
+  expect((await sittings()).every((r) => +r.deadline! === +later)).toBe(true);
+});
+
 it("two exams with no section are two exams: the new one does not take the cancelled one's prep", async () => {
   const now = Date.now(), bare = (id: string, days: number) => ({ ...exam(id, now + days * DAY), scheduleStudyUnitId: null });
   fetched.exams = [bare("math", 9)];
@@ -325,4 +409,40 @@ it("a sync by hand asks the coming weeks, marks and fees before the rest of the 
   await syncNow(s, "portal"); await drain(s);
   expect(fetched.calls.slice(0, 9)).toEqual(["ex", "HK02 2026-12-28", "HK02 2027-01-04", "HK02 2027-01-11", "HK02 2027-01-18", "HK02 2027-01-25", "marks", "fees", "HK02 2027-02-01"]);
   expect(fetched.mondays).toHaveLength(22);
+});
+
+it("an assignment handed in before the app first saw it is not planned", async () => {
+  await withLms();
+  await syncLms({ ...assignment(1, new Date(Date.now() + 9 * DAY)), submitted: true });
+  expect([await sittings(), await titles()]).toEqual([[], []]);
+});
+
+it("ticks a hand-in off once: a session added afterwards stays open, until it is withdrawn and handed in again", async () => {
+  await withLms();
+  const one = assignment(1, new Date(Date.now() + 9 * DAY)), done = { ...one, submitted: true };
+  await syncLms(one);
+  await syncLms(done);
+  const first = (await sittings())[0];
+  const extra = await s.prisma.session.create({ data: { title: "Polish", type: "TASK", source: "USER", userId: "local", durationMinutes: 30, planGroupId: first.planGroupId, scheduledStartTime: new Date(Date.now() + DAY), deadline: one.scheduledStartTime } as never });
+  const open = async () => !(await s.prisma.session.findUnique({ where: { id: extra.id } }))!.completedAt;
+  await syncLms(done);
+  expect(await open()).toBe(true);
+  await syncLms(one);
+  await syncLms(done);
+  expect(await open()).toBe(false);
+});
+
+it("a hand-in counts as ticked off only once the tick is on disk", async () => {
+  const disk = memoryStorage();
+  s = await Server.open(disk);
+  await withLms();
+  const one = assignment(1, new Date(Date.now() + 9 * DAY));
+  await syncLms(one);
+  vi.spyOn(s.writer, "upsertAll").mockImplementationOnce(async () => { throw new Error("app closed here"); });
+  fetched.lms = [{ ...one, submitted: true }];
+  await ask(s, "lms"); await drain(s);
+  expect(await kvGet("lms.handedIn")).toBe("[]"); // the next sync ticks it again
+  await syncLms({ ...one, submitted: true });
+  expect(await kvGet("lms.handedIn")).toBe('["lms:assign:1"]');
+  expect((await sittings()).every((r) => r.completedAt)).toBe(true);
 });

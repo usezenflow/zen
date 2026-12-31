@@ -45,6 +45,11 @@ const ASSIGN_DUE_0739: MoodleCalendarEvent = {
   course: COURSE_90002,
 };
 
+const NOT_HANDED_IN: MoodleCalendarEvent = {
+  ...ASSIGN_DUE_0739,
+  action: { name: "Thêm bài nộp", actionable: true },
+};
+
 /** `attendance` — must never reach the calendar. */
 const ATTENDANCE: MoodleCalendarEvent = {
   id: 700002,
@@ -122,16 +127,28 @@ describe("parseMonthlyView — filtering", () => {
     // Between the two assignments: 2026-04-02.
     const now = new Date("2026-04-02T00:00:00.000Z");
     const { items } = parseMonthlyView(
-      view([ASSIGN_DUE_0739, ASSIGN_DUE_2359]),
+      view([NOT_HANDED_IN, ASSIGN_DUE_2359]),
       now,
     );
 
     expect(items.map((i) => i.externalKey)).toEqual(["lms:assign:800002"]);
   });
 
+  it("keeps a past assignment that was handed in, and no past quiz", () => {
+    const now = new Date("2030-01-01T00:00:00.000Z");
+    const { items } = parseMonthlyView(
+      view([ASSIGN_DUE_0739, QUIZ_OPEN, QUIZ_CLOSE]),
+      now,
+    );
+
+    expect(items.map((i) => [i.externalKey, i.submitted])).toEqual([
+      ["lms:assign:800001", true],
+    ]);
+  });
+
   it("treats `now` exactly on the sort time as past", () => {
     const now = new Date(1775003940 * 1000);
-    expect(parseMonthlyView(view([ASSIGN_DUE_0739]), now).items).toEqual([]);
+    expect(parseMonthlyView(view([NOT_HANDED_IN]), now).items).toEqual([]);
   });
 
   it("tolerates an empty or malformed payload", () => {

@@ -65,6 +65,91 @@ it("an undated exam of the term before holds back only itself, one of this term 
   expect(await skipped("HK02")).toEqual(["portal:lecture", "portal:exam"]);
 });
 
+it("names a quiz that closes after the fetched months as not answered, so it is not read as removed", async () => {
+  const quiz = { id: 1, name: "Quiz mở", modulename: "quiz", instance: 5, eventtype: "open", timestart: NOW / 1000 + 86400, url: "" };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.includes("service.php") ? res(200, JSON.stringify([{ data: { weeks: [{ days: [{ events: [quiz] }] }] } }])) : lmsOk())));
+  const got = await fetchLms(C, NOW, {});
+  expect(got).toHaveLength(0);
+  expect(got.skipped).toContain("lms:quiz:5");
+});
+
+/** The LMS answering each month (`2026-9`) with these events; returns the months asked. */
+const lmsMonths = (months: Record<string, unknown[]>, pages: Record<string, () => Response> = {}) => {
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    const id = /^https:\/\/lms\.dlu\.edu\.vn\/mod\/assign\/view\.php\?id=(\d+)$/.exec(url)?.[1];
+    if (id) { asked.push(`page ${id}`); return (pages[id] ?? (() => res(200)))(); }
+    if (!url.includes("service.php")) return lmsOk();
+    const { year, month } = JSON.parse(String(init?.body))[0].args;
+    asked.push(`${year}-${month}`);
+    return res(200, JSON.stringify([{ data: { weeks: [{ days: [{ events: months[`${year}-${month}`] ?? [] }] }] } }]));
+  }));
+  return asked;
+};
+const DAY = 86_400_000;
+const due = (instance: number | null, at: number, open = true) => ({ id: 9, name: "Báo cáo", modulename: "assign", instance, eventtype: "due", timestart: at / 1000, url: `https://lms.dlu.edu.vn/mod/assign/view.php?id=${instance}`, ...(open ? { action: { name: "Thêm bài nộp" } } : {}) });
+
+it("asks last month too for an assignment due there that may have been handed in since", async () => {
+  const now = Date.UTC(2027, 0, 2), at = Date.UTC(2026, 11, 31, 16);
+  const asked = lmsMonths({ "2026-12": [due(1, at, false), due(2, at)] });
+  const got = await fetchLms(C, now, {}, new Map([["lms:assign:1", at], ["lms:assign:2", at]]));
+  expect(asked).toEqual(["2026-12", "2027-1", "2027-2", "page 1"]);
+  expect(got.map((i) => [i.externalKey, i.submitted])).toEqual([["lms:assign:1", true]]);
+});
+
+const status = (cls: string) => () => res(200, `<div class="submissionstatustable"><table><td class="${cls}">…</td></table></div>`);
+
+it("believes an assignment's own page over the calendar, which also drops the action of one only viewed", async () => {
+  const at = NOW + 5 * DAY, events = [1, 2, 3, 4].map((n) => due(n, at, false));
+  const asked = lmsMonths({ "2026-9": events }, { 1: status("submissionstatussubmitted cell c1"), 2: status("cell c1"), 3: status("submissionstatusdraft cell c1") });
+  const got = await fetchLms(C, NOW, {}, new Map(), new Set(["lms:assign:4"]));
+  expect(got.map((i) => [i.externalKey, i.submitted])).toEqual([["lms:assign:1", true], ["lms:assign:2", false], ["lms:assign:3", false], ["lms:assign:4", true]]);
+  expect(asked).toEqual(["2026-9", "2026-10", "page 1", "page 2", "page 3"]); // the fourth was believed before
+});
+
+it("a page that bounces to the login signs in again before it is believed", async () => {
+  const at = NOW + 5 * DAY;
+  let n = 0;
+  lmsMonths({ "2026-9": [due(1, at, false)] }, { 1: () => (n++ ? status("cell c1")() : new Response("", { status: 303, headers: { location: "https://lms.dlu.edu.vn/login/index.php" } })) });
+  const got = await fetchLms({ ...C, lmsSession: { sesskey: "old", cookie: "MoodleSession=old", exp: NOW + DAY } }, NOW, {});
+  expect([got[0].submitted, n]).toEqual([false, 2]);
+});
+
+it("asks no month more for an assignment long overdue, or due after the months it covers", async () => {
+  const asked = lmsMonths({});
+  await fetchLms(C, Date.UTC(2027, 0, 12), {}, new Map([["lms:assign:1", Date.UTC(2026, 11, 31)], ["lms:assign:2", Date.UTC(2027, 3, 1)]]));
+  expect(asked).toEqual(["2027-1", "2027-2"]);
+});
+
+it.each([503, 403, 404, 303])("a page that answers %i leaves its assignment as it is, and the others come", async (code) => {
+  const at = NOW + 5 * DAY;
+  lmsMonths({ "2026-9": [due(1, at, false), due(2, at)] }, { 1: () => res(code) });
+  const got = await fetchLms(C, NOW, {}, new Map([["lms:assign:1", at]]));
+  expect([got.map((i) => i.externalKey), got.skipped]).toEqual([["lms:assign:2"], ["lms:assign:1"]]);
+});
+
+it("a past assignment only viewed is no hand-in, and is not listed as due again", async () => {
+  const at = NOW - 3_600_000;
+  const asked = lmsMonths({ "2026-9": [due(1, at, false), due(2, at, false)] }, { 1: status("cell c1") });
+  expect((await fetchLms(C, NOW, {}, new Map([["lms:assign:1", at]]))).map((i) => i.externalKey)).toEqual(["lms:assign:2"]);
+  expect(asked).toEqual(["2026-9", "2026-10", "page 1"]); // the second has nothing open here to tick off
+});
+
+it("looks for an unlisted assignment in later months, and takes nothing else from them", async () => {
+  const at = NOW + 5 * DAY, later = Date.UTC(2026, 11, 5);
+  const moved = lmsMonths({ "2026-12": [due(1, later), due(3, later)] });
+  expect((await fetchLms(C, NOW, {}, new Map([["lms:assign:1", at]]))).map((i) => [i.externalKey, +i.scheduledStartTime])).toEqual([["lms:assign:1", later]]);
+  expect(moved).toEqual(["2026-9", "2026-10", "2026-11", "2026-12"]);
+  const listed = lmsMonths({ "2026-9": [due(1, at)] });
+  await fetchLms(C, NOW, {}, new Map([["lms:assign:1", at]]));
+  expect(listed).toEqual(["2026-9", "2026-10"]);
+});
+
+it("an assignment event with no id may be any of them, so none is read as removed", async () => {
+  lmsMonths({ "2026-9": [due(null, NOW + DAY)] });
+  expect((await fetchLms(C, NOW, {})).skipped).toEqual(["lms:assign"]);
+});
+
 it("carries the cookie a good LMS login sets, without following its redirect", async () => {
   const seen: Record<string, string | undefined> = {};
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
