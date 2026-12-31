@@ -1,5 +1,15 @@
 # zen
 
+## 27.1.13
+
+### Patch Changes
+
+- Dải ngày trong tuần có biểu tượng riêng cho tiết học, buổi thi và hạn nộp bài
+- Lịch học hiện đủ cả học kỳ, không còn dừng ở 5 tuần tới
+- Trường dời buổi học hay buổi thi thì app báo là đổi lịch, không còn báo xóa rồi thêm. Buổi ôn thi vẫn còn
+- Nộp bài trên LMS thì app tự đánh dấu xong, kể cả nộp sát hạn. Bài mới mở xem thì chưa tính là nộp
+- Thầy cô xóa bài tập trên LMS thì app cũng xóa. Dời hạn nộp thì app chỉ báo một lần
+
 ## 27.1.12
 
 ### Patch Changes
