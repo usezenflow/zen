@@ -134,6 +134,11 @@ export class PrepService {
       },
       select: { id: true, lastMovedAt: true, scheduledStartTime: true },
     });
+    // zen: sittings that stay take the new due date too, or every sync would read the old one as moved again.
+    await this.prisma.session.updateMany({
+      where: { id: { in: group.map((s) => s.id) } },
+      data: { deadline: newDeadline },
+    });
     if (group.some((s) => s.lastMovedAt)) return { status: "SKIPPED_EXISTS" };
 
     const replaced = group
