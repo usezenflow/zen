@@ -363,7 +363,8 @@ export class SessionWriterService {
     const row = await this.prisma.session.findUnique({
       where: { userId_externalKey: { userId, externalKey: item.externalKey } },
     });
-    if (row?.deleted) return;
+    // zen: one already handed in is never planned; the campus connector ticks its sittings off.
+    if (row?.deleted || item.submitted) return;
     const deadline = item.scheduledStartTime;
     const assignment = {
       externalKey: item.externalKey,
@@ -374,7 +375,6 @@ export class SessionWriterService {
       lmsCourseId: item.lmsCourse?.lmsCourseId ?? null,
     };
     if (!row) {
-      if (item.submitted) return;
       const jobId = assignmentJobId(item.externalKey);
       // A failed job is kept under its id, which would make a re-enqueue a no-op.
       await this.queues.remove(PREP_QUEUE, jobId);

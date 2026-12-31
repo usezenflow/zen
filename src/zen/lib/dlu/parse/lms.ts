@@ -174,7 +174,8 @@ function courseOf(
  * Parse one month of the Moodle calendar into calendar blocks.
  *
  * Kept: `assign` and `quiz` events whose sort time is strictly **after**
- * `now`. Everything else is dropped silently — in particular `attendance`,
+ * `now`, and past `assign` events already handed in, so a hand-in just before
+ * the deadline is still seen by a later sync. Everything else is dropped silently — in particular `attendance`,
  * which fires once per class meeting and would bury the calendar in 15-minute
  * roll-call blocks that duplicate the portal timetable.
  *
@@ -201,7 +202,8 @@ export function parseMonthlyView(
   const candidates = allEvents(view).filter(
     (event) =>
       INGESTED_MODULES.has(event.modulename ?? "") &&
-      sortSeconds(event) > nowSeconds,
+      (sortSeconds(event) > nowSeconds ||
+        (event.modulename === "assign" && !offersSubmission(event))),
   );
 
   const items: ParsedLmsItem[] = [];

@@ -30,6 +30,8 @@ const AT: Record<Part, string> = { tt: "sync.tt.at", ex: "sync.exam.at", marks: 
 const PROVIDER: Record<CampusSource, IntegrationProvider> = { portal: "PORTAL", lms: "LMS" };
 /** Weeks of the timetable asked at every refresh; the rest of the term is asked once a day. */
 const NEAR_WEEKS = 5;
+/** The assignments the last LMS answer listed as handed in: each is ticked off once, so a session added afterwards stays open. */
+const HANDED_IN = "lms.handedIn";
 const older = async (key: string, now: number) => now - Number((await kv.kvGet(key)) || 0) >= DAY;
 
 /** Which accounts the campus refused; such an account is not asked again until its password is typed again. */
@@ -100,6 +102,38 @@ async function rekeyMoved(s: Server, type: "LECTURE" | "EXAM", items: Fetched, n
   }
 }
 
+/** An account's synced rows not over with. The first sitting holds an assignment's key: done or deleted, it still stands for the open ones of its plan. */
+async function openRows(s: Server, src: CampusSource) {
+  const of = { userId: LOCAL_USER_ID, source: PROVIDER[src] };
+  const live = await s.prisma.session.findMany({ where: { ...of, deleted: false, completedAt: null } });
+  const plans = new Set(live.map((r) => r.planGroupId));
+  const keyed = await s.prisma.session.findMany({ where: { ...of, externalKey: { not: null }, prepForSessionId: null } });
+  return keyed.filter((r) => (!r.deleted && !r.completedAt) || (r.planGroupId && plans.has(r.planGroupId)));
+}
+
+/** The due dates, by key, of the assignments with an open sitting. */
+async function openAssignments(s: Server): Promise<Map<string, number>> {
+  const rows = await openRows(s, "lms");
+  return new Map(rows.flatMap((r) => (r.type === "ASSIGNMENT" && r.deadline ? [[r.externalKey!, r.deadline.getTime()]] : [])));
+}
+
+async function handedIn(): Promise<Set<string>> {
+  return new Set(JSON.parse((await kv.kvGet(HANDED_IN)) || "[]") as string[]);
+}
+
+const submittedKeys = (items: Fetched) => items.filter((i) => i.submitted).map((i) => i.externalKey);
+
+/** Ticks off every open sitting of the assignments newly handed in on the LMS. */
+async function tickSubmitted(s: Server, items: Fetched, now: number) {
+  const known = await handedIn(), fresh = submittedKeys(items).filter((k) => !known.has(k));
+  const rows = await s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID, type: "ASSIGNMENT", externalKey: { in: fresh } } });
+  const { count } = await s.prisma.session.updateMany({
+    where: { userId: LOCAL_USER_ID, deleted: false, completedAt: null, OR: [{ id: { in: rows.map((r) => r.id) } }, { planGroupId: { in: rows.flatMap((r) => r.planGroupId ?? []) } }] },
+    data: { completedAt: new Date(now), detached: true },
+  });
+  if (count) notifySessionsMutated(); // no notice follows, so the screens are told here
+}
+
 /** Soft-deletes what a clean answer no longer lists: only future items of the parts asked, and of lectures only the fetched week's. */
 async function retire(s: Server, src: CampusSource, items: Fetched, digest: SyncDigest, now: number) {
   const seen = new Set(items.map((i) => i.externalKey)), failed = new Set(items.failed);
@@ -107,11 +141,9 @@ async function retire(s: Server, src: CampusSource, items: Fetched, digest: Sync
   const skipped = (key: string) => (items.skipped ?? []).some((p) => key === p || key.startsWith(`${p}:`));
   const outside = (key: string, at: number) => !!items.window && key.startsWith("portal:lecture:") && (at < items.window[0] || at >= items.window[1]);
   const lmsEnd = lmsCoverageEnd(now);
-  const rows = await s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID, source: PROVIDER[src], deleted: false, completedAt: null, externalKey: { not: null }, prepForSessionId: null } });
-  const gone = rows.filter((r) => {
+  const gone = (await openRows(s, src)).filter((r) => {
     const key = r.externalKey!;
     if (seen.has(key) || skipped(key)) return false;
-    if (r.type === "ASSIGNMENT" && r.planGroupId && r.scheduledStartTime && r.deadline) return false; // a sitting of a plan: its group goes with the item
     const at = (r.type === "ASSIGNMENT" || r.type === "TASK" ? r.deadline : r.scheduledStartTime)?.getTime();
     return at !== undefined && at > now && !outside(key, at) && (src !== "lms" || at < lmsEnd);
   });
@@ -130,7 +162,7 @@ async function run(s: Server, j: queue.Job, acc: Acc): Promise<void> {
       const [academicYear, semester, monday, start] = (j.arg ?? "").split("|");
       fetched = await fetchWeek(c, { academicYear, semester: semester as "HK01", start }, monday, now, out);
     } else if (p === "ex") fetched = await fetchExams(c, now, out);
-    else if (p === "lms") fetched = await fetchLms(c, now, out);
+    else if (p === "lms") fetched = await fetchLms(c, now, out, await openAssignments(s), await handedIn());
     else if (p === "marks") {
       const prev = await kv.kvGet("marks"), fresh = await fetchMarks(c, out), next = JSON.stringify(fresh);
       await kv.kvSet("marks", next);
@@ -169,9 +201,14 @@ async function run(s: Server, j: queue.Job, acc: Acc): Promise<void> {
       await s.prisma.portalSection.upsert({ where: { scheduleStudyUnitId: i.scheduleStudyUnitId }, create: { credits: i.examCredits ?? null, examFormat: i.examFormat ?? null }, update: { ...(i.examCredits != null ? { credits: i.examCredits } : {}), ...(i.examFormat != null ? { examFormat: i.examFormat } : {}) } });
     for (const i of fetched!) if (i.lmsCourse) await s.prisma.lmsCourse.upsert({ where: { lmsCourseId: i.lmsCourse.lmsCourseId }, create: { fullName: i.lmsCourse.fullName }, update: { fullName: i.lmsCourse.fullName } });
     if (src === "portal") await rekeyMoved(s, p === "tt" ? "LECTURE" : "EXAM", fetched!, now);
+    else await tickSubmitted(s, fetched!, now);
     await s.writer.upsertAll(LOCAL_USER_ID, PROVIDER[src], fetched!.map(blockOf), acc.digest);
     await retire(s, src, fetched!, acc.digest, now);
   });
+  if (src === "lms") {
+    await s.prisma.store.flush(); // the ticks first: one lost after this list is saved would never be made again
+    await kv.kvSet(HANDED_IN, JSON.stringify(submittedKeys(fetched!)));
+  }
   acc.wrote = true;
 }
 
@@ -302,7 +339,7 @@ async function disconnect(s: Server, src: CampusSource): Promise<IntegrationStat
     const ids = rows.map((r) => r.id);
     await s.prisma.session.updateMany({ where: { OR: [{ id: { in: ids } }, { prepForSessionId: { in: ids } }] }, data: { deleted: true, externalKey: null } }); // the key is freed, so a reconnect writes them again; what the student deleted keeps its own
     await s.prisma.user.update({ where: { id: LOCAL_USER_ID }, data: { email: "me@zen.local", name: "" } });
-    for (const k of ["tt.first", "marks", "fees.rows", "sync.last", "sync.last.portal", "sync.last.lms", "sync.tt.at", "sync.tt.try", "sync.exam.at", "marks.at", "fees.at", "fees.month"]) await kv.kvSet(k, "");
+    for (const k of ["tt.first", "marks", "fees.rows", "sync.last", "sync.last.portal", "sync.last.lms", "sync.tt.at", "sync.tt.try", "sync.exam.at", "marks.at", "fees.at", "fees.month", HANDED_IN]) await kv.kvSet(k, "");
   }
   await kv.kvSet(`sync.last.${src}`, "");
   await setRefused(src, false);

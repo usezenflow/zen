@@ -34,6 +34,10 @@ export function resolveTerm(now: number): Term {
 
 /** Months of LMS calendar fetched, this one included. */
 export const LMS_MONTHS = 2;
+/** How many months, this one included, are searched for an assignment those no longer list: a term. */
+export const LMS_SEARCH_MONTHS = 6;
+/** How long after its due date an assignment of last month is still looked up, in case it was handed in while the app was closed. */
+export const LMS_LATE = 7 * DAY;
 
 /** Start of the month after the last fetched one, VN time: LMS coverage ends here. */
 export function lmsCoverageEnd(now: number): number {

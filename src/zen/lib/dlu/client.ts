@@ -2,7 +2,7 @@ import { parseExams, parseTimetable, type PortalExamRow, type PortalTimetableRow
 import { parseMonthlyView, type MoodleMonthlyView } from "./parse/lms";
 import type { ParsedBlock, ParsedLmsItem, ParsedPortalItem } from "./parse/types";
 import { parseMarks, parseStudentInfo, type ParsedMarks, type PortalMarksYear, type PortalStudentInfo, type PortalStudyProgramRow } from "./parse/student";
-import { isoWeek, LMS_MONTHS, termNow, vnDate, vnMidnight, type Term } from "./season";
+import { isoWeek, LMS_LATE, LMS_MONTHS, LMS_SEARCH_MONTHS, lmsCoverageEnd, termNow, vnDate, vnMidnight, type Term } from "./season";
 import { hasLms, hasPortal, type Creds, type LmsSession, type PortalToken } from "./creds";
 import { fetch as expoFetch } from "expo/fetch";
 
@@ -276,17 +276,43 @@ export async function fetchExams(c: Creds, now: number, out: Sessions): Promise<
   return Object.assign(items, { failed: ["lms"] as Source[], skipped: ["portal:lecture", ...unread] });
 }
 
-/** This month's LMS calendar and the next three, so month and week views can cross months (keep in step with lmsCoverageEnd). */
-export async function fetchLms(c: Creds, now: number, out: Sessions): Promise<Fetched> {
+/** Whether an assignment's own page says it is handed in, or null when it does not say. The calendar alone cannot tell: it drops the action of one only viewed too. */
+async function handedInPage(base: string, s: LmsSession, url: string): Promise<boolean | null> {
+  const id = /[?&]id=(\d+)/.exec(url)?.[1];
+  if (!id) return null;
+  const res = await timed("lms", `${base}/mod/assign/view.php?id=${id}`, lmsInit(s.cookie ?? ""));
+  if ((res.headers.get("location") ?? "").includes("/login/")) throw new CampusLoginError("lms");
+  if (!res.ok) throw new Error(`lms ${res.status}`); // a refused page is no answer
+  const page = await res.text();
+  if (page.includes("submissionstatussubmitted")) return true; // Moodle's class names, the same in every language
+  return page.includes("submissionstatustable") ? false : null;
+}
+
+/** This month's LMS calendar and the next (keep in step with lmsCoverageEnd). `open` holds the due dates, by key, of the assignments with work left on the
+ *  phone: one due last month may have been handed in since, and one no longer listed may have moved to a later month. `known` are the hand-ins seen before. */
+export async function fetchLms(c: Creds, now: number, out: Sessions, open: ReadonlyMap<string, number> = new Map(), known: ReadonlySet<string> = new Set()): Promise<Fetched> {
   const base = c.lmsUrl ?? LMS;
-  const items = await withLms(c, base, now, out, async (session) => {
+  const { items, skipped } = await withLms(c, base, now, out, async (session) => {
     const [y, m] = vnDate(now).split("-").map(Number);
-    const got = new Map<string, UpstreamItem>();
-    for (let k = 0; k < LMS_MONTHS; k++) {
-      const yy = y + Math.floor((m - 1 + k) / 12), mm = ((m - 1 + k) % 12) + 1;
-      for (const i of parseMonthlyView(await lmsMonth(base, session, yy, mm), new Date(now)).items) got.set(i.externalKey, i);
+    const got = new Map<string, UpstreamItem>(), skipped: string[] = []; // e.g. a quiz that closes after the last month asked
+    const monthStart = vnMidnight(`${vnDate(now).slice(0, 7)}-01`), end = lmsCoverageEnd(now);
+    const first = [...open.values()].some((at) => at >= now - LMS_LATE && at < monthStart) ? -1 : 0;
+    const unlisted = () => [...open].some(([key, at]) => at > now && at < end && !got.has(key));
+    for (let k = first; k < LMS_MONTHS || (k < LMS_SEARCH_MONTHS && unlisted()); k++) {
+      const yy = y + Math.floor((m - 1 + k) / 12), mm = ((m + 11 + k) % 12) + 1;
+      const view = parseMonthlyView(await lmsMonth(base, session, yy, mm), new Date(now));
+      for (const i of view.items) if (k < LMS_MONTHS || open.has(i.externalKey)) got.set(i.externalKey, i);
+      skipped.push(...view.skipped.map((x) => x.ref.replace(/:event-\d+$/, ""))); // an event with no id may be any of its kind
     }
-    return [...got.values()];
+    const past = (i: UpstreamItem) => i.scheduledStartTime.getTime() <= now;
+    for (const [key, i] of got) {
+      if (!i.submitted || known.has(key) || (past(i) && !open.has(key))) continue;
+      try { i.submitted = (await handedInPage(base, session, i.url ?? "")) ?? true; } catch (e) {
+        if (e instanceof CampusLoginError) throw e;
+        got.delete(key); skipped.push(key); // asked again next time: until then neither handed in nor removed
+      }
+    }
+    return { items: [...got.values()].filter((i) => i.submitted !== false || !past(i)), skipped };
   });
-  return Object.assign(items, { failed: ["portal"] as Source[] });
+  return Object.assign(items, { failed: ["portal"] as Source[], skipped });
 }
