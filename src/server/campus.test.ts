@@ -28,7 +28,7 @@ vi.mock("@/zen/lib/dlu/client", async (actual) => ({
 import { loadCreds, saveCreds } from "@/zen/lib/dlu";
 import { vnMidnight } from "@/zen/lib/dlu/season";
 import { _reset as resetQueue, snapshot } from "@/zen/lib/queue";
-import { kvGet, reset as resetKv } from "../../test/mocks/store";
+import { kvGet, kvSet, reset as resetKv } from "../../test/mocks/store";
 import { subscribeToSessionMutations } from "@/lib/session-cache";
 import { ask, campusRoutes, drain, onForeground, syncNow } from "./campus";
 import { Server } from "./index";
@@ -409,6 +409,25 @@ it("a sync by hand asks the coming weeks, marks and fees before the rest of the 
   await syncNow(s, "portal"); await drain(s);
   expect(fetched.calls.slice(0, 9)).toEqual(["ex", "HK02 2026-12-28", "HK02 2027-01-04", "HK02 2027-01-11", "HK02 2027-01-18", "HK02 2027-01-25", "marks", "fees", "HK02 2027-02-01"]);
   expect(fetched.mondays).toHaveLength(22);
+});
+
+it("closing the app mid-sync loses neither the classes written so far nor their notice", async () => {
+  vi.setSystemTime(HK2);
+  const disk = memoryStorage();
+  s = await Server.open(disk);
+  let kept = "", rows = 0;
+  fetched.week = (m) => (m === "2027-01-04" ? [lecture("a", 0)] : []);
+  const list = fetched.week;
+  fetched.week = ((m: string, semester: string) => (m === "2027-01-11" ? (async () => { kept = (await kvGet("sync.pending")) ?? ""; rows = [...disk.rows.values()].filter((r) => r.includes("Course a")).length; return []; })() : list(m, semester))) as typeof fetched.week;
+  await ask(s, "tt"); await drain(s);
+  expect(rows).toBe(1); // on disk before the next week is asked
+  expect(await kvGet("sync.pending")).toBe(""); // told, so not told again
+  await s.prisma.notification.deleteMany({});
+  await kvSet("sync.pending", kept); // as the closed app left it
+  await drain(s);
+  expect(await titles()).toEqual(["A new lecture"]);
+  await drain(s);
+  expect(await titles()).toEqual(["A new lecture"]);
 });
 
 it("an assignment handed in before the app first saw it is not planned", async () => {
