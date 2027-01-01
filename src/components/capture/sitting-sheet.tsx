@@ -167,7 +167,7 @@ function Note({ icon, color, testID, children }: { icon: UiIconName; color?: str
 /**
  * A sitting of the capture preview in the item sheet (mockups/app.js `openSit`). The line reads as on a saved item.
  * A time or length holds this sitting there; a day, part of the day or clock range asks the server where it fits.
- * Either way the server then places the rest of the work around the held sittings and the list redraws behind the sheet.
+ * The other sittings stay where they are, and the list redraws behind the sheet.
  * Done keeps the list, Cancel drops it. The phone never places a sitting itself.
  */
 export function SittingSheet({
@@ -246,31 +246,29 @@ export function SittingSheet({
 
 			const len = patch.durationMinutes ?? lengthOf(own);
 			const others = list.filter((_, j) => j !== i);
-			// Each sitting of a repeat stands on its own: the others stay where they are.
-			const kept = item.rrule ? others : others.filter((s) => s.held);
 			let target: Slot;
 			if (patch.scheduledStartTime || !bounds) {
 				const start = patch.scheduledStartTime && patch.scheduledStartTime !== session.scheduledStartTime ? snap(zonedDate(patch.scheduledStartTime, tz)) : own.start;
 				target = { start, end: addMinutes(start, len), held: true };
 			} else {
-				// The server finds this sitting's room inside the new bounds, around the sittings already held.
+				// The server finds this sitting's room inside the new bounds, around the others.
 				const asked = { windows: patch.windows as ReaderWindow[] | undefined, clocks: patch.clocks ?? undefined };
 				const around = item.rrule
-					? await peek({ ...alone(item, len, patch.days?.length ? patch.days : [format(own.start, "yyyy-MM-dd")]), ...asked }, [], kept)
-					: await peek({ ...uncut(item, len + total(kept), len), ...asked, days: patch.days }, kept);
-				const mine = around.filter((p) => !kept.some((k) => sameStart(k, p)));
+					? await peek({ ...alone(item, len, patch.days?.length ? patch.days : [format(own.start, "yyyy-MM-dd")]), ...asked }, [], others)
+					: await peek({ ...uncut(item, len + total(others), len), ...asked, days: patch.days }, others);
+				const mine = around.filter((p) => !others.some((k) => sameStart(k, p)));
 				if (mine.length !== 1) return setMsg("full");
 				target = { ...mine[0], held: true };
 			}
-			if (target.start < now || kept.some((k) => k.start < target.end && target.start < k.end)) return setMsg("full");
-
-			const rest = others.filter((s) => !kept.includes(s));
-			const next = item.rrule
-				? [...kept, target].sort((a, b) => +a.start - +b.start)
-				: await peek(rest.length ? uncut(item, total(others) + len, Math.max(...rest.map(lengthOf))) : withTotal(item, total(others) + len), [...kept, target]);
+			// The others stay where they are. Only one the new time lands on is placed again, and never one put there by hand or a repeat's.
+			const hit = others.filter((k) => k.start < target.end && target.start < k.end);
+			if (target.start < now || hit.some((k) => item.rrule || k.held)) return setMsg("full");
+			const stay = others.filter((k) => !hit.includes(k));
+			const placed = hit.length ? await peek(uncut(item, total(others) + len, Math.max(...hit.map(lengthOf))), [...stay, target]) : [...stay, target];
+			const next = placed.map((s) => stay.find((k) => sameStart(k, s)) ?? s).sort((a, b) => +a.start - +b.start);
 			// Closed while the preview ran: the list behind keeps the times Add will save.
 			if (closed.current) return;
-			const follow = next.filter((s) => !sameStart(s, target) && !list.some((o) => sameStart(o, s))).length;
+			const follow = next.filter((s) => !sameStart(s, target) && !others.some((o) => sameStart(o, s))).length;
 			const says = [...saidOf(session, pseudoOf(item, target, due, tz), tz), ...(follow ? [t("{n} other sessions follow", { n: follow })] : [])];
 			if (!says.length) return setMsg("same");
 			const earlier = new Map(was.current.map((s) => [+s.start, s]));
