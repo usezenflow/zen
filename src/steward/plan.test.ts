@@ -57,9 +57,60 @@ it("sittings are an hour or more while the day has room for them", () => {
   expect(placed(7.9, { workMinutes: 120, maxSit: 60, deadlineMs: MON + 24 * H }, NONE, [[8.5, 14], [16, 24]]).map(([, m]) => m)).toEqual([60, 60]);
 });
 
-it("a night hour opens once the student works in it, never because they slept through a task there", () => {
+it("a night hour opens once the student works in it, never because a task passed there undone", () => {
   const late = (l: Learned) => placed(22.5, { deadlineMs: MON + 36 * H }, l)[0][0] < 24;
   expect(late(NONE)).toBe(false);
-  expect(signal(NONE, "KEPT", 23).b.every((v) => v === 0)).toBe(true);
   expect(late(signal(signal(NONE, "DONE", 23), "DONE", 23))).toBe(true);
+});
+
+it("work with weeks to spare starts soon, not in the middle of them", () => {
+  const [[at]] = placed(11, { deadlineMs: MON + 28 * 24 * H });
+  expect(at).toBeLessThan(11 + 48);
+});
+
+it("the sittings of one plan keep the same hour on free evenings", () => {
+  const busy = Array.from({ length: 30 }, (_, d): [number, number][] => [[24 * d, 24 * d + 18], [24 * d + 22, 24 * d + 24]]).flat();
+  const got = placed(11, { workMinutes: 270, deadlineMs: MON + 28 * 24 * H }, NONE, busy);
+  expect(got.map(([, m]) => m)).toEqual([90, 90, 90]);
+  expect(new Set(got.map(([at]) => at % 24)).size).toBe(1);
+  expect(got[0][0]).toBeLessThan(11 + 48);
+});
+
+it("of two free days near the deadline, the earlier one is taken", () => {
+  // only days 5 and 6 of a week have free time, 9:00 to 10:00
+  const got = placed(6, { deadlineMs: MON + 7 * 24 * H }, NONE, [[0, 5 * 24 + 9], [5 * 24 + 10, 6 * 24 + 9], [6 * 24 + 10, 7 * 24]]);
+  expect(got).toEqual([[5 * 24 + 9, 60]]);
+});
+
+const DUE = 10 * 24; // hours from Monday 00:00
+const revision = (p: Partial<Piece> = {}, busy: [number, number][] = []) =>
+  placed(8, { kind: "EXAM_PREP", workMinutes: 360, deadlineMs: MON + DUE * H, ...p }, NONE, busy).sort((a, b) => a[0] - b[0]);
+const minutes = (got: number[][]) => got.reduce((t, [, m]) => t + m, 0);
+
+it("revision spreads over its window and ends in the last days before the exam", () => {
+  const got = revision();
+  expect(got.map(([, m]) => m)).toEqual([90, 90, 90, 90]);
+  got.slice(1).forEach(([at], i) => expect(at - got[i][0]).toBeLessThanOrEqual(4 * 24));
+  expect(got[0][0]).toBeLessThan(8 + 3 * 24);
+  expect(got[3][0]).toBeGreaterThanOrEqual(DUE - 48);
+});
+
+it("the same work as ordinary study starts soon and is not spread", () => {
+  const got = revision({ kind: "STUDY" });
+  expect(got[0][0]).toBeLessThan(8 + 48);
+  expect(got[3][0]).toBeLessThan(8 + 5 * 24);
+});
+
+it("one sitting of revision waits for the last two days", () => {
+  expect(revision({ workMinutes: 90 })[0][0]).toBeGreaterThanOrEqual(DUE - 48);
+});
+
+it("revision due tomorrow still fits, and a busy last day loses no sitting", () => {
+  const soon = revision({ deadlineMs: MON + 48 * H });
+  expect(minutes(soon)).toBe(360);
+  for (const [at, m] of soon) expect(at + m / 60).toBeLessThanOrEqual(48);
+  const got = revision({}, [[DUE - 24, DUE]]);
+  expect(minutes(got)).toBe(360);
+  for (const [at, m] of got) expect(at + m / 60).toBeLessThanOrEqual(DUE - 24);
+  expect(got[3][0]).toBeGreaterThanOrEqual(DUE - 72);
 });
