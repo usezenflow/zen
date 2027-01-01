@@ -51,6 +51,42 @@ it("a drag is a MOVE that teaches the learner, complete is recorded, and undo of
   expect((await call("GET", `/sessions/${t.id}`)).completedAt).toBeTruthy();
 });
 
+it.each([0, 1, 2])("a task put by hand on session %i of a split plan moves that session only", async (hit) => {
+  const plan = { type: "TASK", durationMinutes: 180, sittingMinutes: 60, deadline: "2026-10-11T16:59:00.000Z" };
+  await call("POST", "/sessions", { ...plan, title: "Plan mini podcast" });
+  const one = await call("POST", "/sessions", { type: "TASK", title: "Đọc sách", durationMinutes: 60, deadline: "2026-10-11T16:59:00.000Z" });
+  const rows = async () => (await s.prisma.session.findMany({ where: { title: "Plan mini podcast", deleted: false } })).map((r) => ({ id: r.id, start: r.scheduledStartTime!.getTime(), minutes: r.durationMinutes })).sort((a, b) => a.start - b.start);
+  const was = await rows();
+  expect(was).toHaveLength(3);
+  const start = new Date(was[hit].start).toISOString();
+  const shown = await call("POST", `/sessions/${one.id}/preview`, { scheduledStartTime: start });
+  expect(shown.moved.map((m: { id: string }) => m.id)).toEqual([was[hit].id]);
+  await call("PATCH", `/sessions/${one.id}`, { scheduledStartTime: start });
+  const now = await rows();
+  for (const r of was) {
+    const same = now.find((x) => x.id === r.id);
+    expect(same?.minutes).toBe(60);
+    if (r.id === was[hit].id) expect(Math.abs(same!.start - r.start)).toBeGreaterThanOrEqual(3600_000);
+    else expect(same?.start).toBe(r.start);
+  }
+});
+
+it.each([["2026-10-08T16:59:00.000Z", "room left"], ["2026-10-06T05:00:00.000Z", "little room left"]])("a task put by hand over two sessions of a plan due %s (%s) moves those two only", async (deadline) => {
+  const at = (h: number) => new Date(Date.parse("2026-10-06T00:00:00.000Z") + h * 3600_000); // Tuesday 07:00 in Vietnam
+  await call("POST", "/sessions", { type: "TASK", title: "Plan mini podcast", durationMinutes: 240, sittingMinutes: 60, deadline });
+  const rows = async () => (await s.prisma.session.findMany({ where: { title: "Plan mini podcast", deleted: false } })).sort((a, b) => +a.scheduledStartTime! - +b.scheduledStartTime!);
+  const was = await rows();
+  expect(was).toHaveLength(4);
+  // 08:00 and 09:00 back to back, with one before and one after them
+  for (const [i, h] of [0, 1, 2, 4].entries()) await s.prisma.session.update({ where: { id: was[i].id }, data: { scheduledStartTime: at(h) } });
+  const one = await call("POST", "/sessions", { type: "TASK", title: "Đọc sách", durationMinutes: 120, deadline: "2026-10-11T16:59:00.000Z" });
+  await call("PATCH", `/sessions/${one.id}`, { scheduledStartTime: at(1).toISOString() });
+  const now = await rows();
+  for (const [i, h] of [[0, 0], [3, 4]]) expect(now.find((r) => r.id === was[i].id)?.scheduledStartTime, `session ${i}`).toEqual(at(h));
+  expect(now.map((r) => r.durationMinutes)).toEqual([60, 60, 60, 60]);
+  for (const r of now) expect(+r.scheduledStartTime! >= +at(3) || +r.scheduledStartTime! + r.durationMinutes * 60_000 <= +at(1)).toBe(true);
+});
+
 it("a synced exam gets prep sittings before it", async () => {
   const exam = await call("POST", "/sessions", { type: "EXAM", title: "Thi Giải tích", durationMinutes: 90, scheduledStartTime: "2026-10-15T01:00:00.000Z" });
   await s.prisma.session.update({ where: { id: exam.id }, data: { source: "PORTAL", externalKey: "portal:exam:1" } });
