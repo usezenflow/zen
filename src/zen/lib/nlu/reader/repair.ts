@@ -254,6 +254,8 @@ const GLUE_BEFORE = new RegExp(String.raw`(?<=(?<!\p{L})(?:lúc|luc|vào|vao|t�
 const GLUE_AFTER = new RegExp(String.raw`(?<![\p{L}\d/.:-])${GLUED}(?=\s*(?:sáng|sang|chiều|chieu|tối|trưa|trua|am|pm)(?!\p{L}))`, "giu");
 // A leading zero is a clock on its own ("0800"): no year, room or count starts that way. Phone numbers have more digits, so the digit guards skip them.
 const GLUE_ZERO = new RegExp(String.raw`(?<![\p{L}\d/.:-])(0\d)([0-5]\d)(?![\d/:]|\.\d)`, "gu");
+// "trước12/11", "hạn3/12": a date stuck to the time word before it. Any other word with numbers stuck on is a name ("phòng12/11").
+const GLUED_DATE = /(?<!\p{L})(?:trước|truoc|trc|hạn|han|ngày|ngay|hôm|hom|hết|het|sau|từ|tu|đến|den|tới|toi|sáng|sang|trưa|trua|chiều|chieu|tối|đêm|dem|before|after|by|on|until|from|due|deadline|dl)(?=(?:0?[1-9]|[12]\d|3[01])[/-](?:0?[1-9]|1[0-2])(?!\d))/giu;
 function glueClock(src: Repaired): Repaired {
   const clock = (m: RegExpExecArray) => `${m[1]}:${m[2]}`;
   return sub(sub(sub(src, GLUE_BEFORE, clock), GLUE_AFTER, clock), GLUE_ZERO, clock);
@@ -819,18 +821,18 @@ function repairSlangDays(src: Repaired): Repaired {
   return r;
 }
 
-/** Time and repeat words a stray space splits: "t ối", "th ứ", "m ỗi", "hàng tu ần". */
-const SPLIT_CUES = ["sáng", "trưa", "chiều", "tối", "đêm", "mỗi", "hàng", "hằng", "tuần", "tháng", "thứ", "ngày", "giờ", "mai"];
+/** Time, count and length words a stray space splits: "t ối", "th ứ", "m ột", "hàng tu ần". */
+const SPLIT_CUES = ["sáng", "trưa", "chiều", "tối", "đêm", "mỗi", "hàng", "hằng", "tuần", "tháng", "thứ", "ngày", "giờ", "mai", "một", "buổi", "tiếng", "phút", "trước", "hạn"];
 const SPLIT_RE = new RegExp(
   `(?<!\\p{L})(?:${SPLIT_CUES.flatMap((w) => [...Array(w.length - 1).keys()].map((i) => `${w.slice(0, i + 1)} ${w.slice(i + 1)}`)).join("|")})(?!\\p{L})`,
   "giu",
 );
-/** Rejoins a split cue word when a fragment is no syllable of its own, or after "hàng"/"mỗi" ("hàng tu ần"). */
+/** Rejoins a split cue word when a fragment is no syllable of its own, or after "hàng", "mỗi" or a count ("hàng tu ần", "2 tu ần"). */
 function joinSplitCues(src: Repaired): Repaired {
   return sub(src, SPLIT_RE, (m) => {
     const [x, y] = m[0].split(" ");
     const before = fold(src.text.slice(Math.max(0, m.index - 6), m.index)).text;
-    return !isSyllable(x) || !isSyllable(y) || /(?:hang|hang|moi)\s+$/.test(before) ? x + y : m[0];
+    return !isSyllable(x) || !isSyllable(y) || /(?:hang|moi|m ?ot|\d)\s+$/.test(before) ? x + y : m[0];
   });
 }
 
@@ -2064,6 +2066,7 @@ export function repair(raw: string, source: ReaderSource): Repaired {
   // after the VNI digits are tones again: a word glued to a clock: "nhóm9h", "lớp2 giờ", "mai8h" (a room code has no clock unit after its digits)
   // never a one-letter weekday: "t6 h…" stays T6
   r = sub(r, /(?<=\p{L}\p{Ll})(\d{1,2})(?=(?:h|g|:\d{2})(?![\p{L}\d])|\s*(?:giờ|gio)(?!\p{L}))/gu, (m) => ` ${m[1]}`);
+  r = sub(r, GLUED_DATE, (m) => `${m[0]} `);
   for (const [re, rep] of ZONE) r = sub(r, re, rep);
   for (const [re, rep] of MIDNIGHT) r = sub(r, re, rep);
   for (const [re, rep] of MONTH_WORDS) r = sub(r, re, rep);
