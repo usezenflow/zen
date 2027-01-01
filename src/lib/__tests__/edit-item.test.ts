@@ -77,6 +77,14 @@ it("a nudge past midnight takes the day with it", () => {
 	expect(say("sớm hơn", at("2026-12-25 00:10"), daily)?.startsAt).toBe("2026-12-24 23:40");
 });
 
+it("a count on a guessed length is that many sittings of it, as one typed whole; a said length is shared out", () => {
+	const guess = { ...essay, durationMinutes: 60, inferred: ["durationMinutes", "deadline"] } as ReaderItem;
+	expect(say("3 buổi", guess, ["2026-12-24"])).toMatchObject({ sittingMinutes: 90, durationMinutes: 270, inferred: ["deadline"] });
+	// a guess already cut in sittings keeps their length
+	expect(say("3 buổi", { ...guess, durationMinutes: 180, sittingMinutes: 90 }, ["2026-12-24"])).toMatchObject({ sittingMinutes: 90, durationMinutes: 270 });
+	expect(say("3 buổi", { ...guess, durationMinutes: 180, inferred: [] }, ["2026-12-24"])).toMatchObject({ sittingMinutes: 60, durationMinutes: 180 });
+});
+
 it("sittings stay between 30 minutes and 4 hours", () => {
 	expect(say("chỉ 3 buổi", { ...essay, durationMinutes: 60 }, ["2026-12-24"])?.sittingMinutes).toBe(30);
 	expect(say("chỉ 2 buổi", { ...essay, durationMinutes: 900 }, ["2026-12-24"])?.sittingMinutes).toBe(240);

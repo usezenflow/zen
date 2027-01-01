@@ -16,8 +16,8 @@ interface Span { notBefore?: string; deadline?: string }
 // the span each lead names, as a line of tasks should read it
 const SPANS: [string, Span][] = [
   ["tuần sau", { notBefore: "2026-11-23 00:00", deadline: "2026-11-29 23:59" }],
-  // "tuần này" alone reads as its Sunday: start and deadline are that day
-  ["tuần này", { notBefore: "2026-11-22 00:00", deadline: "2026-11-22 23:59" }],
+  // the days left of this week, never its Sunday alone
+  ["tuần này", { notBefore: `${TODAY} 00:00`, deadline: "2026-11-22 23:59" }],
   ["tháng này", { notBefore: `${TODAY} 00:00`, deadline: "2026-11-30 23:59" }],
   ["trong năm nay", { notBefore: `${TODAY} 00:00`, deadline: "2026-12-31 23:59" }],
   ["năm nay", { notBefore: `${TODAY} 00:00`, deadline: "2026-12-31 23:59" }],

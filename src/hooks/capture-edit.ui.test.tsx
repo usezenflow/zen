@@ -253,12 +253,12 @@ it("a new task's count is that many sessions, in the part and days said with it"
 	const { result, unmount } = await renderHook(() => useCaptureSubmit({ tz: "Asia/Saigon", setTyping: () => {} }));
 	// Tuesday 17/11: next week is 23–29/11, this weekend 21–22/11.
 	for (const [text, count, minutes, from, to, hour, days] of [
-		["học toán 3 buổi tối tuần sau", 3, 60, 23, 29, 18, 3],
-		["tuần sau học toán 3 buổi tối", 3, 60, 23, 29, 18, 3],
+		["học toán 3 buổi tối tuần sau", 3, 90, 23, 29, 18, 3],
+		["tuần sau học toán 3 buổi tối", 3, 90, 23, 29, 18, 3],
 		["học toán 3 buổi tối tuần sau, mỗi buổi 45 phút", 3, 45, 23, 29, 18, 3],
-		["học toán 3 buổi tối trước cn", 3, 60, 17, 22, 18, 3],
-		["học toán 2 buổi cuối tuần", 2, 60, 21, 22, 0, 2],
-		["study math 3 evenings next week", 3, 60, 23, 29, 18, 3],
+		["học toán 3 buổi tối trước cn", 3, 90, 17, 22, 18, 3],
+		["học toán 2 buổi cuối tuần", 2, 90, 21, 22, 0, 2],
+		["study math 3 evenings next week", 3, 90, 23, 29, 18, 3],
 	] as const) {
 		await act(async () => {
 			const p = result.current.submit(text);

@@ -161,7 +161,7 @@ describe("parts of the day in a count", () => {
   it("keeps the title free of the word buổi, and three sessions", () => {
     const items = run("học 2 buổi sáng 1 buổi tối toán");
     expect(items.map((i) => i.title)).toEqual(["Học toán", "Học toán"]);
-    expect(items.reduce((s, i) => s + (i.durationMinutes ?? 0), 0)).toBe(180);
+    expect(items.reduce((s, i) => s + (i.durationMinutes ?? 0), 0)).toBe(270);
   });
 });
 
@@ -183,7 +183,7 @@ const hm = (it: { startsAt?: string; deadline?: string }) => (it.startsAt ?? it.
 
 describe("sittings and exclusions", () => {
   it("A: a study verb makes 'bài N buổi' a count", () => {
-    expect(run("học bài 3 buổi trước t6")[0]).toMatchObject({ durationMinutes: 180, sittingMinutes: 60, deadline: "2026-11-20 23:59" });
+    expect(run("học bài 3 buổi trước t6")[0]).toMatchObject({ durationMinutes: 270, sittingMinutes: 90, deadline: "2026-11-20 23:59" });
   });
   it("A: a said sitting length", () => {
     expect(run("viết luận 5 tiếng, mỗi buổi 1 tiếng, hạn t6")[0]).toMatchObject({ durationMinutes: 300, sittingMinutes: 60 });

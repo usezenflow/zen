@@ -15,10 +15,10 @@ describe("n sessions in a part of the days of a week", () => {
     expect(rest).toEqual([]);
     expect(x.title).toMatch(/^h[oọ]c to[aá]n$/i);
     expect(x.rrule).toMatch(WEEK);
-    expect(x).toMatchObject({ windows: ["NIGHT"], durationMinutes: 60, notBefore: "2026-12-28 00:00" });
+    expect(x).toMatchObject({ windows: ["NIGHT"], durationMinutes: 90, notBefore: "2026-12-28 00:00" });
   });
   it.each(["tuần sau học toán 3 buổi tối", "học toán tuần sau 3 buổi tối"])("%s is three evenings of one task", (text) => {
-    expect(items(text)).toMatchObject([{ title: "Học toán", windows: ["NIGHT"], durationMinutes: 180, sittingMinutes: 60, notBefore: "2026-12-28 00:00", deadline: "2027-01-03 22:00" }]);
+    expect(items(text)).toMatchObject([{ title: "Học toán", windows: ["NIGHT"], durationMinutes: 270, sittingMinutes: 90, notBefore: "2026-12-28 00:00", deadline: "2027-01-03 22:00" }]);
   });
   it.each(["học toán 3 buổi 8h tối tuần sau", "học toán 3 buổi tối tuần sau lúc 8h"])("%s holds its clock", (text) => {
     expect(items(text)).toMatchObject([{ title: "Học toán", rrule: expect.stringMatching(WEEK), startsAt: "2026-12-28 20:00" }]);
@@ -39,12 +39,12 @@ describe("n sessions in a part of the days of a week", () => {
 
 describe("n sessions of one task", () => {
   it.each<[string, object]>([
-    ["học toán 3 buổi tối", { durationMinutes: 180, sittingMinutes: 60, windows: ["NIGHT"] }],
-    ["học toán ba buổi tối", { durationMinutes: 180, sittingMinutes: 60, windows: ["NIGHT"] }],
-    ["học toán 2 buổi sáng mai", { durationMinutes: 120, sittingMinutes: 60, windows: ["MORNING"], notBefore: "2026-12-24 00:00" }],
-    ["học toán 2 buổi cuối tuần", { durationMinutes: 120, sittingMinutes: 60, notBefore: "2026-12-26 00:00", deadline: "2026-12-27 23:59" }],
-    ["học toán 2 buổi cuối tuần sau", { durationMinutes: 120, sittingMinutes: 60, notBefore: "2027-01-02 00:00", deadline: "2027-01-03 23:59" }],
-    ["học toán 3 buổi tối trước t2", { durationMinutes: 180, sittingMinutes: 60, windows: ["NIGHT"], deadline: "2026-12-28 23:59" }],
+    ["học toán 3 buổi tối", { durationMinutes: 270, sittingMinutes: 90, windows: ["NIGHT"] }],
+    ["học toán ba buổi tối", { durationMinutes: 270, sittingMinutes: 90, windows: ["NIGHT"] }],
+    ["học toán 2 buổi sáng mai", { durationMinutes: 180, sittingMinutes: 90, windows: ["MORNING"], notBefore: "2026-12-24 00:00" }],
+    ["học toán 2 buổi cuối tuần", { durationMinutes: 180, sittingMinutes: 90, notBefore: "2026-12-26 00:00", deadline: "2026-12-27 23:59" }],
+    ["học toán 2 buổi cuối tuần sau", { durationMinutes: 180, sittingMinutes: 90, notBefore: "2027-01-02 00:00", deadline: "2027-01-03 23:59" }],
+    ["học toán 3 buổi tối trước t2", { durationMinutes: 270, sittingMinutes: 90, windows: ["NIGHT"], deadline: "2026-12-28 23:59" }],
     ["học toán 6 tiếng chia 3 buổi trước t2", { durationMinutes: 360, sittingMinutes: 120 }],
     ["học toán 6 tiếng chia thành 3 buổi trước t2", { durationMinutes: 360, sittingMinutes: 120 }],
     ["học toán 6 tiếng chia đều ra 3 buổi trước t2", { durationMinutes: 360, sittingMinutes: 120 }],
@@ -62,13 +62,13 @@ describe("n sessions of one task", () => {
 
 describe("a count beside named days is shared by them", () => {
   it.each<[string, number[]]>([
-    ["học toán 2 buổi t3 t5 tuần sau", [60, 60]],
-    ["học toán 2 buổi t7 và cn", [60, 60]],
-    ["học toán 4 buổi t7 và cn", [120, 120]],
-    ["học toán 3 buổi t7 và cn", [120, 60]],
-    ["học toán 3 buổi chiều t2 t4 t6", [60, 60, 60]],
-    ["học toán 3 buổi tuần này", [60, 60, 60]],
-    ["học toán 3 buổi tối tuần này", [60, 60, 60]],
+    ["học toán 2 buổi t3 t5 tuần sau", [90, 90]],
+    ["học toán 2 buổi t7 và cn", [90, 90]],
+    ["học toán 4 buổi t7 và cn", [180, 180]],
+    ["học toán 3 buổi t7 và cn", [180, 90]],
+    ["học toán 3 buổi chiều t2 t4 t6", [90, 90, 90]],
+    ["học toán 3 buổi tuần này", [90, 90, 90]],
+    ["học toán 3 buổi tối tuần này", [90, 90, 90]],
     ["học toán 3 buổi 90 phút tuần này", [90, 90, 90]],
   ])("%s", (text, want) => {
     const got = items(text);
@@ -76,15 +76,15 @@ describe("a count beside named days is shared by them", () => {
     expect(new Set(got.map((x) => x.title))).toEqual(new Set(["Học toán"]));
   });
   it.each([["study math 2 sessions this weekend", "Study math"], ["2 sessions of math this weekend", "Math"]])("%s", (text, title) => {
-    expect(items(text)).toMatchObject([{ title, durationMinutes: 120, sittingMinutes: 60, notBefore: "2026-12-26 00:00", deadline: "2026-12-27 23:59" }]);
+    expect(items(text)).toMatchObject([{ title, durationMinutes: 180, sittingMinutes: 90, notBefore: "2026-12-26 00:00", deadline: "2026-12-27 23:59" }]);
   });
   it("evenings of this week stay evenings", () => {
     for (const x of items("học toán 3 buổi tối tuần này")) expect(x.windows).toEqual(["NIGHT"]);
   });
 });
 
-it.each(["đi học buổi 3 tối nay", "học toán buổi tối", "học toán 1 buổi tối nay"])("%s is one session", (text) => {
-  expect(items(text)).toMatchObject([{ durationMinutes: 60, windows: ["NIGHT"] }]);
+it.each<[string, number]>([["đi học buổi 3 tối nay", 60], ["học toán buổi tối", 60], ["học toán 1 buổi tối nay", 90]])("%s is one session", (text, durationMinutes) => {
+  expect(items(text)).toMatchObject([{ durationMinutes, windows: ["NIGHT"] }]);
 });
 
 // A number that is a label, a weekday or a clock.
@@ -105,11 +105,11 @@ it("a clock with no h, and the next three, are no evenings to count", () => {
 describe("a count for each part", () => {
   const byPart = (text: string) => items(text).map((x) => [x.title, x.windows?.join(), x.rrule ? +/COUNT=(\d+)/.exec(x.rrule)![1] * x.durationMinutes! : x.durationMinutes]).sort();
   it.each(["học toán 2 buổi sáng 1 buổi tối tuần sau", "học toán 2 buổi sáng và 1 buổi tối tuần sau", "học toán 2 buổi sáng, 1 buổi tối tuần sau", "tuần sau học toán 2 buổi sáng, 1 buổi tối", "hoc toan 2 buoi sang 1 buoi toi tuan sau"])("%s", (text) => {
-    expect(byPart(text)).toEqual([[expect.stringMatching(/^h[oọ]c to[aá]n$/i), "MORNING", 120], [expect.stringMatching(/^h[oọ]c to[aá]n$/i), "NIGHT", 60]]);
+    expect(byPart(text)).toEqual([[expect.stringMatching(/^h[oọ]c to[aá]n$/i), "MORNING", 180], [expect.stringMatching(/^h[oọ]c to[aá]n$/i), "NIGHT", 90]]);
   });
   it("shares what is said after them", () => {
     expect(byPart("học toán 1 buổi sáng 2 buổi tối tuần sau, mỗi buổi 45 phút")).toEqual([["Học toán", "MORNING", 45], ["Học toán", "NIGHT", 90]]);
-    expect(byPart("học toán 2 buổi sáng 1 buổi tối trước t2")).toEqual([["Học toán", "MORNING", 120], ["Học toán", "NIGHT", 60]]);
+    expect(byPart("học toán 2 buổi sáng 1 buổi tối trước t2")).toEqual([["Học toán", "MORNING", 180], ["Học toán", "NIGHT", 90]]);
   });
 });
 

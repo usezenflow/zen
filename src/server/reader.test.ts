@@ -323,3 +323,11 @@ it.each(["'", "’", "′"])("%s in an edit line is minutes", (q) => {
   expect(read(`nhắc trước 1 tiếng và 10${q}`)).toEqual({ reminders: [60, 10] });
   expect(read(`8h 45${q}`)).toEqual({ time: 480, len: 45 });
 });
+
+it.each(["trong tuần", "trong tuần này", "tuần này", "trong tuan", "this week"])("%s on an item is the days left of the week, never its Sunday", (text) => {
+  const fields = (text: string) => editFields({ text, ref: refOf(Date.UTC(2026, 11, 31, 17, 10)), source: "typed" }); // Friday 1/1/2027, 00:10
+  const range = { from: "2027-01-01", to: "2027-01-03" };
+  expect(fields(text)).toEqual({ range });
+  expect(fields(`${text} sáng hoặc tối`)).toEqual({ range, windows: ["MORNING", "NIGHT"] });
+  expect(fields(`${text} 3 buổi sáng hoặc tối`)).toEqual({ sittings: [{ n: 3, range, windows: ["MORNING", "NIGHT"] }] });
+});

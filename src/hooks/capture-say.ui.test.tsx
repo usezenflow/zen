@@ -200,3 +200,39 @@ it("a length shorter than the sessions set by hand drops none of them", async ()
 	expect(shown()).toBe(before);
 	await unmount();
 });
+
+describe("three sessions this week, morning or evening, said on Friday 1/1/2027 at 00:10", () => {
+	beforeEach(() => jest.setSystemTime(new Date("2026-12-31T17:10:00Z")));
+	const check = (slots: { start: Date; end: Date }[]) => {
+		expect(slots.map((s) => format(s.start, "d/M"))).toEqual(["1/1", "2/1", "3/1"]);
+		for (const s of slots) {
+			expect(+s.end - +s.start).toBe(90 * 60_000);
+			const h = s.start.getHours();
+			expect((h >= 6 && h < 11) || (h >= 18 && h < 22)).toBe(true);
+		}
+	};
+	it.each(["plan mini podcast trong tuần 3 buổi sáng hoặc tối", "plan mini podcast tuần này, 3 buổi, sáng hoặc tối", "plan mini podcast 3 buổi trong tuần này sáng hoặc tối"])("%s, typed whole", async (text) => {
+		const { result, run, unmount } = await screen();
+		await run(() => result.current.submit(text));
+		const { items } = result.current.review!;
+		expect(items.map((i) => [i.title, i.rrule])).toEqual(Array(3).fill(["Plan mini podcast", undefined]));
+		const placed = await run(() => result.current.peekBatch(items));
+		check((placed as { start: Date; end: Date }[][]).flat());
+		await unmount();
+	});
+	// "3 buổi" on a line already read used to cut the guessed hour in three: 30 minutes each
+	it.each([
+		["plan mini podcast trong tuần", "3 buổi", "sáng hoặc tối"],
+		["plan mini podcast tuần này", "3 buổi", "sáng hoặc tối"],
+		["plan mini podcast", "trong tuần", "3 buổi", "sáng hoặc tối"],
+		["plan mini podcast", "trong tuần 3 buổi sáng hoặc tối"],
+		["plan mini podcast 3 buổi", "tuần này", "sáng hoặc tối"],
+	])("%s, then more of the line: %s %s %s", async (...said) => {
+		const { result, run, add, unmount } = await screen();
+		await run(() => result.current.submit(said[0]));
+		for (const words of said.slice(1)) expect(await add(words)).toBe("");
+		expect(result.current.confirm!.item.title).toBe("Plan mini podcast");
+		check(result.current.confirm!.slots);
+		await unmount();
+	});
+});
