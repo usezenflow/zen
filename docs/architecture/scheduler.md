@@ -25,7 +25,7 @@ The scheduler decides *when*. It places every task in a free slot before its dea
 ## How a placement is chosen
 
 1. **Cut.** `split.ts` breaks work over two hours into even sittings, and `prep.ts` adds exam prep by format, scaled by your marks.
-2. **Window.** A replan ripples: first the neighbours in the same day, then one day, then three, and the whole plan only when needed. Then every moved piece is audited against its best slot in the next 30 days. If one lands worse than allowed, the window widens.
+2. **Window.** A replan ripples: first the neighbours in the same day, then one day, then three, and the whole plan only when needed. When a task is put by hand on one sitting of a split plan, that sitting moves and the other sittings keep their times. Then every moved piece is audited against its best slot in the next 30 days. If one lands worse than allowed, the window widens.
 3. **Score.** `place.ts` scores every cell of a 15-minute grid inside your day bounds (`bounds.ts`). Defaults hold until zen has learned your own awake window. A cell's score combines:
    - **Preference** from LinUCB (`linucb.ts`): 24 hour arms plus part-of-day arms. The context is weekend, load, deadline pressure, kind, what came right before, energy, similarity to past tasks, and weekday (`features.ts`). Evidence fades with a 14-day half-life, and hours share evidence with their neighbours through kernels on a 24-hour circle. The whole thing, step by step: [linucb.md](linucb.md), including the [24-hour kernels](linucb.md#the-24-hour-kernels).
    - **Value** (`value.ts`): aim early in the window before a deadline. Leaving a prior slot costs something, so nothing moves without a cause.

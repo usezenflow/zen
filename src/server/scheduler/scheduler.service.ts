@@ -438,6 +438,8 @@ export class SchedulerService {
     ];
     const underHeld = (r: Session) =>
       heldSpans.some(([a, b]) => startMs(r) < b && endMs(r) > a);
+    // zen: only a sitting still ahead gives way
+    const gives = (r: Session) => underHeld(r) && startMs(r) > at;
     const edit = opts.edit;
     const eff = (r: Session) =>
       edit?.id === r.id
@@ -539,12 +541,12 @@ export class SchedulerService {
         awayMs: moving ? startMs(moving) : undefined,
         // zen: a sitting edited on its own stays one block; with no room it goes late and the sheet says so.
         minSit: live.length === 1 && live[0].id === edit?.id ? grid : SIT_MIN,
-        maxSit: Math.max(generated ? grid : SIT_MAX, fit?.maxSit ?? grid),
-        // Only the edited and listed pieces are re-placed; a later tap places just the sent-away row, so its piece stays closed.
+        // zen: sittings that give way keep their length, two are never joined into one.
+        maxSit: Math.max(generated || live.some(gives) ? grid : SIT_MAX, fit?.maxSit ?? grid),
+        // zen: not one a held row landed on. Only the edited and listed pieces are re-placed; a later tap places just the sent-away row, so its piece stays closed.
         open:
           live.some(
-            (r) =>
-              r.id === edit?.id || opts.open?.includes(r.id) || underHeld(r),
+            (r) => r.id === edit?.id || opts.open?.includes(r.id),
           ) || undefined,
         ...boundsOf(
           edit && live.some((r) => r.id === edit.id)
@@ -552,7 +554,8 @@ export class SchedulerService {
             : rowBounds(live[0]),
         ),
         slots: live
-          .filter((r) => r !== moving)
+          // zen: a sitting something else was put on leaves alone; its siblings keep their times.
+          .filter((r) => r !== moving && !gives(r))
           .map((r) => ({
             startMs: startMs(r),
             durationMinutes: eff(r).minutes,
@@ -641,6 +644,19 @@ export class SchedulerService {
       const i = live?.findIndex((r) => r.id === edit?.id) ?? -1;
       if (live && c.to.length && i >= c.to.length)
         live.splice(c.to.length - 1, 0, ...live.splice(i, 1));
+    }
+    // zen: each sitting keeps the time the plan left it, and the ones that gave way take the new times, whatever day those are. Generated prep stays in stage order.
+    for (const c of res.changes) {
+      const live = rowsOf.get(c.id);
+      if (!live?.some(gives) || live[0].source !== "USER" || !c.to.length) continue;
+      const keeps = (r: Session) => !gives(r) && c.to.some((s) => s.startMs === startMs(r));
+      const stay = new Map(live.filter(keeps).map((r) => [startMs(r), r]));
+      const gave = live.filter((r) => !keeps(r));
+      const paired = c.to.map((s) => ({ s, row: stay.get(s.startMs) ?? gave.shift() }));
+      // `writesOf` pairs by index: a slot with no row makes one, a row with no slot goes.
+      c.to = [...paired.filter((p) => p.row), ...paired.filter((p) => !p.row)].map((p) => p.s);
+      rowsOf.set(c.id, [...paired.flatMap((p) => p.row ?? []), ...gave]);
+      if (c.reason === "split" && c.to.length === live.length) c.reason = "moved";
     }
     return {
       planId: randomUUID(),
