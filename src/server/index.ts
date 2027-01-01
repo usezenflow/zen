@@ -91,7 +91,7 @@ export class Server {
       ?? this.prisma.user.create({ data: { id: LOCAL_USER_ID, name: "", email: "me@zen.local", timezone: "Asia/Saigon", onboardedAt: new Date() } });
   }
 
-  /** The periodic work zenflow ran as crons: settle kept slots (learning) and the morning note. */
+  /** The periodic work zenflow ran as crons: settle kept slots, replan missed ones and the morning note. */
   async tick(now = new Date()): Promise<void> {
     await this.serial(() => this.scheduler.settleDue(now));
     await this.serial(() => this.steward.tick(now));

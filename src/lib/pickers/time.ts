@@ -1,5 +1,5 @@
 import { SLOT_MINUTES } from "@/shared";
-import { addDays, isBefore, isSameDay, startOfDay } from "date-fns";
+import { isBefore, isSameDay, startOfDay } from "date-fns";
 
 /** Longest task total: 40 h, split into sittings at create time. */
 export const DURATION_TOTAL_MAX = 2400;
@@ -42,11 +42,3 @@ export function stepMinute(minute: number, delta: number, min: number): number {
 /** `day` at `minute` past midnight, in the same wall clock. */
 
 /** The four quick days above the month grid, each strictly after today's start. */
-
-/** A deadline may fall at most this many days from today. */
-const DEADLINE_HORIZON_DAYS = 30;
-
-/** The last day a deadline can take: `DEADLINE_HORIZON_DAYS` after today. */
-export function deadlineCap(now: Date): Date {
-	return addDays(startOfDay(now), DEADLINE_HORIZON_DAYS);
-}

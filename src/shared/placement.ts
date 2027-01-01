@@ -18,7 +18,7 @@ export interface Learned {
 }
 
 /** What the student did with a proposal at `oldStartMs`. */
-export type LearnSignal = "KEPT" | "DRAG" | "DONE";
+export type LearnSignal = "DRAG" | "DONE";
 
 /** `POST /v1/update`. */
 export interface UpdateRequest {

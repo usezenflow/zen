@@ -17,6 +17,7 @@ import {
   prepJobId,
   replanJobId,
 } from "../queue/queue";
+import { MS_PER_MINUTE } from "../scheduler/time";
 import { insertFixedSession } from "../sessions/fixed-session-writer";
 import { SyncDigest, digestNotifications } from "./core/sync-digest";
 import type {
@@ -117,7 +118,7 @@ export class SessionWriterService {
     await this.softDeleteSessions(userId, source, gone, digest);
   }
 
-  /** Queue a prep plan for each future exam that has none, soonest first: a day's cap goes to the nearest. A repeat is the same job id. */
+  /** Queue a prep plan for each future exam that has none, soonest first: a run cut short has planned the nearest. A repeat is the same job id. */
   async queueExamPreps(userId: string, now: Date): Promise<void> {
     const exams = await this.prisma.session.findMany({
       where: {
@@ -141,12 +142,11 @@ export class SessionWriterService {
     await this.queueStalePreps(userId, now);
   }
 
-  /** zen: an exam moved by hand, or whose replan job was lost, still has open sittings due for its old start. They are planned again. */
+  /** zen: an exam moved by hand, or whose replan job was lost, still has open sittings due for its old start, or study of the student's own after its new one. They are planned again. */
   private async queueStalePreps(userId: string, now: Date): Promise<void> {
     const preps = await this.prisma.session.findMany({
       where: {
         userId,
-        source: "AUTO",
         deleted: false,
         detached: false,
         completedAt: null,
@@ -159,13 +159,16 @@ export class SessionWriterService {
       },
       include: { prepForSession: true },
     });
-    for (const { deadline, prepForSession: exam } of preps as (Session & {
-      prepForSession: Session;
-    })[]) {
+    for (const row of preps as (Session & { prepForSession: Session })[]) {
+      const { deadline, prepForSession: exam } = row;
       const start = exam.scheduledStartTime as Date;
+      const ends = (row.scheduledStartTime as Date).getTime() + row.durationMinutes * MS_PER_MINUTE;
+      if (row.source === "USER" && ends <= start.getTime()) continue;
       // Prep is due 12 h before the exam, or 2 h when it was planned on the last day.
       const dues = [new Date(0), start].map((at) => prepDue(start, at).getTime());
-      if (deadline && dues.includes(deadline.getTime())) continue;
+      // Up to 27.1.14 the planner saw 30 days: prep for an exam further off was put ahead of its own first day.
+      const early = !!row.notBefore && (row.scheduledStartTime as Date) < row.notBefore;
+      if (row.source === "AUTO" && !early && deadline && dues.includes(deadline.getTime())) continue;
       await this.queues.enqueueBestEffort(
         PREP_QUEUE,
         { userId, parentSessionId: exam.id, replan: true },

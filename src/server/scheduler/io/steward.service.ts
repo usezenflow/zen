@@ -6,12 +6,12 @@ import { NotificationEvent } from "../../notifications/types";
 import { runCronJob } from "@/server/observability";
 import { PrismaService } from "../../prisma/prisma.service";
 import { SchedulerService } from "../scheduler.service";
-import { isPushDue, morningCopy } from "../steward";
+import { isMorningOver, isPushDue, morningCopy } from "../steward";
 import { addDaysStr, localDateStr } from "../time";
 
 /**
- * The steward's timed pass at the student's local time: the 07:00 morning push.
- * It is safe to repeat.
+ * The steward's timed pass at the student's local time: missed sittings are
+ * planned again and the 07:00 morning push goes out. It is safe to repeat.
  */
 export class StewardService {
   private readonly logger = new Logger(StewardService.name);
@@ -26,7 +26,7 @@ export class StewardService {
     await runCronJob("steward", () => this.tick(new Date()));
   }
 
-  /** Sends the push that is due for each student with open flexible work. */
+  /** Replans what was missed and sends the push that is due, for each student with open flexible work. */
   async tick(now: Date): Promise<void> {
     const users = await this.prisma.user.findMany({
       where: {
@@ -43,7 +43,10 @@ export class StewardService {
     });
     for (const user of users) {
       try {
-        if (isPushDue(now, user.timezone)) await this.morningPush(user, now);
+        // zen: the phone may run this at any hour, and work left undone is moved by then
+        await this.scheduler.replanMissed(user, now);
+        const due = isPushDue(now, user.timezone);
+        if (due || isMorningOver(now, user.timezone)) await this.morningPush(user, now, due);
       } catch (err) {
         this.logger.warn(
           `steward pass failed for ${user.id}: ${(err as Error).message}`,
@@ -52,10 +55,11 @@ export class StewardService {
     }
   }
 
-  /** One push a day, and none on a day with nothing planned. */
+  /** One push a day, and none on a day with nothing planned or moved. Later than 07:00 (`due` false) only moved plans are worth one. */
   private async morningPush(
     user: Pick<User, "id" | "timezone" | "lang">,
     now: Date,
+    due: boolean,
   ) {
     const today = localDateStr(now, user.timezone);
     const dayStart = minutesToUtc(today, 0, user.timezone);
@@ -76,7 +80,9 @@ export class StewardService {
         scheduledStartTime: { gte: dayStart, lt: dayEnd },
       },
     });
-    if (count) await this.raise(user.id, "steward.morning", morningCopy(count));
+    const moved = await this.scheduler.movedMissed(user.id, dayStart);
+    if (moved || (due && count))
+      await this.raise(user.id, "steward.morning", morningCopy(count, moved));
   }
 
   private async raise(

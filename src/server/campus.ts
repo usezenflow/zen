@@ -233,8 +233,11 @@ export async function ask(s: Server, p: Part): Promise<void> {
   void drain(s).catch(() => {});
 }
 
-/** App open: what is older than 30 min is asked again, and what is due in its season. */
+/** App open: the clock's work, as the background run may never come; then what is older than 30 min is asked again, and what is due in its season. */
 export async function onForeground(s: Server, now = Date.now()): Promise<void> {
+  const had = await s.prisma.sessionEvent.count();
+  await s.tick(new Date(now));
+  if ((await s.prisma.sessionEvent.count()) !== had) notifySessionsMutated(); // a sitting missed on an earlier day may have moved
   await refresh(now, ["tt", "ex", "lms"], 30 * 60_000);
   await schedule(s, now);
   void drain(s).catch(() => {});
@@ -252,7 +255,7 @@ let draining: Promise<void> | undefined;
 /** One waiting retry: each drain replaces it, or every return to the app would add another. */
 let retry: ReturnType<typeof setTimeout> | undefined;
 
-/** Plans prep for every stored exam that never had any: one a killed run left, one past the daily cap, one whose job failed. */
+/** Plans prep for every stored exam that never had any: one a killed run left, one whose job failed. */
 async function prepExams(s: Server): Promise<void> {
   const size = async () => (await s.prisma.session.count()) + (await s.prisma.sessionEvent.count()); // a replan only moves rows
   const had = await size();

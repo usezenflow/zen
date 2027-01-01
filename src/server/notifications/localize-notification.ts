@@ -135,7 +135,7 @@ export function localizeNotification<
         "Open your calendar.": "Xem trên lịch",
         "Retried each morning.": "zen sẽ thử lại mỗi sáng",
         "Make time for it now.": "Nên làm ngay",
-      }[content] ?? content;
+      }[content] ?? content.replace(/^Moved (\d+) unfinished plans?\.$/, "zen đã dời $1 việc chưa xong");
   } else if (row.eventName.startsWith("sync_moved.")) {
     title = title.replace(
       /^Moved (\d+) (?:plans?) for (.+)$/,
@@ -183,7 +183,8 @@ function stewardTitle(title: string): string {
   return title
     .replace(/^(.+) is late$/, "$1 trễ hạn")
     .replace(/^(\d+) plans changed$/, "$1 việc thay đổi")
-    .replace(/^(\d+) plans? today$/, "$1 việc hôm nay");
+    .replace(/^(\d+) plans? today$/, "$1 việc hôm nay")
+    .replace(/^No plans today$/, "Hôm nay không có việc");
 }
 
 /** The source named in sync copy, in Vietnamese. */

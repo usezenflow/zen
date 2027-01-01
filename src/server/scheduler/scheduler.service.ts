@@ -17,7 +17,6 @@ import {
   type Clock,
   type IntervalMs,
   type Learned,
-  type LearnSignal,
   type Piece,
   type PlanRequest,
   type PlanResponse,
@@ -27,6 +26,7 @@ import {
   type StewardUndo,
   type TaskKind,
 } from "@/shared";
+import { inDay } from "@/steward";
 import {
   Prisma,
   SessionEventType,
@@ -36,9 +36,9 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { keptEventData, recordSessionEvent } from "../sessions/session-events";
 import { fitSize } from "../prep/sizing";
-import { FLEX_CAP_DAYS, LEAD_MINUTES, SIT_MAX, SIT_MIN } from "./constants";
+import { LEAD_MINUTES, SCAN_CAP_DAYS, SIT_MAX, SIT_MIN } from "./constants";
 import { PythonClient } from "./python.client";
-import { DAY_MS, MS_PER_MINUTE } from "./time";
+import { DAY_MS, localDateStr, localMinutesOfDay, MS_PER_MINUTE } from "./time";
 import type { Interval } from "./types";
 
 /** Calendar hold kept free on each side of fixed busy time. */
@@ -116,6 +116,8 @@ export interface PlanOptions {
   open?: string[];
   /** A row to move: its slot is blocked and its time is planned again. */
   later?: string;
+  /** zen: sittings that ended undone: each is placed again on its own. */
+  missed?: string[];
   /** A row the user placed by hand: left out of the plan, its new time blocked so flexible pieces move off it. */
   hold?: { id: string; start: Date; durationMinutes: number };
   /** A row edited to a new length, deadline and earliest start; the plan sizes it. */
@@ -252,7 +254,7 @@ export class SchedulerService {
   async loadSnapshot(
     user: Pick<User, "id" | "timezone">,
     now: Date,
-    horizonMs = ms(now) + FLEX_CAP_DAYS * DAY_MS,
+    horizonMs = ms(now) + SCAN_CAP_DAYS * DAY_MS,
   ): Promise<PlanSnapshot> {
     const at = ms(now);
     const rows = await this.prisma.session.findMany({
@@ -338,11 +340,14 @@ export class SchedulerService {
     opts: PlanOptions = {},
   ): Promise<PlanResult> {
     const at = ms(now);
-    const capMs = at + FLEX_CAP_DAYS * DAY_MS;
+    const capMs = at + SCAN_CAP_DAYS * DAY_MS;
     const hold = opts.hold;
     const movingId = opts.later ?? (opts.edit?.move ? opts.edit.id : undefined);
     const exclude = new Set([...(opts.stay ?? []), ...(hold ? [hold.id] : [])]);
     const snapshot = opts.snapshot;
+    const missed = new Set(opts.missed);
+    const asked = (r: Session) => r.id === movingId || missed.has(r.id);
+    const readAnyAge = [...missed, ...(movingId ? [movingId] : [])];
     const rows = snapshot
       ? snapshot.rows
           .filter(
@@ -350,7 +355,7 @@ export class SchedulerService {
               !r.deleted &&
               r.deadline !== null &&
               !exclude.has(r.id) &&
-              (r.id === movingId ||
+              (asked(r) ||
                 (startMs(r) >= at - 2 * DAY_MS && startMs(r) <= capMs)),
           )
           .slice(0, MAX_ROWS)
@@ -368,7 +373,7 @@ export class SchedulerService {
                   lte: iso(capMs),
                 },
               },
-              ...(movingId ? [{ id: movingId }] : []),
+              ...(readAnyAge.length ? [{ id: { in: readAnyAge } }] : []),
             ],
             id: { notIn: [...exclude] },
           },
@@ -390,8 +395,8 @@ export class SchedulerService {
     const pinned = (r: Session) =>
       frozen(r) ||
       !!r.completedAt ||
-      (endMs(r) <= at && r.id !== movingId) ||
-      r.id === movingId;
+      endMs(r) <= at ||
+      asked(r);
     const siblings = new Map<string, Session[]>();
     for (const r of rows) {
       const key = r.planGroupId ?? r.seriesId ?? r.id;
@@ -412,7 +417,7 @@ export class SchedulerService {
               .filter(ok)
               .map(startMs)[0] ?? Infinity,
         });
-        if (r.id === movingId) runs.push({ live: [r], ...near(() => true) });
+        if (asked(r)) runs.push({ live: [r], ...near(() => true) });
         if (pinned(r)) run = undefined;
         else if (run && r.planGroupId) run.live.push(r);
         else runs.push((run = { live: [r], ...near(pinned) }));
@@ -477,7 +482,7 @@ export class SchedulerService {
     for (const { live, afterMs, beforeMs } of runs) {
       const ownDeadlineMs = Math.min(...live.map((r) => ms(eff(r).deadline)));
       // An overdue row asked to move is still placed; the placer marks it late.
-      if (ownDeadlineMs < at && !live.some((r) => r.id === movingId)) {
+      if (ownDeadlineMs < at && !live.some(asked)) {
         for (const r of live) block(r);
         continue;
       }
@@ -528,9 +533,11 @@ export class SchedulerService {
       const workMinutes = guess
         ? Math.min(fit.workMinutes, floorDuration(leftMin))
         : work;
+      const kind = kindFor(live[0], parents);
       pieces.push({
         id,
-        kind: kindFor(live[0], parents),
+        // zen: revision sent later or missed is redone soon, not spread again; the learner reads both kinds alike
+        kind: kind === "EXAM_PREP" && live.some(asked) ? "STUDY" : kind,
         workMinutes,
         ...(guess && { minWorkMinutes: Math.min(SIT_MIN, workMinutes) }),
         arrivalMs: Math.min(...live.map((r) => ms(r.createdAt))),
@@ -554,8 +561,8 @@ export class SchedulerService {
             : rowBounds(live[0]),
         ),
         slots: live
-          // zen: a sitting something else was put on leaves alone; its siblings keep their times.
-          .filter((r) => r !== moving && !gives(r))
+          // zen: a sitting something else was put on, or a missed one, leaves alone; its siblings keep their times.
+          .filter((r) => r !== moving && !gives(r) && !missed.has(r.id))
           .map((r) => ({
             startMs: startMs(r),
             durationMinutes: eff(r).minutes,
@@ -566,6 +573,8 @@ export class SchedulerService {
     }
 
     const slot = SLOT_MINUTES * MS_PER_MINUTE;
+    const soonest = Math.ceil(at / slot) * slot;
+    const led = new Set<string>();
     const leadMs = Math.ceil((at + LEAD_MINUTES * MS_PER_MINUTE) / slot) * slot;
     for (const add of opts.adds ?? []) {
       const dueMs = ms(add.deadline);
@@ -577,6 +586,7 @@ export class SchedulerService {
         : nb >= at || dueMs - at < URGENT_MS
           ? 0
           : leadMs;
+      if (prefer === leadMs) led.add(add.id);
       pieces.push({
         id: add.id,
         kind: add.kind,
@@ -618,6 +628,20 @@ export class SchedulerService {
     let res: PlanResponse;
     try {
       res = await this.python.plan(req);
+      // zen: the lead gives way when it pushes a first sitting further into the night than starting now would
+      const pushed = pieces.filter((p) => {
+        const first = res.changes.find((c) => c.id === p.id)?.to[0];
+        return (
+          led.has(p.id) &&
+          !!first &&
+          nightWeight(first.startMs, first.durationMinutes, user.timezone) >
+            nightWeight(soonest, first.durationMinutes, user.timezone)
+        );
+      });
+      if (pushed.length) {
+        for (const p of pushed) delete p.preferAfterMs;
+        res = await this.python.plan(req);
+      }
     } catch (err) {
       this.logger.warn(
         `planner unavailable for ${user.id}: ${(err as Error).message}`,
@@ -995,9 +1019,8 @@ export class SchedulerService {
   }
 
   /**
-   * Teaches the placer from a move (a `Date` outcome), a kept start (none) or a
-   * completion (`"DONE"`). A failure leaves what it knew. A kept start is recorded
-   * once the arms are saved. Returns false when the placer could not be reached.
+   * Teaches the placer from a move (a `Date` outcome) or a completion (`"DONE"`).
+   * A failure leaves what it knew.
    */
   async learn(
     row: Kinded &
@@ -1007,12 +1030,9 @@ export class SchedulerService {
       >,
     user: Pick<User, "id" | "timezone">,
     oldStart: Date,
-    outcome?: Date | "DONE",
-  ): Promise<boolean> {
+    outcome: Date | "DONE",
+  ): Promise<void> {
     const newStart = outcome instanceof Date ? outcome : undefined;
-    const signal: LearnSignal = newStart
-      ? "DRAG"
-      : ((outcome as "DONE" | undefined) ?? "KEPT");
     try {
       const res = await this.python.update({
         timezone: user.timezone,
@@ -1020,19 +1040,16 @@ export class SchedulerService {
         kind: await this.kindOf(user.id, row),
         oldStartMs: ms(oldStart),
         ...(newStart && { newStartMs: ms(newStart) }),
-        signal,
+        signal: newStart ? "DRAG" : "DONE",
         arrivalMs: ms(row.createdAt),
         deadlineMs: ms(row.deadline ?? oldStart),
         learned: await this.loadLearned(user.id),
       });
       await this.saveLearned(user.id, res.learned);
-      if (signal === "KEPT") await this.recordKept(user.id, row, oldStart);
-      return true;
     } catch (err) {
       this.logger.warn(
         `learn failed for ${user.id}: ${(err as Error).message}`,
       );
-      return false;
     }
   }
 
@@ -1068,17 +1085,17 @@ export class SchedulerService {
           some: { deleted: false, proposedStartTime: { lte: now } },
         },
       },
-      select: { id: true, timezone: true },
+      select: { id: true },
     });
     for (const user of users) await this.settleKept(user, now);
   }
 
   /**
-   * A proposal whose start passed unmoved was kept. Each is claimed before it
-   * teaches, so it teaches once; a moved one is only unclaimed. Stops at the first failure.
+   * A proposal whose start passed unmoved is recorded as kept, once: each is
+   * claimed first. It teaches nothing, as a passed start says nothing was done.
    */
   private async settleKept(
-    user: Pick<User, "id" | "timezone">,
+    user: Pick<User, "id">,
     now: Date,
   ): Promise<void> {
     try {
@@ -1097,21 +1114,57 @@ export class SchedulerService {
           where: { id: row.id, proposedStartTime: proposed },
           data: { proposedStartTime: null },
         });
-        if (count !== 1 || row.scheduledStartTime?.getTime() !== ms(proposed))
-          continue;
-        if (await this.learn(row, user, proposed)) continue;
-        // Hand the claim back so a later request retries.
-        await this.prisma.session.updateMany({
-          where: { id: row.id, proposedStartTime: null },
-          data: { proposedStartTime: proposed },
-        });
-        break;
+        if (count === 1 && row.scheduledStartTime?.getTime() === ms(proposed))
+          await this.recordKept(user.id, row, proposed);
       }
     } catch (err) {
       this.logger.warn(
         `settle failed for ${user.id}: ${(err as Error).message}`,
       );
     }
+  }
+
+  /**
+   * zen: a flexible sitting that ended undone before today is planned again
+   * before its deadline. Repeats and rows the student moved today stay.
+   */
+  async replanMissed(
+    user: Pick<User, "id" | "timezone">,
+    now: Date,
+  ): Promise<void> {
+    const today = minutesToUtc(localDateStr(now, user.timezone), 0, user.timezone);
+    const rows = await this.prisma.session.findMany({
+      where: {
+        userId: user.id,
+        deleted: false,
+        type: { in: ["TASK", "ASSIGNMENT"] },
+        completedAt: null,
+        seriesId: null,
+        deadline: { gt: now },
+        scheduledStartTime: { lt: today },
+      },
+    });
+    const missed = rows
+      .filter((r) => endMs(r) <= ms(today) && !(r.lastMovedAt && r.lastMovedAt >= today))
+      .map((r) => r.id);
+    if (missed.length)
+      await this.commit(user, await this.plan(user, now, { missed }));
+  }
+
+  /** zen: how many sittings left behind on an earlier day the planner moved today. */
+  async movedMissed(userId: string, today: Date): Promise<number> {
+    const events = await this.prisma.sessionEvent.findMany({
+      where: {
+        userId,
+        eventType: SessionEventType.SYSTEM_MOVE,
+        createdAt: { gte: today },
+      },
+    });
+    const left = events.filter((e) => {
+      const old = e.oldSnapshot as { scheduledStartTime?: string } | null;
+      return !!old?.scheduledStartTime && Date.parse(old.scheduledStartTime) < ms(today);
+    });
+    return new Set(left.map((e) => e.sessionId)).size;
   }
 
   /** Fixed busy time in `[from, to)`, with no padding: the planner prefers starts that keep a gap. Flexible rows never count. */
@@ -1180,3 +1233,17 @@ const kindFor = (r: Kinded, parents: Map<string, Session["type"]>): TaskKind =>
     r.type,
     r.prepForSessionId ? parents.get(r.prepForSessionId) : undefined,
   );
+
+/** Sleep ends at 6:00; a half hour of it weighs as much as three late ones. */
+const SLEEP_END_MIN = 6 * 60;
+const SLEEP_WEIGHT = 3;
+
+/** zen: half hours of `[start, start + minutes)` outside the day's hours, those of sleep weighted. */
+function nightWeight(start: number, minutes: number, timezone: string): number {
+  let out = 0;
+  for (let t = start; t < start + minutes * MS_PER_MINUTE; t += SLOT_MINUTES * MS_PER_MINUTE) {
+    const local = localMinutesOfDay(iso(t), timezone);
+    if (!inDay([Math.floor(local / SLOT_MINUTES)])) out += local < SLEEP_END_MIN ? SLEEP_WEIGHT : 1;
+  }
+  return out;
+}

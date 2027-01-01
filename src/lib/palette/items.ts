@@ -70,8 +70,8 @@ export interface Items {
 
 /** Deadline of a task with none stated: a week out. */
 export const DEFAULT_DEADLINE_DAYS = 7;
-/** The server plans a flexible task within this many days. */
-export const MAX_DEADLINE_DAYS = 30;
+/** The server takes no deadline further out. */
+export const MAX_DEADLINE_DAYS = 120;
 const lastMinuteOf = (now: Date, days: number): Date => new Date(new Date(now.getTime() + (days - 1) * 86_400_000).setHours(23, 59, 0, 0));
 /** 23:59 on the last whole day of the default week. */
 export const defaultDeadline = (now: Date): Date => lastMinuteOf(now, DEFAULT_DEADLINE_DAYS);
@@ -98,8 +98,8 @@ export function buildItems(lines: Line[], now: Date, median: (title: string) => 
 		const guessed = line.minutes != null && !!line.minutesInferred;
 		const usual = line.minutes == null ? median(line.title) : undefined;
 		let minutes = roundDuration(line.minutes ?? usual ?? DEFAULT_MINUTES[type]);
-		// A guessed length gives way to the time said: it ends by the stated deadline.
-		if (guessed && line.deadline && !line.start) {
+		// A guessed length gives way to the time said. A repeat's is today's window only, and the server sizes each day.
+		if (guessed && line.deadline && !line.start && !line.rrule) {
 			// An urgent line starts at now, down to 5 minutes; otherwise from the next slot, in whole slots (at least one).
 			if (line.deadline.getTime() - now.getTime() < URGENT_MS) {
 				minutes = Math.min(minutes, floorDuration((line.deadline.getTime() - now.getTime()) / 60_000));
@@ -130,7 +130,7 @@ export function buildItems(lines: Line[], now: Date, median: (title: string) => 
 			} as BulkCreateItem);
 			continue;
 		}
-		// Never past the 30-day planning horizon: a too-far deadline becomes the cap, at 23:59 of its last whole day.
+		// A deadline past the cap becomes the cap, at 23:59 of its last whole day.
 		const cap = lastMinuteOf(now, MAX_DEADLINE_DAYS).getTime();
 		const deadline = new Date(Math.min((line.deadline ?? prep?.startsAt ?? defaultDeadline(now)).getTime(), cap));
 		// Only a stated not-before goes out: the server adds its own lead.
@@ -159,7 +159,7 @@ export function buildItems(lines: Line[], now: Date, median: (title: string) => 
 			continue;
 		}
 		// Due in under 30 minutes: it starts at now, for the minutes left.
-		if (deadline.getTime() - now.getTime() < 30 * 60_000) {
+		if (deadline.getTime() - now.getTime() < 30 * 60_000 && !line.rrule) {
 			const left = floorDuration((deadline.getTime() - now.getTime()) / 60_000);
 			items.push({ ...base, durationMinutes: Math.min(minutes, left), ...sitting(Math.min(minutes, left)) } as BulkCreateItem);
 		} else {
