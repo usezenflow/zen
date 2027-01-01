@@ -80,8 +80,8 @@ Understanding gets more personal with use. Whenever you fix a task by hand, `app
 | You fix… | zen learns | How |
 | --- | --- | --- |
 | a word in a title ("CTDL" → "Cấu trúc dữ liệu") | a word rule, applied to future titles | `lex` rules count good and bad uses; a rule is active once `good − 2·bad ≥ 2`. Undoing a reader repair adds it to `rejected`, so it stops being made |
-| the length | your real minutes for alike tasks | ridge regression on `log(your minutes / the class's default)` over 14 title features, plus the weighted median of alike samples |
-| the deadline | your usual lead time | the same, on days from creation to due; `dueGate` learns whether you set one at all |
+| the length | how far your lengths run from zen's guess, per class of work | `lengthMults` in [`reader.ts`](../../src/server/reader.ts) works it out from your tasks at each read and stores nothing. The newest 200 that count are those whose length you said or changed, or that you finished. A guess left alone does not count |
+| the deadline | your usual lead time | ridge regression on days from creation to due over 14 title features, plus the weighted median of alike samples; `dueGate` learns whether you set one at all |
 | the place | your places for alike tasks | one small ridge arm per place label |
 | the kind | the kind of alike tasks | the most common kind among similar samples |
 
@@ -124,7 +124,7 @@ How it is tested and trained: [eval.md](eval.md).
 
 ## Tasks that prepare for an event
 
-"Chuẩn bị cho họp nhóm", "ôn thi CSDL" and "làm slide trước buổi họp" name an event already in the calendar. `src/server/prep/named.ts` looks for it among the next 30 days: exams, classes, busy blocks, assignments and other tasks, the nearest first. The task is linked to it (`prepForSessionId`), its deadline is the event's start, and the screens show the event's name with the deadline. A time said for the work itself stays: "tối nay chuẩn bị cho họp nhóm" is done tonight. "Ôn" alone looks only at exams. When a student moves the event, open tasks due at its old start take the new one. No match leaves the task as it was read.
+"Chuẩn bị cho họp nhóm", "ôn thi CSDL" and "làm slide trước buổi họp" name an event already in the calendar. `src/server/prep/named.ts` looks for it among the next 120 days: exams, classes, busy blocks, assignments and other tasks, the nearest first. The task is linked to it (`prepForSessionId`), its deadline is the event's start, and the screens show the event's name with the deadline. A time said for the work itself stays: "tối nay chuẩn bị cho họp nhóm" is done tonight. "Ôn" alone looks only at exams. When a student moves the event, open tasks due at its old start take the new one, and study left after an exam that came earlier is planned again before it. No match leaves the task as it was read.
 
 ## Changes said in the same line
 

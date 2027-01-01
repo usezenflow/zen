@@ -16,7 +16,7 @@ Calendar connectors bring in fixed commitments. The first one is the Đà Lạt 
 
 ## Product Purpose
 
-zen turns loose intentions into a day that actually happens. You say or type what you need to do. zen reads it, places it in a free slot, and learns from what you keep, move, edit and finish, so the next placement fits better. Success means you capture without thinking, trust where zen put things, and finish more of them.
+zen turns loose intentions into a day that actually happens. You say or type what you need to do. zen reads it, places it in a free slot, and learns from what you move, edit and finish, so the next placement fits better. Success means you capture without thinking, trust where zen put things, and finish more of them.
 
 ## Positioning
 

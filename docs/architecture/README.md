@@ -18,7 +18,7 @@ Each level answers a different question:
 | [Understanding](nlu.md) | reader stages, learning | the reader, and how it learns from you |
 | [Apply](apply.md) | below | the transaction |
 | [Scheduler](scheduler.md) | placement and learning | the planner |
-| [LinUCB](linucb.md) | the learning loop, the 24-hour kernels | inference and update |
+| [LinUCB](linucb.md) | the 31 numbers, the score, the learning | inference and update |
 | [Store](store.md) | below | SQLite access |
 | [Data (ERD)](data.md) | tables and JSON documents | |
 | [Calendar sync](sync.md) | the DLU connector | jobs, client, parsers |

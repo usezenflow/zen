@@ -15,7 +15,7 @@ The calm planner that plans for you, learns how you work, and keeps it all on yo
 
 Your to-do list doesn't need another grid to fill in. It needs someone to look at your week and say *"this fits at 9 tonight."*
 
-Hold one button and say it the way you'd tell a friend: *"ôn thi giải tích 2 tiếng trước thứ sáu"*, *"gọi mẹ tối nay"*, *"pay the electricity bill by Friday"*. zen understands it, finds the right free slot, and fits it around everything else. Then it watches what you keep, move and finish, so tomorrow's plan fits you better than today's.
+Hold one button and say it the way you'd tell a friend: *"ôn thi giải tích 2 tiếng trước thứ sáu"*, *"gọi mẹ tối nay"*, *"pay the electricity bill by Friday"*. zen understands it, finds the right free slot, and fits it around everything else. Then it watches what you move and finish, so tomorrow's plan fits you better than today's.
 
 No account. No sign-up. No cloud brain reading your life.
 

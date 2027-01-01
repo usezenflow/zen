@@ -2,64 +2,54 @@
 
 [← Architecture](README.md)
 
-The scheduler decides *when*. It places every task in a free slot before its deadline, moves only what a change forces it to, and learns from every outcome which hours suit you. It lives in `src/planner`, is pure TypeScript, and is entered through `plan()` and `learn()` in `policy.ts`.
+The scheduler decides *when*. It places flexible work (tasks and assignments with a deadline) on a 30 minute grid around fixed time, and learns from what you do which hours suit you. [`src/steward`](../../src/steward/index.ts) is the pure planner, with two entry points, `plan()` and `learn()`. [`SchedulerService`](../../src/server/scheduler/scheduler.service.ts) loads rows for it and saves its answer.
 
-![Scheduler](scheduler.svg)
+## What goes in
 
-| # | From → to | What flows |
-| --- | --- | --- |
-| 1 | Apply → Policy | `plan()` on a new, edited or freed task, and `learn()` on done, moved, missed |
-| 2 | Policy → Sittings and prep | Long work cut into sittings of whole half hours. Exams get prep sized by format |
-| 3 | Policy → Placement | Pieces to place, with the replan window: the ripple's days, or the whole plan |
-| 4 | Placement → Value and zen rules | Each candidate slot's deadline aim, move cost and rule weights |
-| 5 | Placement → Features | The context vector for each candidate hour |
-| 6 | Features → LinUCB | Scores per hour arm, with an exploration bonus |
-| 7 | Policy → Habits | Real effort and slip of similar past titles |
-| 8 | Policy → LinUCB | `learn()`: the outcome updates the arm that was chosen |
-| 9 | LinUCB → Model | Arms and priors, saved as plain JSON in the store |
-| 10 | Placement → Reasons | Why this day, this part of the day, this length |
-| 11 | Model → Insights | Weights and outcomes turned into findings |
-| 12 | Insights → Screens | Mặt hồ: your best hours, what zen learned |
-| 13 | Reasons → Screens | The line zen says after placing something |
+The planner takes **pieces** and **fixed time**. A piece is one task, or the open sittings of a split plan or exam prep: minutes of work, a deadline, and optionally an earliest start, times of day and days. Fixed time is what has no deadline, such as lectures, exams and events. A deadline more than 120 days away counts as day 120, and an exam that far off gets its prep once it is nearer. A repeating task fills the next 30 days.
 
-## How a placement is chosen
+A new task with no stated start prefers to start an hour from now. That lead is dropped when the task is due within 3 hours, or when keeping it would put the first sitting further into the night than starting now.
 
-1. **Cut.** `split.ts` breaks work over two hours into even sittings, and `prep.ts` adds exam prep by format, scaled by your marks.
-2. **Window.** A replan ripples: first the neighbours in the same day, then one day, then three, and the whole plan only when needed. When a task is put by hand on one sitting of a split plan, that sitting moves and the other sittings keep their times. Then every moved piece is audited against its best slot in the next 30 days. If one lands worse than allowed, the window widens.
-3. **Score.** `place.ts` scores every cell of a 15-minute grid inside your day bounds (`bounds.ts`). Defaults hold until zen has learned your own awake window. A cell's score combines:
-   - **Preference** from LinUCB (`linucb.ts`): 24 hour arms plus part-of-day arms. The context is weekend, load, deadline pressure, kind, what came right before, energy, similarity to past tasks, and weekday (`features.ts`). Evidence fades with a 14-day half-life, and hours share evidence with their neighbours through kernels on a 24-hour circle. The whole thing, step by step: [linucb.md](linucb.md), including the [24-hour kernels](linucb.md#the-24-hour-kernels).
-   - **Value** (`value.ts`): aim early in the window before a deadline. Leaving a prior slot costs something, so nothing moves without a cause.
-   - **Day before night** ([plan.ts](../../src/steward/plan.ts)): work goes in waking hours first, in sittings of an hour or more. The night is used only when nothing else fits before the deadline, or once you have done or moved tasks there.
-   - **Zen rules** (`zen.ts`): rest, early, night, balance. Each weighs zero until your own history shows that breaking it lowers completion. You can also make one strict.
-4. **Explain.** `explain.ts` picks the strongest reason for the day, the part and the length. `grounded.ts` lets a reason be said only while the fact it states is still true.
+## How a piece is placed
 
-## How it learns
+Pieces are taken by earliest deadline, those with stated hours first. For each, [`plan()`](../../src/steward/plan.ts) tries these in turn:
 
-- `learn()` turns each outcome (done, moved away from, missed) into a reward for the arm that was used, and updates that arm.
-- `habits.ts` uses the title embedding to find similar past tasks: how long they really took, how often they slipped.
-- `model.ts` keeps rest after classes (a median of your own samples) and guesses from drags ("việc học để chiều") that you can confirm as a rule.
-- `insights.ts`, `mine.ts` and `atlas.ts` turn all of this into findings with error bars. A contrast is said only once both sides have enough outcomes.
+1. Free waking time, in sittings of an hour or more.
+2. A shorter total, when the length was a guess.
+3. Making room by moving work that is due later.
+4. Shorter sittings.
+5. Any hour: free time, a start right now when the deadline is under 3 hours away, moving other work, then wider stated hours.
+6. Past the deadline, marked late. A task is never refused.
 
-## Proving it before it ships
+Sittings are 30 minutes to 2 hours, and up to 4 for exam or assignment prep when the days are short. A plan takes at most 3 a day while the deadline leaves room to spread them. A start that keeps 15 minutes clear of fixed time wins over one that touches it.
 
-`sim.ts` and the persona bench run synthetic users against the real `plan()` and `learn()`. See [eval.md](eval.md). In the original 30-day simulation the full model kept 0.58 of placements, against 0.43 for hour-only LinUCB and 0.27 for greedy ([ADR-0001](../adr/0001-local-first.md)). These are simulated, not field results.
+## How a start is scored
+
+Among the starts that qualify, the score in [`score.ts`](../../src/steward/score.ts) is:
+
+- the learned value of its hours ([linucb.md](linucb.md)),
+- minus a cost for waiting, which grows with the logarithm of the days waited,
+- minus a cost for a busy day, which rises steeply as the day fills,
+- minus a small cost for each sitting of the same plan already on that day.
+
+Revision for an exam is spread instead: its sittings take turns across the window, the last one aimed at the day before the exam, though a revision sitting you send later or miss is redone soon.
+
+All of these are preferences. No hour is closed: work goes at night when nothing else fits before the deadline, or once you have finished or dragged tasks there.
+
+## Missed work
+
+A flexible sitting that ended unfinished is planned again before its deadline the next day, the first time the app opens or runs in the background ([`replanMissed`](../../src/server/scheduler/scheduler.service.ts)). The other sittings of its plan stay, though work due later may shift to make room. A repeat's missed day, a task past its deadline and a task you moved by hand that day stay put. The morning notice says how many were moved, or the first run after it when the phone was not woken at 07:00 ([`steward.service.ts`](../../src/server/scheduler/io/steward.service.ts)).
+
+## What it learns from
+
+Finishing a task and dragging it to another time teach the planner. A start time that passes teaches nothing; it is recorded as kept for the anonymous [stats](analytics.md).
 
 ## Code
 
-![Scheduler in code](code-scheduler.svg)
-
-| # | Open | Look for |
-| --- | --- | --- |
-| 1 | [apply.ts:548](../../src/lib/apply.ts#L548) `transactRun` → `runPlan` | who asks for a plan, and with what window |
-| 2 | [policy.ts:67](../../src/planner/policy.ts#L67) `plan`, [policy.ts:162](../../src/planner/policy.ts#L162) `planOnce` | start here. [split.ts:2](../../src/planner/split.ts#L2) `split`, [prep.ts:46](../../src/planner/prep.ts#L46) `preps` cut the work |
-| 3 | [policy.ts:319](../../src/planner/policy.ts#L319) `posteriorOf`, [policy.ts:389](../../src/planner/policy.ts#L389) the explorer, [policy.ts:412](../../src/planner/policy.ts#L412) `primeBatch`, [policy.ts:425](../../src/planner/policy.ts#L425) `linAll` | the scoring setup |
-| 4 | [habits.ts:116](../../src/planner/habits.ts#L116) `neighbors`, [habits.ts:39](../../src/planner/habits.ts#L39) `effort`, [habits.ts:25](../../src/planner/habits.ts#L25) `peakHour` | your history |
-| 5 | [features.ts:50](../../src/planner/features.ts#L50) `features` | the 31 numbers ([linucb.md](linucb.md)) |
-| 6 | [linucb.ts](../../src/planner/linucb.ts) | beliefs and scores ([linucb.md](linucb.md)) |
-| 7 | [policy.ts:454](../../src/planner/policy.ts#L454) → [place.ts:117](../../src/planner/place.ts#L117) `solve`, [place.ts:79](../../src/planner/place.ts#L79) `cells`, [place.ts:106](../../src/planner/place.ts#L106) `awake` | the solver |
-| 8 | [value.ts:102](../../src/planner/value.ts#L102) `startValue`, [value.ts:58](../../src/planner/value.ts#L58) `moveCost`, [zen.ts:21](../../src/planner/zen.ts#L21) `zenWeights` | the other scores |
-| 9 | [policy.ts:552](../../src/planner/policy.ts#L552) `whyOf` → [explain.ts:34](../../src/planner/explain.ts#L34) | reasons, kept honest by `grounded.ts` |
-| 10 | [model.ts:37](../../src/planner/model.ts#L37) `newModel`, [model.ts:73](../../src/planner/model.ts#L73) `migrateModel` | the saved state |
-| 11 | [insights.ts:44](../../src/planner/insights.ts#L44) `insights` | what Mặt hồ shows |
-
-Learning side: [policy.ts:781](../../src/planner/policy.ts#L781) `learn`, covered step by step in [linucb.md](linucb.md).
+| Open | Look for |
+| --- | --- |
+| [`scheduler.service.ts`](../../src/server/scheduler/scheduler.service.ts) | `plan`, `commit`, `undo`, `learn`, `replanMissed` |
+| [`plan.ts`](../../src/steward/plan.ts) | `plan`, the order above |
+| [`score.ts`](../../src/steward/score.ts) | `slotScores`, `waitPenalty` |
+| [`linucb.ts`](../../src/steward/linucb.ts), [`learn.ts`](../../src/steward/learn.ts) | the model and its update |
+| [`plan.test.ts`](../../src/steward/plan.test.ts) | behaviour, and 390 recorded plans |
