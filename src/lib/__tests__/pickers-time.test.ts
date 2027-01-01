@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAY_END, deadlineCap, earliestMinute, isDayDisabled, stepMinute } from "@/lib/pickers/time";
+import { DAY_END, earliestMinute, isDayDisabled, stepMinute } from "@/lib/pickers/time";
 
 // Tuesday 3 Nov 2026, 14:07 local.
 const NOW = new Date(2026, 10, 3, 14, 7);
@@ -29,11 +29,5 @@ describe("date and time", () => {
 	it("snaps a minute to the grid and keeps it above the floor", () => {
 		expect(stepMinute(847, 0, 0)).toBe(840);
 		expect(stepMinute(600, 0, 855)).toBe(855);
-	});
-});
-
-describe("deadline cap", () => {
-	it("caps a deadline at 30 days from today's start", () => {
-		expect(deadlineCap(NOW)).toEqual(new Date(2026, 11, 3));
 	});
 });

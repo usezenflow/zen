@@ -27,12 +27,13 @@ describe("buildItems deadline", () => {
 	});
 	it.each([
 		["29 days out", 29, 29],
-		["exactly 30 days out", 30, 30],
-		["31 days out", 31, 30], // capped
+		["60 days out", 60, 60],
+		["exactly 120 days out", 120, 120],
+		["121 days out", 121, 120], // capped
 	])("a deadline %s keeps %d days", (_, days, want) => {
 		const r = buildItems([{ title: "Đồ án", deadline: new Date(now.getTime() + days * day), minutes: 60 }], now)!;
-		const cap = new Date(now.getTime() + 29 * day).setHours(23, 59, 0, 0);
-		expect(deadlineOf(r.items[0])).toBe(want === 30 ? cap : now.getTime() + want * day);
+		const cap = new Date(now.getTime() + 119 * day).setHours(23, 59, 0, 0);
+		expect(deadlineOf(r.items[0])).toBe(want === 120 ? cap : now.getTime() + want * day);
 	});
 	it("a bare title is a task due at the default deadline", () => {
 		expect(buildItems([{ title: "Toán" }], now)!.items[0]).toMatchObject({ type: "TASK", title: "Toán" });

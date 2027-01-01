@@ -1,5 +1,6 @@
 // One sitting of the add screen's preview, edited in its sheet, over the real reader and server.
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react-native";
+import { isToday } from "date-fns";
 import { createSession } from "@/api/tasks";
 import { SittingSheet } from "@/components/capture/sitting-sheet";
 import { type CaptureSubmit, type Slot, useCaptureSubmit } from "@/hooks/use-capture-submit";
@@ -44,9 +45,10 @@ async function edited(text: string, line: string | ((slots: Slot[]) => string), 
 	const after = onPreview.mock.lastCall?.[0] as Slot[] | undefined;
 	const follows = !!screen.queryByText(/other sessions? follow|buổi khác dời theo/);
 	const same = !!screen.queryByText(/Nothing changes|Không có gì thay đổi/);
+	const full = !!screen.queryByText(/That time doesn't fit|Không xếp được giờ này/);
 	await view.unmount();
 	await hook.unmount();
-	return { slots, after, follows, same };
+	return { slots, after, follows, same, full };
 }
 
 const lengths = (list: Slot[]) => list.map((s) => (+s.end - +s.start) / 60_000).sort();
@@ -69,10 +71,10 @@ const starts = (list: Slot[]) => list.map((s) => +s.start).sort();
 
 describe.each([0, 1, 2])("an edit of sitting %i of three", (index) => {
 	it.each(["8am", "8h sáng", "20h", "buổi tối", "45 phút"])("%s leaves the other two where they are", async (line) => {
-		const { slots, after, same } = await edited("plan mini podcast 3 buổi trước cn", line, index);
+		const { slots, after, same, full } = await edited("plan mini podcast 3 buổi trước cn", line, index);
 		expect(slots).toHaveLength(3);
-		// no new list only when the sitting is already there
-		if (!after) return expect(same).toBe(true);
+		// no new list only when the sitting is already there, or is today's and that hour is over
+		if (!after) return expect([same, full]).toEqual(line.startsWith("8") && isToday(slots[index].start) ? [false, true] : [true, false]);
 		expect(starts(after)).toEqual(expect.arrayContaining(starts(slots.filter((_, i) => i !== index))));
 		expect(after).toHaveLength(3);
 	});
