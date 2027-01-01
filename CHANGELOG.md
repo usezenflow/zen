@@ -1,5 +1,15 @@
 # zen
 
+## 27.1.14
+
+### Patch Changes
+
+- Ghi số buổi trong tuần này thì app xếp đúng từng ấy buổi, rải đều các ngày còn lại, không lặp sang tuần sau
+- Không nói mỗi buổi bao lâu thì thường là 90 phút, không còn bị cắt thành 30 phút
+- App xếp việc vào ban ngày trước. Chỉ xếp đêm khi sát hạn mà hết chỗ, hoặc khi bạn hay làm giờ đó
+- Chạm vào một buổi rồi đổi giờ thì chỉ buổi đó dời, các buổi khác giữ nguyên
+- Việc lớn làm mỗi ngày thì mỗi ngày một buổi, không còn dồn hết vào một ngày
+
 ## 27.1.13
 
 ### Patch Changes
