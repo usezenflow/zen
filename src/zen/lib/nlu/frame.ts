@@ -29,6 +29,8 @@ export interface Frame {
   hard: boolean;
   /** A lab or practical: a homework that takes a long sitting (LAB size). */
   lab?: boolean;
+  /** "bài tập lớn": a homework the size of a course project. */
+  big?: boolean;
 }
 
 type Stake = NonNullable<Frame["stakes"]>;
@@ -171,6 +173,25 @@ const DOMAIN: Record<TaskClass, Domain> = {
   invest_research: "finance", finance_paper: "finance",
 };
 
+/** "bài tập lớn" is a course project, not one night's homework. Folded. */
+export const BIG_HOMEWORK = /\b(?:bai tap lon|bt lon|btl)\b/;
+
+// A noun alone does not make work big: a light verb on it, a paper handed in or a thing looked at is an errand.
+const LIGHT = "gui|in(?! the | a )|mua|dang ky|xem|doc|lay|nhan|hoi(?! dong| thao| nghi)|tai(?! truong| lop| nha)|photo|kiem tra";
+const HEAVY_NOUN = "do an|luan van|khoa luan|tieu luan|bao cao|chuyen de|bao ve|kiem tra|btl|bai tap lon";
+const LIGHT_ON_HEAVY = new RegExp(`\\b(?:${LIGHT})\\b(?: \\w+){0,3}? (?:${HEAVY_NOUN})\\b`);
+const MAKING = /\b(?:lam|viet|hoan thanh|on|chuan bi|soan|sua|chinh|hoc(?! phi)|code)\b/;
+const PAPER_IN = /\bnop (?:lai )?(?:(?:cai|to|ban|le|tien) )?(?:don(?! dep)|giay|anh(?! van)|ho so|phi|to khai)\b/;
+const LOOK_AT = /(?<!\b(?:bai|thi) )\b(?:kiem tra|ktra|bao ve) (?:lai|diem(?! giua| cuoi)|xe|mail|email|tin nhan|lich(?! su)|so du|tai khoan|hop thu|do(?! an| hoa)|may(?! hoc)|phong|bep|hanh ly|suc khoe|moi truong)\b/;
+/** Words of a school test. "kiểm tra" opening a title with none of them looks something over: a test with a day is read as an exam. */
+const TEST_WORD = "giua|cuoi|gk|ck|hk|hoc k[yi]|dinh k[yi]|tiet|phut|mieng|chuong|bai|mon|trac nghiem|tu luan|dau vao|nang luc|trinh do";
+const CHECK = new RegExp(`^(?:di |ra |nho |can |phai )?(?:kiem tra|ktra)\\b(?!.*\\b(?:${TEST_WORD})\\b)`);
+/** Classes that stand for long work: an errand never takes one. */
+const LONG_WORK = new Set<TaskClass>(["thesis", "essay", "project", "write_doc", "report", "exam_review", "homework", "presentation", "appointment", "interview", "research", "apply_job"]);
+
+/** "gửi đồ án", "nộp đơn", "kiểm tra xe": an errand about the work, not the work. Folded text. */
+export const isErrandOnWork = (f: string): boolean => PAPER_IN.test(f) || LOOK_AT.test(f) || CHECK.test(f) || (LIGHT_ON_HEAVY.test(f) && !MAKING.test(f));
+
 /** Words of the patterns above: a token of these is never fuzzed, so "khai" stays "khai" and not "khoa". */
 const KNOWN = new Set(
   [...CLASSES.map(([, re]) => re), ...STAKES.map(([re]) => re), GROUP, HARD].flatMap((re) => re.source.match(/[a-z]+/g) ?? []),
@@ -239,7 +260,9 @@ function frameText(title: string): Frame {
   // a word typed with its marks that is a Vietnamese syllable, or an English word, is never a typo: "chắc" is not "chạy"
   const kept = new Set(raw.split(/\s+/).map((w) => w.replace(/[.;:!?()"“”',&+]/g, "")).filter((w) => w && ((isSyllable(w) && fold(w).text !== w.toLowerCase()) || EN_WORDS.has(w.toLowerCase()))).map((w) => fold(w).text));
   const fz = toks.map((t) => (kept.has(t) ? t : fuzz(t)));
+  const errand = isErrandOnWork(str);
   for (const [c, re] of CLASSES) {
+    if (errand && LONG_WORK.has(c)) continue;
     const sp = spanOf(fz, re);
     if (!sp) continue;
     cls = c;
@@ -249,7 +272,7 @@ function frameText(title: string): Frame {
   }
   // "đọc sách" is a habit; "đọc 3 chương" or "đọc giáo trình" is a read.
   // a habit reads a book or paper ("đọc sách", "đọc báo"); "đọc lá thư" is one reading, not a habit
-  if (cls === "read" && !(qty && READ_UNITS.has(qty.unit)) && !/\b(?:tai lieu|giao trinh|bai bao)\b/.test(str) && /\b(?:sach|truyen|bao|tieu thuyet|tap chi)\b/.test(str)) cls = "habit_read";
+  if (cls === "read" && !(qty && READ_UNITS.has(qty.unit)) && !/\b(?:tai lieu|giao trinh|bai bao)\b/.test(str) && /\b(?:sach|truyen|bao(?! cao)|tieu thuyet|tap chi)\b/.test(str)) cls = "habit_read";
   if (!cls) {
     const gv = spanOf(fz, /\b(?:hoc|lam)\b/);
     if (gv) {
@@ -260,16 +283,17 @@ function frameText(title: string): Frame {
     else if (qty?.unit === "bai") cls = "homework";
   }
   // Words the rules don't know ("deploy kubernetes", "nộp thuế TNCN", a typo'd keyword): the on-device classifier, only when sure.
-  if (!cls) cls = classify(title).cls;
+  if (!cls && !errand) cls = classify(title).cls;
 
   const lab = /\b(?:lab|thuc hanh)\b/.test(str) || undefined;
+  const big = BIG_HOMEWORK.test(str) || undefined;
   if (lab) removeAll(toks, /\b(?:lab|thuc hanh)\b/);
   for (const [re] of STAKES) removeAll(toks, re);
   removeAll(toks, GROUP);
   removeAll(toks, HARD);
 
   const objects = toks.join(" ").split("|").map((s) => s.trim()).filter(Boolean);
-  return { verb, objects, qty, domain: cls && DOMAIN[cls], cls, stakes, group, hard, ...(lab ? { lab } : {}) };
+  return { verb, objects, qty, domain: cls && DOMAIN[cls], cls, stakes, group, hard, ...(lab ? { lab } : {}), ...(big ? { big } : {}) };
 }
 
 /** Reads a task title (and optional note context for open fields) into its frame. Objects keep the title's own words. */
@@ -279,6 +303,7 @@ export function frameOf(title: string, note?: string | null): Frame {
   const fn = frameText(note.replace(/<[^>]+>/g, " ").slice(0, 400));
   const cls = f.cls ?? fn.cls;
   const lab = f.lab || fn.lab || undefined;
+  const big = f.big || fn.big || undefined;
   const qty = f.qty ?? (!f.cls || f.cls === fn.cls ? fn.qty : undefined);
   return {
     ...f,
@@ -289,5 +314,6 @@ export function frameOf(title: string, note?: string | null): Frame {
     hard: f.hard || fn.hard,
     ...(qty ? { qty } : {}),
     ...(lab ? { lab } : {}),
+    ...(big ? { big } : {}),
   };
 }

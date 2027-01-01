@@ -66,6 +66,9 @@ const namesDay = (it: ReaderItem, now: number) => {
   return due - start < 13;
 };
 
+/** Words that make a dateless or spanned practice a repeat: a rate, "mỗi ngày", "hàng ngày", a daily routine. Folded, so "moi" needs its unit: "mới" folds alike. */
+const REPEAT_SAID = /(?<![a-z])(?:moi (?:\d+ )?(?:ngay|sang|trua|chieu|toi|dem|buoi|hom|gio|tuan|thang|thu|t[2-7]|cn|chu nhat|cuoi tuan)|hang (?:ngay|sang|toi|tuan|thang)|(?:mot|1) (?:ngay|tuan|thang)(?! (?:nay|toi|sau|truoc|nua))|truoc khi ngu|sau khi (?:thuc|ngu) day|daily|weekly|every)(?![a-z])|\/ ?(?:ngay|tuan|thang)(?![a-z])/;
+
 /** "code b-tree và lsm": one item per object, each "Code …" with the verb as typed. Undefined when the title does not start with its verb. */
 function objectItems(it: ReaderItem, o: SizeOpts): ReaderItem[] | undefined {
   const f = frameOf(it.title);
@@ -106,7 +109,9 @@ function sizeOne(it: ReaderItem, o: SizeOpts): ReaderItem {
   // the length before the learned multiplier: what a done task is measured against
   const plain = mult === undefined ? size.total : sizeOf(f, ctx).total;
   if (size.shape === "practice") {
-    if (!it.rrule && !namesDay(it, now)) {
+    // a repeat is said by the words or by a span to fill; a count is exactly that many sessions (sittings)
+    const count = countOf(it);
+    if (!it.rrule && !namesDay(it, now) && (REPEAT_SAID.test(fold(it.evidence).text) || (!count && it.deadline))) {
       it.rrule = size.rrule;
       mark(it, "rrule");
       // a repeat's span end is its UNTIL, never a day-end deadline of its own

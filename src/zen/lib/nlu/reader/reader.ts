@@ -549,7 +549,7 @@ function readLine(raw: string, opts: ReadOpts): ReaderResult {
   // a said length keeps the 15 minute grid ("45p"); a guessed one rounds to 30, at least 30
   const roundItem = (it: ReaderItem) => {
     if (it.durationMinutes !== undefined)
-      it.durationMinutes = !it.inferred.includes("durationMinutes") ? saidMin(it.durationMinutes) : isMicro(it.cls) ? it.durationMinutes : lengthMin(it.durationMinutes);
+      it.durationMinutes = !it.inferred.includes("durationMinutes") ? saidMin(it.durationMinutes) : isMicro(it.cls) || (it.sized && it.durationMinutes < 30) ? it.durationMinutes : lengthMin(it.durationMinutes);
   };
   for (const it of items) roundItem(it);
 

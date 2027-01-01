@@ -362,7 +362,7 @@ const RULES: Rule[] = [
   // "bài 3", "lab 1-2"; never the day of a date ("bài 20/11")
   [
     "mask",
-    /\b(?:buoi thu|lab|bai|buoi|tuan|lan|cau|muc|trang|slide|doi|nhom)\s*\d+(?![-/]\d{1,2}[-/]\d)(?:\s*-\s*\d+)?(?!\s+(?:lan|tuan|buoi)(?![a-z]))(?!\s+(?:ngay|tuan)\s+(?:nua|toi|sau)(?![a-z])|\s*thang\s*\d)(?![\d/.]*\d)(?![/.]\d)(?!\s*(?:[hg](?![a-z])|gio|tieng|phut|p(?![a-z])|a\.?m(?![a-z])|p\.?m(?![a-z])|:\d))(?!-\s*\d{1,2}\s*(?:h|g|gio)(?![a-z]))/g,
+    /\b(?:(?<!(?:\d|hai|ba|bon) )buoi thu|lab|bai|buoi|tuan|lan|cau|muc|trang|slide|doi|nhom)\s*\d+(?![-/]\d{1,2}[-/]\d)(?:\s*-\s*\d+)?(?!\s+(?:lan|tuan|buoi)(?![a-z]))(?!\s+(?:ngay|tuan)\s+(?:nua|toi|sau)(?![a-z])|\s*thang\s*\d)(?![\d/.]*\d)(?![/.]\d)(?!\s*(?:[hg](?![a-z])|gio|tieng|phut|p(?![a-z])|a\.?m(?![a-z])|p\.?m(?![a-z])|:\d))(?!-\s*\d{1,2}\s*(?:h|g|gio)(?![a-z]))/g,
     (m) => {
       // "họp nhóm 20-11", "cà phê với Lan 5-12": a day and month, not groups 20 to 11. A count runs upward ("bài 1-3"),
       // and people, teams and groups are not counted in runs

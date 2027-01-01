@@ -1,5 +1,5 @@
 // Minutes, sittings, due and recurrence of one task: what each class of work costs, scaled by its frame.
-import { frameOf, type Frame, type Shape, type TaskClass, type Unit } from "./frame";
+import { BIG_HOMEWORK, frameOf, isErrandOnWork, type Frame, type Shape, type TaskClass, type Unit } from "./frame";
 import { fold } from "./reader/fold";
 import { classifyWorkload, detectArtifacts, type ReaderItemType, type WorkloadCategory } from "./shared";
 
@@ -101,6 +101,11 @@ export const T: Record<TaskClass, Row> = {
   finance_paper: { shape: "project", base: 120, per: 60, days: 7 },
 };
 
+const BIG_HOMEWORK_MIN = 600;
+/** A test that is no midterm or final ("kiểm tra chương 3"): an evening of revision, as `exam_review` has for a quiz. */
+const SMALL_TEST = /^(?:kiem tra|ktra)\b(?!.*\b(?:giua|cuoi|gk|ck|hk|hoc k[yi])\b)/;
+/** A test paper done as work ("làm bài kiểm tra"), not a sitting to revise for. */
+const TEST_PAPER = /\b(?:lam|viet|hoan thanh) (?:\w+ )?(?:bai )?(?:kiem tra|ktra)\b(?!.*\b(?:giua|cuoi|gk|ck)\b)/;
 /** Minutes of a kind the words do not size: a flexible task, an assignment, a fixed exam, lecture or meeting. */
 const KIND: Partial<Record<ReaderItemType, number>> = { PLAN: 60, ASSIGNMENT: 270, EXAM: 120, LECTURE: 90, BUSY: 60 };
 /**
@@ -112,13 +117,17 @@ const CATEGORY_MIN: Partial<Record<WorkloadCategory, number>> = {
   THESIS: 1800, FINAL_EXAM: 1200, MIDTERM: 600, INTERVIEW: 360, ESSAY: 1200, GROUP_WORK: 600, LAB: 240, ADMIN: 30,
 };
 function keywordMinutes(text: string): number | undefined {
+  const f = fold(text).text;
+  if (isErrandOnWork(f)) return 30;
+  if (TEST_PAPER.test(f)) return 90;
+  if (SMALL_TEST.test(f)) return 120;
   const art = detectArtifacts(text);
   const cat = classifyWorkload(text);
   if (art.slides && !art.report && cat === "REPORT") return 90;
   if (cat !== "REPORT") return CATEGORY_MIN[cat];
   if (art.report) return 270;
   if (art.defense) return 360;
-  const f = fold(text).text;
+  if (BIG_HOMEWORK.test(f)) return BIG_HOMEWORK_MIN;
   if (/\bdo an\b/.test(f)) return 240;
   if (/\b(?:nop|lam|viet|hoan thanh) bai(?: tap)?\b/.test(f)) return 120;
   return undefined;
@@ -155,8 +164,9 @@ export function sizeOf(
 
   // a lab is a long homework: 4 h in sittings of 2 h (LAB size)
   const lab = cls === "homework" && !!f.lab;
-  const per = lab ? 120 : row.per;
-  let base = lab ? 240 : row.base;
+  const big = !!f.big && (cls === "homework" || cls === "project");
+  const per = lab || big ? 120 : row.per;
+  let base = big ? BIG_HOMEWORK_MIN : lab ? 240 : row.base;
   if (cls === "exam_review") base = f.stakes === "quiz" ? 120 : f.stakes === "mid" ? 360 : f.stakes === "final" ? 600 : 180;
   const rate = unit ? READ_RATE[unit] : undefined;
   if ((cls === "read" || cls === "habit_read") && rate !== undefined) base = rate * n;
@@ -167,10 +177,13 @@ export function sizeOf(
   let total = base * Math.max(1, f.objects.length) * (f.hard ? 1.5 : 1) * (f.group ? 0.6 : 1) + (f.group ? 60 : 0);
   if (f.domain === "study") total *= o.prep ?? 1;
   // shortcut: a micro chore ignores classMult; learning its guesses would only move it off 15 minutes
-  total = row.micro ? row.base : r30(total * (o.classMult ?? 1));
+  const scaled = total * (o.classMult ?? 1);
+  // a practice session may go down to 15: r30 would never let the multiplier shrink a 30 minute one
+  const short = row.shape === "practice" && (o.classMult ?? 1) < 1 && scaled < (15 + 30) / 2;
+  total = row.micro ? row.base : short ? 15 : r30(scaled);
 
   // A counted book or practice with a span: a daily rate that fills the span, capped per day.
-  if (f.qty && o.spanEnd !== undefined && (row.shape === "practice" || cls === "read")) {
+  if (f.qty && unit !== "buoi" && unit !== "lan" && o.spanEnd !== undefined && (row.shape === "practice" || cls === "read")) {
     const days = Math.max(1, Math.ceil((o.spanEnd - o.now) / DAY));
     const day = r30(total / days);
     return {
