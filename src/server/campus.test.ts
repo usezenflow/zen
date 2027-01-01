@@ -146,6 +146,20 @@ it("preps a stored exam on app open with nothing fetched, once, and never again 
   expect(await preps(x.id)).toEqual([]);
 });
 
+it("moves a task missed on an earlier day when the app opens, and tells the screens", async () => {
+  keys.clear();
+  const at = Date.now() - 2 * DAY;
+  const row = await s.prisma.session.create({ data: { userId: "local", type: "TASK", source: "USER", title: "Essay", durationMinutes: 60, createdAt: new Date(at - DAY), scheduledStartTime: new Date(at), deadline: new Date(Date.now() + 5 * DAY) } as never });
+  let seen = 0;
+  const off = subscribeToSessionMutations(() => { seen++; });
+  await onForeground(s);
+  off();
+  const moved = (await s.prisma.session.findUnique({ where: { id: row.id } }))!;
+  expect(moved.scheduledStartTime!.getTime()).toBeGreaterThan(Date.now());
+  expect(seen).toBeGreaterThan(0);
+  await drain(s);
+});
+
 it("preps a stored exam before a campus that hangs", async () => {
   const x = await store("kept", 9);
   let answer!: (v: unknown[]) => void;
@@ -167,12 +181,14 @@ it("tells the screens once the prep of a synced exam is written", async () => {
   expect(seen).toBe((await preps()).length);
 });
 
-it("spends the daily cap on the soonest exams", async () => {
-  for (const d of [30, 26, 22, 18, 14, 3]) await store(`d${d}`, d);
+it("preps seven exams of one sync at once, soonest first", async () => {
+  for (const d of [30, 26, 22, 18, 14, 9, 3]) await store(`d${d}`, d);
+  const planned = vi.spyOn(s.prep, "planFor");
   await s.writer.queueExamPreps("local", new Date());
   await s.queue.drain();
-  const soon = await s.prisma.session.findFirst({ where: { externalKey: "portal:exam:d3" } });
-  expect((await preps(soon!.id)).length).toBeGreaterThan(0);
+  const days = planned.mock.calls.map(([, p]) => Math.round((p.deadline.getTime() - Date.now()) / DAY));
+  expect(days).toEqual([3, 9, 14, 18, 22, 26, 30]);
+  expect(new Set((await preps()).map((r) => r.prepForSessionId)).size).toBe(7);
 });
 
 it("answers other requests while a login waits on the campus, and keeps both accounts connected at once", async () => {
@@ -464,4 +480,89 @@ it("a hand-in counts as ticked off only once the tick is on disk", async () => {
   await syncLms({ ...one, submitted: true });
   expect(await kvGet("lms.handedIn")).toBe('["lms:assign:1"]');
   expect((await sittings()).every((r) => r.completedAt)).toBe(true);
+});
+
+const minutes = async () => (await sittings()).reduce((n, r) => n + r.durationMinutes, 0);
+const keyed = () => s.prisma.session.findFirst({ where: { externalKey: "lms:assign:1", deleted: false } });
+const finish = (id: string, data: object = {}) => s.prisma.session.update({ where: { id }, data: { completedAt: new Date(), detached: true, ...data } });
+
+it("a moved deadline plans only the work not yet done, however often it moves", async () => {
+  await withLms();
+  const one = assignment(1, new Date(Date.now() + 9 * DAY)), later = { ...one, scheduledStartTime: new Date(+one.scheduledStartTime + 3 * DAY) };
+  await syncLms(one);
+  const [first, second] = await sittings();
+  await finish(first.id);
+  await s.prisma.session.update({ where: { id: second.id }, data: { detached: true } }); // put off by hand: it stays
+  for (const at of [later, one, later]) {
+    await syncLms(at);
+    expect(await minutes()).toBe(540);
+    expect((await sittings()).map((r) => r.id)).toEqual(expect.arrayContaining([first.id, second.id]));
+    expect((await keyed())?.id).toBeTruthy();
+  }
+  const fresh = (await sittings()).filter((r) => r.id !== first.id && r.id !== second.id);
+  expect(fresh.map((r) => r.title).filter((t) => t.startsWith("Lập dàn ý"))).toEqual([]);
+});
+
+it("a sitting the student added to an assignment survives its moved deadline", async () => {
+  await withLms();
+  const one = assignment(1, new Date(Date.now() + 9 * DAY));
+  await syncLms(one);
+  const [{ planGroupId }] = await sittings();
+  const own = await s.prisma.session.create({ data: { userId: "local", type: "TASK", source: "USER", title: "Extra", durationMinutes: 60, planGroupId, scheduledStartTime: new Date(Date.now() + 2 * DAY), deadline: one.scheduledStartTime } as never });
+  await syncLms({ ...one, scheduledStartTime: new Date(+one.scheduledStartTime + 3 * DAY) });
+  expect((await s.prisma.session.findUnique({ where: { id: own.id } }))?.deleted).toBe(false);
+});
+
+it("a moved deadline with nothing left to do writes nothing, and the next sync still knows the assignment", async () => {
+  await withLms();
+  const one = assignment(1, new Date(Date.now() + 9 * DAY));
+  await syncLms(one);
+  const anchor = (await keyed())!, other = (await sittings()).find((r) => r.id !== anchor.id)!;
+  await finish(other.id, { durationMinutes: 540 }); // the anchor is still ahead and open
+  for (const days of [3, 3, 5]) {
+    await syncLms({ ...one, scheduledStartTime: new Date(+one.scheduledStartTime + days * DAY) });
+    expect((await sittings()).map((r) => r.id)).toEqual([other.id]);
+    expect((await keyed())?.id).toBe(other.id);
+  }
+});
+
+it("a replan cut short is made again by the next sync, for the same work", async () => {
+  await withLms();
+  const one = assignment(1, new Date(Date.now() + 9 * DAY)), later = { ...one, scheduledStartTime: new Date(+one.scheduledStartTime + 3 * DAY) };
+  await syncLms(one);
+  const first = (await sittings())[0];
+  await finish(first.id);
+  vi.spyOn(s.scheduler, "plan").mockRejectedValueOnce(new Error("app closed here"));
+  await syncLms(later);
+  expect(await minutes()).toBeLessThan(540);
+  await syncLms(later);
+  expect(await minutes()).toBe(540);
+  expect((await sittings()).every((r) => +r.deadline! === +later.scheduledStartTime)).toBe(true);
+});
+
+const quiz = (title: string, due: number) => ({ ...exam("w", due), externalKey: "lms:quiz:7", title, scheduleStudyUnitId: undefined });
+const prepped = async () => (await preps()).map((r) => r.durationMinutes);
+
+it("a synced weekly quiz gets one hour of prep, and keeps it when its date moves", async () => {
+  await withLms();
+  const due = Date.now() + 9 * DAY;
+  await syncLms(quiz("Quiz tuần 3", due));
+  expect(await prepped()).toEqual([60]);
+  expect((await preps())[0].title).toMatch(/^(Ôn|Review) Quiz tuần 3$/);
+  await syncLms(quiz("Quiz tuần 3", due + 3 * DAY));
+  expect(await prepped()).toEqual([60]);
+  expect(+(await preps())[0].deadline!).toBe(due + 3 * DAY - 12 * HOUR);
+});
+
+it("a synced quiz named as a midterm keeps the exam size", async () => {
+  await withLms();
+  await syncLms(quiz("Kiểm tra giữa kỳ", Date.now() + 9 * DAY));
+  expect((await prepped()).reduce((a, b) => a + b, 0)).toBe(360);
+});
+
+it("a portal exam keeps the exam size, whatever its title says", async () => {
+  fetched.exams = [{ ...exam("a", Date.now() + 9 * DAY), title: "Quiz tuần 3" }];
+  await ask(s, "ex");
+  await drain(s);
+  expect((await prepped()).reduce((a, b) => a + b, 0)).toBe(360);
 });
