@@ -186,6 +186,23 @@ it.each([
   }
 });
 
+it.each([
+  ["Saturday 22:30, due Sunday", "2027-01-02T15:30:00.000Z"],
+  ["Friday 23:50, due Sunday", "2027-01-01T16:50:00.000Z"],
+  ["Sunday 00:10, due that day", "2027-01-02T17:10:00.000Z"],
+])("hours of work added at night wait for the day: %s", async (_, now) => {
+  vi.setSystemTime(new Date(now));
+  await call("POST", "/sessions", { type: "TASK", title: "Nộp báo cáo", durationMinutes: 270, sittingMinutes: 90, deadline: "2027-01-03T16:59:00.000Z" });
+  await settle();
+  const rows = await s.prisma.session.findMany({ where: { title: "Nộp báo cáo", deleted: false } });
+  expect(rows.reduce((t, r) => t + r.durationMinutes, 0)).toBe(270);
+  for (const r of rows) {
+    const from = new Date(r.scheduledStartTime!.getTime() + 7 * HOUR), at = from.getUTCHours() + from.getUTCMinutes() / 60;
+    expect(at).toBeGreaterThanOrEqual(7);
+    expect(at + r.durationMinutes / 60).toBeLessThanOrEqual(23);
+  }
+});
+
 it("undoes a later tap, and refuses to undo it twice", async () => {
   const t = await call("POST", "/sessions", { type: "TASK", title: "a", durationMinutes: 60, deadline: "2026-10-09T10:00:00.000Z" });
   const { planId } = await call("POST", `/sessions/${t.id}/later`);
