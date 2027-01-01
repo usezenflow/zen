@@ -46,6 +46,7 @@ export function understoodOfItem(it: ReaderItem & { reader?: Understood["reader"
 	u.minutes = it.durationMinutes;
 	if (it.reader) u.reader = it.reader;
 	if (it.prep) u.prep = it.prep;
+	if (it.examKey) u.examKey = it.examKey;
 	if (it.inferred.includes("durationMinutes")) u.minutesInferred = true;
 	if (it.sittingMinutes) u.sittingMinutes = it.sittingMinutes;
 	if (it.rrule) u.rrule = it.rrule;

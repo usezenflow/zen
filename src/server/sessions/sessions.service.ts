@@ -482,6 +482,12 @@ export class SessionsService {
       const dto = withDeadline(input, now);
       if (!isFlexible(dto)) {
         const blocks = await createFixed(this.prisma, dto, user, now);
+        // zen: linked in the exam's own write, so the app never plans a second prep beside this one
+        if (dto.type === "EXAM" && dto.prepIds?.length)
+          await this.prisma.session.updateMany({
+            where: { id: { in: dto.prepIds }, userId: user.id, type: "TASK", deleted: false, prepForSessionId: null },
+            data: { prepForSessionId: blocks[0].id },
+          });
         await this.deferRunning(user, now);
         return {
           ...toSessionDto(blocks[0]),
@@ -1201,6 +1207,8 @@ export class SessionsService {
     const kind = await this.scheduler.kindOf(user.id, row);
 
     const followId = randomUUID();
+    // zen: both halves are one plan, so the cut one is not read as the whole length
+    const planGroupId = row.planGroupId ?? (!row.seriesId && row.source === "USER" ? row.id : null);
     const res = await this.scheduler.plan(user, now, {
       adds: [
         {
@@ -1222,7 +1230,7 @@ export class SessionsService {
     const followUp = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.session.updateMany({
         where: { id: row.id, userId: user.id, completedAt: null },
-        data: { completedAt: now, durationMinutes: cut, detached: true },
+        data: { completedAt: now, durationMinutes: cut, detached: true, planGroupId },
       });
       if (count === 0) throw new BadRequestException("Already finished");
       const next: SessionRow[] = [];
@@ -1250,7 +1258,8 @@ export class SessionsService {
                   : (row.clocks as Prisma.InputJsonValue),
               days: row.days,
               prepForSessionId: row.prepForSessionId,
-              planGroupId: slots.length > 1 ? followId : row.planGroupId,
+              planGroupId: planGroupId ?? (slots.length > 1 ? followId : null),
+              guessed: row.guessed,
             },
           }),
         );
@@ -1381,6 +1390,7 @@ export class SessionsService {
                 : (template.clocks as Prisma.InputJsonValue),
             prepForSessionId: template.prepForSessionId,
             seriesId: template.seriesId,
+            guessed: !dto.durationMinutes && template.guessed,
             durationMinutes: add.durationMinutes,
             scheduledStartTime: start,
             proposedStartTime: flexible ? start : null,
@@ -1422,6 +1432,7 @@ export class SessionsService {
             scheduledStartTime: start,
             durationMinutes,
             proposedStartTime: start,
+            ...(dto.durationMinutes && { guessed: false }),
           },
         }),
         this.scheduler.moveLinked(user.id, row.id, startOf(row), startMs),

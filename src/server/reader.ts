@@ -1,9 +1,12 @@
 /** `/nlu/*` on the phone: zen's rule reader in place of zenflow's language model. It reads with what the app knows:
  *  the student's classes and exams (for "the day of my Calculus class") and their marks (a weak course gets longer prep). */
 import type { EditFields, ReaderItem, ReaderResult, ReaderSource, SittingsEdit, ReaderWC, ReadRequest, EditRequest, SessionWindow } from "@/shared";
-import { MAX_SERIES_ROWS, SESSION_WINDOWS } from "@/shared";
+import { MAX_SERIES_ROWS, prepDue, SESSION_WINDOWS } from "@/shared";
 import { editItem, wordsOf } from "@/lib/capture/edit-item";
-import { affinityOf } from "@/zen/lib/nlu/context";
+import { addClassLog, affinityOf, classMults, type ClassLogs, prepMult } from "@/zen/lib/nlu/context";
+import { frameOf } from "@/zen/lib/nlu/frame";
+import { affinityOf as courseMult } from "@/zen/lib/nlu/reader/assemble";
+import { sizeOf } from "@/zen/lib/nlu/size";
 import { intentOf } from "@/zen/lib/nlu/intent";
 import { fold } from "@/zen/lib/nlu/reader/fold";
 import { findMentions } from "@/zen/lib/nlu/reader/mentions";
@@ -18,11 +21,11 @@ import * as kv from "@/zen/lib/store";
 import type { Session } from "./generated/prisma";
 import type { Extension, Route, Server } from "./index";
 import { LOCAL_USER_ID } from "./index";
-import { preparing } from "./prep/named";
+import { EXAM_WORD, preparing } from "./prep/named";
+import { fitSize, prepSize } from "./prep/sizing";
+import { SCAN_CAP_DAYS } from "./scheduler/constants";
 import { expandRrule } from "./scheduler/recurrence";
 
-/** The planner takes no deadline further out. */
-const MAX_DEADLINE_DAYS = 30;
 const VN = 7 * 3600_000; // the app's clock is Vietnam's, a flat UTC+7
 const wall = (ms: number) => new Date(ms + VN);
 const dateOf = (ms: number) => wall(ms).toISOString().slice(0, 10);
@@ -96,24 +99,126 @@ function withChanges(item: ReaderItem, changes: string[], req: ReadRequest, now:
   return item;
 }
 
+/** Study for an exam that already has its plan is one more sitting. */
+const EXTRA_SITTING = 90;
+/** Newest tasks of the student's own that their lengths are learned from. */
+const LEARNED_PLANS = 200;
+
+/** How far the student's own lengths run from the reader's guesses, per class: read from their tasks, nothing stored. */
+async function lengthMults(s: Server, now: number, affinity: Map<string, number>): Promise<Record<string, number>> {
+  const rows = await s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID, source: "USER", deleted: false, type: { in: ["TASK", "ASSIGNMENT"] } }, orderBy: { createdAt: "desc" } });
+  const plans = new Map<string, Session[]>();
+  for (const r of rows) {
+    if (r.prepForSessionId) continue; // sized by the exam, not by a guess
+    const key = r.seriesId ?? r.planGroupId ?? r.id, plan = plans.get(key);
+    if (plan) plan.push(r);
+    else plans.set(key, [r]);
+  }
+  const seen: [cls: string, ratio: number][] = [];
+  for (const plan of plans.values()) {
+    if (seen.length >= LEARNED_PLANS) break;
+    // evidence: a length the student said or corrected, or a task they finished (rows from before `guessed` carry neither value)
+    const stated = plan.find((r) => r.guessed === false), done = plan[0].seriesId ? plan.find((r) => r.completedAt) : plan.every((r) => r.completedAt) ? plan[0] : undefined;
+    const row = stated ?? done;
+    if (!row || EXAM_WORD.test(fold(row.title).text)) continue;
+    const f = frameOf(row.title);
+    if (!f.cls) continue;
+    const plain = sizeOf(f, { now, prep: courseMult(affinity, row.title) });
+    const minutes = row.seriesId || plain.shape === "practice" ? row.durationMinutes : plan.reduce((n, r) => n + r.durationMinutes, 0);
+    seen.push([f.cls, minutes / plain.total]);
+  }
+  // oldest first: the log keeps the newest of each class
+  return classMults(seen.reduceRight<ClassLogs>((logs, [cls, ratio]) => addClassLog(logs, cls, ratio), {}));
+}
+
+type Read = ReturnType<typeof read>["items"][number];
+
+/** Each exam and the study items the reader made for it (they quote the same words) share an `examKey`. */
+function keyed(items: Read[]): (Read & { examKey?: string })[] {
+  const exams = items.filter((i) => i.type === "EXAM");
+  return items.map((i) => {
+    if (i.type === "EXAM") return { ...i, examKey: `e${exams.indexOf(i)}` };
+    const own = i.prep ? exams.filter((x) => x.evidence === i.evidence) : [];
+    const exam = own.find((x) => i.title.includes(x.title)) ?? own[0];
+    return exam ? { ...i, examKey: `e${exams.indexOf(exam)}` } : i;
+  });
+}
+
+/** "trước 20/11", "trước thứ 6": a deadline that names a day to be done before. Folded. */
+const BEFORE_DAY = /(?<![a-z])(?:truoc|trc|before) (?:ngay |hom )?(?:\d{1,2}[/.-]\d|mai(?![a-z])|mot(?! (?:tuan|thang|ngay|buoi|hom|gio|tieng))(?![a-z])|thu |t[2-7](?!\d)|chu nhat|cn(?![a-z]))/;
+
+/** Study due "before" a day is due the day before it: the exam is that day. */
+function dayBefore(item: ReaderItem, now: number): ReaderItem {
+  if (!item.deadline?.endsWith("23:59") || !item.inferred.includes("deadline") || !BEFORE_DAY.test(fold(item.evidence).text)) return item;
+  const before = dateOf(msOfStamp(item.deadline) - 86400_000);
+  return before < dateOf(now) ? item : { ...item, deadline: `${before} 23:59` };
+}
+
+const msOfStamp = (stamp: string) => Date.parse(`${stamp.replace(" ", "T")}:00Z`) - VN;
+
+/**
+ * A guessed length of exam study is the size the app plans a synced exam with: the credits and format of the exam it
+ * names and the student's marks, fitted to the time left. `exam` is the one read beside it: study made for it also
+ * starts no sooner than a synced exam's would.
+ */
+async function studySize(s: Server, item: ReaderItem, exam: ReaderItem | undefined, events: Session[], mult: (title: string) => number, now: number): Promise<ReaderItem> {
+  if (item.type !== "TASK" || item.rrule) return item;
+  const guessed = item.inferred.includes("durationMinutes");
+  if (!guessed && !exam) return item;
+  const named = !exam && item.prepFor?.type === "EXAM" ? events.find((e) => e.id === item.prepFor!.id) : undefined;
+  if (named && (await s.prisma.session.count({ where: { userId: LOCAL_USER_ID, deleted: false, prepForSessionId: named.id } })))
+    return { ...item, durationMinutes: EXTRA_SITTING, sittingMinutes: EXTRA_SITTING };
+  const title = exam?.title ?? named?.title ?? item.title;
+  if (!exam && !named && !EXAM_WORD.test(fold(title).text)) return item;
+  const start = exam?.startsAt ? msOfStamp(exam.startsAt) : named?.scheduledStartTime?.getTime();
+  const due = start !== undefined ? prepDue(new Date(start), new Date(now)).getTime() : item.deadline ? msOfStamp(item.deadline) : undefined;
+  if (due === undefined || due <= now) return item;
+  const unit = named?.scheduleStudyUnitId;
+  const section = unit ? await s.prisma.portalSection.findUnique({ where: { scheduleStudyUnitId: unit }, select: { credits: true, examFormat: true } }) : null;
+  const size = fitSize(prepSize({ kind: "EXAM", title, ...section, mult: mult(title) }), Math.floor((due - now) / 60_000));
+  const from = exam && start !== undefined && !item.notBefore ? start - size.startDays * 86400_000 : 0;
+  return {
+    ...item,
+    ...(from > now && { notBefore: `${dateOf(from)} 00:00` }),
+    ...(guessed && { durationMinutes: size.workMinutes, sittingMinutes: Math.min(size.maxSit, size.workMinutes) }),
+  };
+}
+
 async function readWith(s: Server, req: ReadRequest, now = Date.now()): Promise<ReaderResult> {
   const rows = await s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID, deleted: false, type: { in: ["LECTURE", "EXAM"] }, scheduledStartTime: { gte: new Date(now - 86400_000), lte: new Date(now + 15 * 86400_000) } } });
-  const events = await s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID, deleted: false, completedAt: null, scheduledStartTime: { gte: new Date(now), lte: new Date(now + MAX_DEADLINE_DAYS * 86400_000) } } });
-  const affinity = affinityOf((await marks())?.marks ?? []);
+  const events = await s.prisma.session.findMany({ where: { userId: LOCAL_USER_ID, deleted: false, completedAt: null, scheduledStartTime: { gte: new Date(now), lte: new Date(now + SCAN_CAP_DAYS * 86400_000) } } });
+  const grades = await marks();
+  const affinity = affinityOf(grades?.marks ?? []), classMult = await lengthMults(s, now, affinity);
   const stamp = (ms: number) => `${dateOf(ms)} ${wall(ms).toISOString().slice(11, 16)}`;
   const text = String(req.text ?? "").slice(0, 5000);
-  const readText = (raw: string) => read(raw, { ref: req.ref ?? refOf(now), source: req.source ?? "typed", hint: req.hint, calendar: calendarOf(rows, now), affinity });
+  const readText = (raw: string) => read(raw, { ref: req.ref ?? refOf(now), source: req.source ?? "typed", hint: req.hint, calendar: calendarOf(rows, now), affinity, classMult });
   const typed = req.source === undefined || req.source === "typed" || req.source === "voice";
   const full = readText(typed ? ownPrep(text) : text);
   const r = { ...full, items: typed ? onePrep(full.items) : full.items };
   // zen marks a prep it sized with `prep: true`; on the wire `prep` is a model-written plan, which the rule reader has none of
-  const wire = (items: typeof r.items): ReaderItem[] => items.map(({ prep: _prep, type, windows, ...it }) => preparing({ ...it, type: type === "PLAN" ? "TASK" : type === "BUSY" ? "DND" : type, windows: windowsOf(windows) }, events, now, stamp));
+  const wire = (items: typeof r.items): Promise<ReaderItem[]> => {
+    const out = keyed(items).map(({ prep, type, windows, ...it }) => {
+      const item: ReaderItem = { ...it, type: type === "PLAN" ? "TASK" : type === "BUSY" ? "DND" : type, windows: windowsOf(windows) };
+      // study for an exam read beside it is that exam's, not a saved event's
+      return { item: it.examKey && type !== "EXAM" ? item : preparing(item, events, now, stamp), study: prep || it.cls === "exam_review" };
+    });
+    const mult = prepMult(grades);
+    return Promise.all(out.map(({ item: read, study }) => {
+      if (!study) return read;
+      const item = dayBefore(read, now);
+      const beside = out.filter((x) => item.examKey && x.item.examKey === item.examKey);
+      const exam = beside.find((x) => x.item.type === "EXAM")?.item;
+      // a report and slides for one exam split its work the reader's way
+      return exam && beside.length > 2 ? item : studySize(s, item, exam, events, mult, now);
+    }));
+  };
   const split = typed ? changesIn(text) : undefined;
   const head = split && onePrep(readText(ownPrep(split.head)).items);
   // the changes are about the item said last
   const said = split && head?.filter((i) => !i.prep).sort((a, b) => split.head.indexOf(b.evidence) - split.head.indexOf(a.evidence))[0];
-  const changed = split && said && withChanges(wire([said])[0], split.changes, req, now);
-  return { ...r, mentions: r.mentions.filter((m): m is typeof m & { kind: Exclude<typeof m.kind, "dur"> } => m.kind !== "dur"), items: changed ? head!.map((i) => (i === said ? changed : wire([i])[0])) : wire(r.items) };
+  const changed = split && said && withChanges((await wire([said]))[0], split.changes, req, now);
+  const out = changed ? (await wire(head!)).map((i, at) => (head![at] === said ? { ...changed, examKey: i.examKey } : i)) : await wire(r.items);
+  return { ...r, mentions: r.mentions.filter((m): m is typeof m & { kind: Exclude<typeof m.kind, "dur"> } => m.kind !== "dur"), items: out };
 }
 
 // zen's DAWN is zenflow's EARLY_MORNING, its EVENING zenflow's NIGHT

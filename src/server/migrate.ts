@@ -13,7 +13,7 @@ const iso = (ms?: number) => (ms === undefined ? undefined : new Date(ms).toISOS
 export function sessionOf(t: Task, kids: Task[], now: number): CreateSessionDto | null {
   if (t.source !== "user" || t.parentId || t.forId || t.doneAt || t.deletedAt) return null;
   const left = Math.max(15, Math.round((t.effort - (t.workedMin ?? 0)) / 15) * 15);
-  const base = { type: "TASK" as const, title: t.title.slice(0, 200), note: t.note ?? null, location: t.location ?? null, durationMinutes: left };
+  const base = { type: "TASK" as const, title: t.title.slice(0, 200), note: t.note ?? null, location: t.location ?? null, durationMinutes: left, ...(t.effortGuessed && { durationGuessed: true }) };
   if (t.fixed === "busy") {
     if (t.start === undefined || t.end === undefined || t.end <= now) return null;
     return { ...base, durationMinutes: Math.max(15, Math.round((t.end - t.start) / 60_000 / 15) * 15), scheduledStartTime: iso(t.start), rrule: t.rrule ?? null };

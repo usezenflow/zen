@@ -188,6 +188,40 @@ export const fixedFirst = <T extends Pick<ReaderItem, "startsAt"> & Partial<Pick
 		return Number(!!(b.windows?.length || b.clocks?.length)) - Number(!!(a.windows?.length || a.clocks?.length));
 	});
 
+/**
+ * Save and preview order when a read has an exam with its study items: the other fixed items, then each such exam in
+ * turn with its study first, then the rest. The exam's create takes the ids of what was saved before it.
+ */
+const studyFirst = <T>(list: T[], of: (x: T) => Understood): T[] => {
+	const exams = list.map(of).filter((u) => u.kind === "exam" && u.examKey && list.some((x) => of(x) !== u && of(x).examKey === u.examKey));
+	if (!exams.length) return list;
+	const startOf = (u: Understood) => fixedStartOf(u)?.getTime() ?? 0;
+	const keys = [...exams].sort((a, b) => startOf(a) - startOf(b)).map((u) => u.examKey);
+	const rank = (u: Understood) => {
+		const group = keys.indexOf(u.examKey);
+		if (group >= 0) return 1 + 2 * group + Number(u.kind === "exam");
+		return fixedStartOf(u) ? 0 : 1 + 2 * keys.length;
+	};
+	return [...list].sort((a, b) => rank(of(a)) - rank(of(b)));
+};
+
+/** Sends one at a time when a read has exam study, so each exam's create carries the ids of its study just saved. */
+const sendLinked = (ownerOf: Map<BulkCreateItem, Understood>) => {
+	const study = new Map<string, string[]>();
+	return async (chunk: BulkCreateItem[]): Promise<{ results: BulkCreateItemResult[] }> => {
+		if (![...ownerOf.values()].some((u) => u.examKey)) return bulkCreateSessions({ items: chunk });
+		const results: BulkCreateItemResult[] = [];
+		for (const [index, item] of chunk.entries()) {
+			const u = ownerOf.get(item)!;
+			const prepIds = u.kind === "exam" && u.examKey ? study.get(u.examKey) : undefined;
+			const [r] = (await bulkCreateSessions({ items: [prepIds ? ({ ...item, prepIds } as BulkCreateItem) : item] })).results;
+			if (u.kind !== "exam" && u.examKey && r.status === "CREATED") study.set(u.examKey, [...(study.get(u.examKey) ?? []), ...(r.createdIds ?? [r.id])]);
+			results.push({ ...r, index });
+		}
+		return { results };
+	};
+};
+
 /** Turns a server preview reply into wall-clock `Slot[]`, preserving `held`, `outside` and `early`. */
 const slotsFromPreview = (preview: SessionPreview, tz: string, kept = new Set<number>()): Slot[] =>
 	preview.slots
@@ -319,7 +353,7 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 			const now = at ?? new Date();
 			// A prep-only exam has no time to pin: only its plan is saved.
 			const prepOnly = list.filter((u) => u.prep && !fixedStartOf(u));
-			const timed = list.filter((u) => !prepOnly.includes(u));
+			const timed = studyFirst(list.filter((u) => !prepOnly.includes(u)), (u) => u);
 			// `owners[i]` is what row `i` was made from: a repeat set by hand has a row per sitting.
 			const owners: Understood[] = [];
 			const rows = timed.flatMap((u): Line[] => {
@@ -339,10 +373,8 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 				}];
 			});
 			const built = buildItems(rows, now, (title) => medianMinutes(palette, title));
-			const results = await bulkInChunks(
-				built.items.map((item, i) => (owners[i].reader ? { ...item, reader: owners[i].reader } : item)),
-				(items) => bulkCreateSessions({ items }),
-			);
+			const sending = built.items.map((item, i) => (owners[i].reader ? { ...item, reader: owners[i].reader } : item));
+			const results = await bulkInChunks(sending, sendLinked(new Map(sending.map((item, i) => [item, owners[i]]))));
 			const placed = placedOf(built.items, results);
 			const created = placed.filter((p) => p.id);
 			let bad = results.filter((r) => r.status === "ERROR").length;
@@ -768,11 +800,13 @@ export function useCaptureSubmit({ tz, setTyping }: { tz: string; setTyping: (ty
 	const peekBatch = async (items: ReaderItem[], at?: Date): Promise<(Slot[] | string)[]> => {
 		const now = at ?? new Date();
 		const ordered = fixedFirst(items.map((item, index) => ({ item, index, ...item })));
-		const timed = ordered.filter(({ item }) => {
+		const placedFirst = ordered.filter(({ item }) => {
 			const u = understoodOfItem(item, tz);
 			return !(u.prep && !fixedStartOf(u));
 		});
-		const prepOnly = ordered.filter((x) => !timed.includes(x));
+		const prepOnly = ordered.filter((x) => !placedFirst.includes(x));
+		const read = new Map(placedFirst.map((x) => [x, understoodOfItem(x.item, tz)]));
+		const timed = studyFirst(placedFirst, (x) => read.get(x)!);
 		const batchInputs: CreateSessionInput[] = [];
 		const owners: (number | null)[] = [];
 		for (const entry of timed) {

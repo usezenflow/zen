@@ -117,6 +117,8 @@ export interface Understood {
 	link?: PrepLink;
 	/** An exam's prep plan, saved as a task. With no start, the exam is not saved: only the plan. */
 	prep?: ReaderPrep;
+	/** Shared by a read exam and the study items for it. */
+	examKey?: string;
 }
 
 /** The deadline a line asks for: its day (today when only a time is given), at its time or the end of the day. */

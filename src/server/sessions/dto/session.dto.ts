@@ -117,6 +117,9 @@ export class CreateSessionDto {
 
   /** zen: the session this is another sitting of. */
   joins?: string;
+
+  /** zen: `EXAM` only: the prep tasks saved just before, linked as the exam is made. Not stored. */
+  prepIds?: string[];
 }
 
 /** `POST /sessions/preview/batch`: items in placement order, previewed on one shared snapshot. */

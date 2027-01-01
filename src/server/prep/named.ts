@@ -11,7 +11,9 @@ const PREP = /^(?:(chuan bi|xem truoc|soan bai|prep(?:are)?|get ready)|on(?: tap
 /** What the task is for, after its own words: "mua bánh cho sinh nhật", "làm slide trước buổi họp". */
 const FOR = /(?<![a-z])(?:cho|truoc|for|before)(?![a-z])\s*(?!khi(?![a-z]))/g;
 const FILL = new Set(["ngay", "ky", "ki", "buoi", "cuoc", "mon", "cai", "the", "bai", "gio", "cho", "truoc", "khi", "my", "a", "an", "for", "before", "to", "sap", "toi"]);
-const EXAM = /(?<![a-z])(?:thi|ktra|kiem tra|exam|midterm|final|giua ky|cuoi ky)(?![a-z])/g;
+/** Words that name an exam, folded. */
+export const EXAM_WORD = /(?<![a-z])(?:thi|ktra|kiem tra|exam|midterm|final|giua k[yi]|cuoi k[yi])(?![a-z])/;
+const EXAM = new RegExp(EXAM_WORD, "g");
 const CLASS = /(?<![a-z])(?:tiet|lop|buoi hoc|gio hoc|class|lecture)(?![a-z])/g;
 
 const wordsOf = (s: string) => (s.match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => !FILL.has(w));

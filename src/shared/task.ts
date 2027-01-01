@@ -276,6 +276,8 @@ export interface CreateFixedSessionInput {
   scheduledStartTime: string;
   /** Bare RRULE (no DTSTART) that repeats the block from `scheduledStartTime`. Omit for a one-off. */
   rrule?: string | null;
+  /** `EXAM` only: prep tasks saved just before, linked to it as it is made. Not stored. */
+  prepIds?: string[];
 }
 
 /** Create a do-not-disturb block, optionally recurring. */
