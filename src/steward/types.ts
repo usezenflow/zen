@@ -8,7 +8,7 @@ export type TaskKind = "STUDY" | "EXAM_PREP" | "WORK" | "SOCIAL" | "PERSONAL";
 /** LinUCB state, dim 31: `a` is row-major dim x dim, `b` has dim cells. Empty arrays are cold. */
 export interface Learned { a: number[]; b: number[] }
 
-export type LearnSignal = "KEPT" | "DRAG" | "DONE";
+export type LearnSignal = "DRAG" | "DONE";
 
 export interface Slot { startMs: number; durationMinutes: number }
 

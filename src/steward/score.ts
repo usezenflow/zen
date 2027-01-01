@@ -6,9 +6,7 @@ export const GRID_MS = 30 * MIN_MS;
 export const DAY_MS = 24 * 60 * MIN_MS;
 const WAKING_H = 16; // busy hours of a day that count as full load
 const SAME_DAY = 0.1; // penalty per sitting of the same piece on the start's day
-const SAME_HOUR = 0.3; // per sitting near the same clock time; beats cold gaps (~0.3), not learned ones
-const HOUR_SPAN = 2; // hours apart below which two clock times are near
-export const MID_W = 0.25; // cold-start middle-of-window entropy weight; outweighs cold UCB edge bonus
+const SOONER_W = 0.1; // per doubling of days waited: beats the cold UCB edge bonus, not a learned hour or a heavy day
 
 export type Span = [number, number];
 /** (start ms, local half hours of its cells) -> learned value. */
@@ -67,22 +65,8 @@ export function prefix(cells: Uint8Array): Int32Array {
   return out;
 }
 
-/** Penalty of a start (local day, hour): SAME_DAY per sibling on its day, and SAME_HOUR once when any sibling starts near its clock time. */
-function spreadPenalty(day: number, hour: number, sib: { day: number; hour: number }[]): number {
-  let out = 0, near = false;
-  for (const s of sib) {
-    near ||= Math.abs(hour - s.hour) < HOUR_SPAN;
-    out += SAME_DAY * (day === s.day ? 1 : 0);
-  }
-  return out + SAME_HOUR * (near ? 1 : 0);
-}
-
-/** Binary entropy of the start's fraction p in [arrival, deadline]: 1 at p = 0.5, 0 at both ends. */
-export function midEntropy(start: number, arrival: number, deadline: number): number {
-  const p = Math.min(1, Math.max(0, (start - arrival) / Math.max(deadline - arrival, 1)));
-  if (!(p > 0 && p < 1)) return 0;
-  return -(p * Math.log2(p) + (1 - p) * Math.log2(1 - p));
-}
+/** What starting away from `from` costs, each further day less. Ordinary work starts no earlier than `from`, so for it sooner is better. */
+export const waitPenalty = (start: number, from: number) => SOONER_W * Math.log2(1 + Math.abs(start - from) / DAY_MS);
 
 /** Busy hours of each local day from `d0` to `d1`: the exact overlap with every interval. */
 function busyHours(d0: number, d1: number, busy: readonly Span[], tz: string): Float64Array {
@@ -98,7 +82,7 @@ function busyHours(d0: number, d1: number, busy: readonly Span[], tz: string): F
   return out;
 }
 
-/** Score of each start cell: its learned value, minus its day's cubic load penalty and the spread penalty; -inf if it hits busy time. */
+/** Score of each start cell: its learned value, minus its day's cubic load penalty and SAME_DAY per sibling on its day; -inf if it hits busy time. */
 export function slotScores(value: StartScore, first: number, nStarts: number, cells: number, busy: readonly Span[], tz: string, siblings: readonly number[] = []): Float64Array {
   const { days, halves } = localCells(first, nStarts + cells - 1, tz);
   const out = new Float64Array(nStarts);
@@ -106,13 +90,13 @@ export function slotScores(value: StartScore, first: number, nStarts: number, ce
   let d0 = days[0], d1 = days[0];
   for (let i = 0; i < nStarts; i++) { d0 = Math.min(d0, days[i]); d1 = Math.max(d1, days[i]); }
   const load = busyHours(d0, d1, busy, tz);
-  const sib = siblings.map((ms) => { const local = ms + utcOffset(ms, tz); return { day: fdiv(local, DAY_MS), hour: fdiv(((local % DAY_MS) + DAY_MS) % DAY_MS, HOUR_MS) }; });
+  const sib = siblings.map((ms) => localDay(ms, tz));
   const hit = prefix(busyCells(first, nStarts + cells - 1, busy));
   for (let i = 0; i < nStarts; i++) {
     if (hit[i + cells] - hit[i] > 0) { out[i] = -Infinity; continue; }
     let s = value((first + i) * GRID_MS, halves.subarray(i, i + cells));
     s -= (load[days[i] - d0] / WAKING_H) ** 3;
-    s -= spreadPenalty(days[i], fdiv(halves[i], 2), sib);
+    s -= SAME_DAY * sib.filter((d) => d === days[i]).length;
     out[i] = s;
   }
   return out;

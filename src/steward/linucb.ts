@@ -113,7 +113,7 @@ export function value(f: Fit, x: number[]): number {
   return LEARNED_W * (dot + ALPHA * Math.sqrt(Math.max(q, 0)));
 }
 
-/** `value` for many starts sharing a kind and window: x = h + p e_last, so h's quadratic terms are cached per distinct cell window. */
+/** `value` for many starts sharing a kind and window, with no exploration bonus for the late half: x = h + p e_last, so h's quadratic terms are cached per distinct cell window. */
 export function valuer(f: Fit, kind: TaskKind, arrival: number, deadline: number) {
   const memo = new Map<string, [number, number, number]>(), L = DIM - 1, iLL = f.inv[L][L], tL = f.theta[L];
   return (start: number, halves: ArrayLike<number>): number => {
@@ -132,7 +132,7 @@ export function valuer(f: Fit, kind: TaskKind, arrival: number, deadline: number
       }
       memo.set(key, (m = [dot, q, cross]));
     }
-    const p = 2 * pace(start, arrival, deadline) - 1;
-    return LEARNED_W * (m[0] + p * tL + ALPHA * Math.sqrt(Math.max(m[1] + 2 * p * m[2] + p * p * iLL, 0)));
+    const p = 2 * pace(start, arrival, deadline) - 1, early = Math.min(p, 0); // nothing to explore in leaving it late
+    return LEARNED_W * (m[0] + p * tL + ALPHA * Math.sqrt(Math.max(m[1] + 2 * early * m[2] + early * early * iLL, 0)));
   };
 }

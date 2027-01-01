@@ -2,7 +2,7 @@
  *  and make room for one with no free start before its deadline (swap). An urgent piece may start at
  *  now instead. It began as zenflow's v9 policy (`services/bandit/src/plan.py`) and is zen's own since 2027-01. Pure. */
 import { inDay, priorFit, stateOf, valuer, type Fit } from "./linucb";
-import { DAY_MS, GRID_MS, HOUR_MS, localCells, localDay, MID_W, midEntropy, MIN_MS, prefix, slotScores, type Span } from "./score";
+import { DAY_MS, GRID_MS, HOUR_MS, localCells, localDay, MIN_MS, slotScores, type Span, waitPenalty } from "./score";
 import type { Change, ChangeReason, Piece, PlanRequest, PlanResponse } from "./types";
 
 const AWAY_MS = 3 * HOUR_MS; // a Later start keeps 3 h from now and from the start it left
@@ -145,14 +145,23 @@ function apart(ctx: Ctx, st: State, p: Piece, m: number, n: number, [gap, cap]: 
   return ok;
 }
 
+/** The time a sitting's wait counts from: the piece's first cell. Revision takes turns instead, even ones up to the day before it is due. */
+function turn(ctx: Ctx, st: State, p: Piece, m: number): number {
+  const from = firstCell(ctx, p) * GRID_MS;
+  if (p.kind !== "EXAM_PREP") return from;
+  const j = st.own(p.id).length, k = j + ceil(st.left(p.id), m);
+  const last = Math.max(from, p.deadlineMs - DAY_MS);
+  return k > 1 ? from + (Math.min(j, k - 1) / (k - 1)) * (last - from) : last;
+}
+
 /** Score of each start cell from c0 for a sitting of `m` minutes ending by `end`, and which are free and allowed. Pace reads `end` as the deadline. */
 function starts(ctx: Ctx, st: State, p: Piece, m: number, end: number, late = false): { scores: Float64Array; usable: Uint8Array; up: Uint8Array } | null {
   const last = fdiv(end - m * MIN_MS, GRID_MS), first = firstCell(ctx, p);
   if (last < first) return null;
   const n = last - ctx.c0 + 1;
-  const midW = MID_W * ctx.fit.inv[ctx.fit.inv.length - 1][ctx.fit.inv.length - 1];
   const v = valuer(ctx.fit, p.kind, p.arrivalMs, end);
-  const score = (s: number, halves: ArrayLike<number>) => (late ? v(s, halves) : v(s, halves) + midW * midEntropy(s, p.arrivalMs, end));
+  const from = turn(ctx, st, p, m);
+  const score = (s: number, halves: ArrayLike<number>) => v(s, halves) - waitPenalty(s, from);
   const scores = slotScores(score, ctx.c0, n, cellsOf(m), st.busy, ctx.tz, st.own(p.id).map(([a]) => a));
   const ok = late ? lateAllowed(ctx, p, m, n) : allowed(ctx, p, ctx.c0, n, m);
   const up = waking(ctx, p, n, cellsOf(m));
