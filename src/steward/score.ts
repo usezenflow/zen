@@ -1,4 +1,4 @@
-/** Slot scoring on a 30 min grid. Pure: `now` is a parameter. Port of zenflow `services/bandit/src/score.py`. */
+/** Slot scoring on a 30 min grid. Pure: `now` is a parameter. From zenflow's `services/bandit/src/score.py`. */
 
 export const MIN_MS = 60_000;
 export const HOUR_MS = 60 * MIN_MS;

@@ -29,6 +29,7 @@ The scheduler decides *when*. It places every task in a free slot before its dea
 3. **Score.** `place.ts` scores every cell of a 15-minute grid inside your day bounds (`bounds.ts`). Defaults hold until zen has learned your own awake window. A cell's score combines:
    - **Preference** from LinUCB (`linucb.ts`): 24 hour arms plus part-of-day arms. The context is weekend, load, deadline pressure, kind, what came right before, energy, similarity to past tasks, and weekday (`features.ts`). Evidence fades with a 14-day half-life, and hours share evidence with their neighbours through kernels on a 24-hour circle. The whole thing, step by step: [linucb.md](linucb.md), including the [24-hour kernels](linucb.md#the-24-hour-kernels).
    - **Value** (`value.ts`): aim early in the window before a deadline. Leaving a prior slot costs something, so nothing moves without a cause.
+   - **Day before night** ([plan.ts](../../src/steward/plan.ts)): work goes in waking hours first, in sittings of an hour or more. The night is used only when nothing else fits before the deadline, or once you have done or moved tasks there.
    - **Zen rules** (`zen.ts`): rest, early, night, balance. Each weighs zero until your own history shows that breaking it lowers completion. You can also make one strict.
 4. **Explain.** `explain.ts` picks the strongest reason for the day, the part and the length. `grounded.ts` lets a reason be said only while the fact it states is still true.
 

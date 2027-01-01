@@ -1,4 +1,4 @@
-/** The placer, on the phone: zenflow's Python steward ported to `src/steward`. Same contract as the HTTP client it replaces. */
+/** The placer, on the phone: `src/steward`. Same contract as zenflow's HTTP client to its Python steward, which it replaces. */
 import { learn, plan, type PlanRequest, type PlanResponse, type UpdateRequest } from "@/steward";
 
 export class PythonClient {

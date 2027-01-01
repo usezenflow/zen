@@ -1,7 +1,7 @@
 /** Steward: place new and edited pieces of any length at starts on a 30 min grid, around busy time,
  *  and make room for one with no free start before its deadline (swap). An urgent piece may start at
- *  now instead. zenflow's v9 policy; a line-for-line port of `services/bandit/src/plan.py`. Pure. */
-import { priorFit, stateOf, valuer, type Fit } from "./linucb";
+ *  now instead. It began as zenflow's v9 policy (`services/bandit/src/plan.py`) and is zen's own since 2027-01. Pure. */
+import { inDay, priorFit, stateOf, valuer, type Fit } from "./linucb";
 import { DAY_MS, GRID_MS, HOUR_MS, localCells, localDay, MID_W, midEntropy, MIN_MS, prefix, slotScores, type Span } from "./score";
 import type { Change, ChangeReason, Piece, PlanRequest, PlanResponse } from "./types";
 
@@ -12,7 +12,10 @@ const URGENT_MS = 3 * HOUR_MS; // a piece due sooner may start at now, off the g
 const STEP_MIN = 5; // lengths are multiples of 5 min
 const WIDEN_MIN = [60, 120, 180]; // ranges grow by these before relax drops them
 const SIT_GAPS = [180, 120, 30, 0]; // minutes between a piece's own sittings, widest first
-const MAX_PER_DAY = 3; // sittings of one piece on one local day
+const MAX_PER_DAY = 3; // sittings of one piece on one local day, more only when the alternative is the night
+const WHOLE_MIN = 60; // a sitting shorter than this is over before the work gets going: only when nothing longer fits
+
+const USED_V = 0.8; // learned value of a night hour after two good signals; one gives about 0.5
 
 type Sitting = [pid: string, start: number, minutes: number];
 type Tier = [gap: number, cap: number] | null;
@@ -30,7 +33,8 @@ const per = (p: Piece, rem: number, k: number) => Math.min(p.maxSit, Math.max(p.
 const ranges = (p: Piece) => p.ranges ?? [];
 const daysOf = (p: Piece) => p.days ?? [];
 
-interface Ctx { now: number; tz: string; c0: number; fit: Fit; pieces: Map<string, Piece> }
+/** `awake`: only starts in waking hours, see `waking`; `up` keeps those of each kind and length, the same for the whole plan. */
+interface Ctx { now: number; tz: string; c0: number; fit: Fit; pieces: Map<string, Piece>; awake?: boolean; up: Map<string, Uint8Array> }
 
 class State {
   constructor(
@@ -84,6 +88,30 @@ function lateAllowed(ctx: Ctx, p: Piece, m: number, n: number): Uint8Array {
   return strict.map((v, i) => (i < point ? v : loose[i]));
 }
 
+/** Whether local half hours are the day's, or hours this student has shown they use. Two tasks done at or dragged to 23:00 open it, so no hour is ever closed. */
+function awakeIn(ctx: Ctx, p: Piece) {
+  const v = valuer(ctx.fit, p.kind, 0, 2); // the hour alone: pace held at its middle
+  return (halves: ArrayLike<number>) => inDay(halves) || v(1, halves) >= USED_V;
+}
+
+/** Per start from c0: its `cells` are waking hours. */
+function waking(ctx: Ctx, p: Piece, n: number, cells: number): Uint8Array {
+  const key = `${p.kind} ${cells}`, had = ctx.up.get(key);
+  if (had && had.length >= n) return had;
+  const { halves } = localCells(ctx.c0, n + cells - 1, ctx.tz), awake = awakeIn(ctx, p);
+  const up = new Uint8Array(n).map((_, i) => (awake(halves.subarray(i, i + cells)) ? 1 : 0));
+  ctx.up.set(key, up);
+  return up;
+}
+
+/** Half hours of `sits` outside waking hours, those of sleep (0:00 to 6:00) counted three times. */
+function nightCells(ctx: Ctx, p: Piece, sits: Sit[]): number {
+  const awake = awakeIn(ctx, p), six = 12;
+  let out = 0;
+  for (const [a, m] of sits) for (const h of localCells(fdiv(a, GRID_MS), cellsOf(m), ctx.tz).halves) if (!awake([h])) out += h < six ? 3 : 1;
+  return out;
+}
+
 /** First grid cell a piece may start in: now, or its earliest start when later. */
 function firstCell(ctx: Ctx, p: Piece): number {
   let c = ctx.c0;
@@ -94,11 +122,11 @@ function firstCell(ctx: Ctx, p: Piece): number {
 /** Local days from the piece's first allowed cell to its deadline, at least 1. */
 const spanDays = (ctx: Ctx, p: Piece) => Math.max(1, localDay(p.deadlineMs - 1, ctx.tz) - localDay(firstCell(ctx, p) * GRID_MS, ctx.tz) + 1);
 
-/** Spacing tiers for `k` new sittings, tried in order. [null] for one sitting of a piece with none placed. */
-function tiers(k: number, own: boolean, days: number): Tier[] {
+/** Spacing tiers for `k` new sittings, tried in order. [null] for one sitting of a piece with none placed. In waking hours a day may hold them all. */
+function tiers(k: number, own: boolean, days: number, awake = false): Tier[] {
   if (k === 1 && !own) return [null];
   const cap = Math.min(MAX_PER_DAY, ceil(k, days));
-  return [...new Set([cap, MAX_PER_DAY])].flatMap((c) => SIT_GAPS.map((g): Tier => [g, c]));
+  return [...new Set([cap, MAX_PER_DAY, ...(awake && k > MAX_PER_DAY ? [k] : [])])].flatMap((c) => SIT_GAPS.map((g): Tier => [g, c]));
 }
 
 /** Per start from c0: its `m` minutes keep the tier's gap to each of the piece's own sittings, on a day holding fewer than the cap of them. */
@@ -118,7 +146,7 @@ function apart(ctx: Ctx, st: State, p: Piece, m: number, n: number, [gap, cap]: 
 }
 
 /** Score of each start cell from c0 for a sitting of `m` minutes ending by `end`, and which are free and allowed. Pace reads `end` as the deadline. */
-function starts(ctx: Ctx, st: State, p: Piece, m: number, end: number, late = false): { scores: Float64Array; usable: Uint8Array } | null {
+function starts(ctx: Ctx, st: State, p: Piece, m: number, end: number, late = false): { scores: Float64Array; usable: Uint8Array; up: Uint8Array } | null {
   const last = fdiv(end - m * MIN_MS, GRID_MS), first = firstCell(ctx, p);
   if (last < first) return null;
   const n = last - ctx.c0 + 1;
@@ -127,8 +155,9 @@ function starts(ctx: Ctx, st: State, p: Piece, m: number, end: number, late = fa
   const score = (s: number, halves: ArrayLike<number>) => (late ? v(s, halves) : v(s, halves) + midW * midEntropy(s, p.arrivalMs, end));
   const scores = slotScores(score, ctx.c0, n, cellsOf(m), st.busy, ctx.tz, st.own(p.id).map(([a]) => a));
   const ok = late ? lateAllowed(ctx, p, m, n) : allowed(ctx, p, ctx.c0, n, m);
-  for (let i = 0; i < n; i++) ok[i] = ok[i] && Number.isFinite(scores[i]) && i >= first - ctx.c0 ? 1 : 0;
-  return { scores, usable: ok };
+  const up = waking(ctx, p, n, cellsOf(m));
+  for (let i = 0; i < n; i++) ok[i] = ok[i] && Number.isFinite(scores[i]) && i >= first - ctx.c0 && (!ctx.awake || up[i]) ? 1 : 0;
+  return { scores, usable: ok, up };
 }
 
 /** Soft filter: keep only the `keep` starts when at least one is usable. */
@@ -144,12 +173,13 @@ interface PickOpts { late?: boolean; back?: number | null; tier?: Tier; pack?: b
 function pick(ctx: Ctx, st: State, p: Piece, m: number, end: number, { late = false, back = null, tier = null, pack = false }: PickOpts = {}): number | null {
   const found = starts(ctx, st, p, m, end, late);
   if (!found) return null;
-  const { scores } = found;
+  const { scores, up } = found;
   let usable = found.usable;
   const n = usable.length;
   if (tier) { const ap = apart(ctx, st, p, m, n, tier); usable = usable.map((v, i) => v & ap[i]); }
   if (back != null) usable = usable.map((v, i) => (v && i < back - ctx.c0 ? 1 : 0));
   if (!any(usable)) return null;
+  usable = prefer(usable, (i) => up[i] === 1);
   if (pack) return ctx.c0 + firstTrue(usable);
   if (p.awayMs != null) {
     const away = p.awayMs;
@@ -179,11 +209,11 @@ function place(st: State, p: Piece, a: number, m: number) {
   st.rem.set(p.id, Math.max(0, st.left(p.id) - m));
 }
 
-/** A copy with `p`'s sittings of `m` minutes placed as `pick` places them for `q`, until its work is placed or one finds no start. */
-function sittings(ctx: Ctx, st: State, p: Piece, q: Piece, m: number, back: number | null, tier: Tier, pack: boolean): State {
+/** A copy with `p`'s work in `k` even sittings placed as `pick` places them for `q`, until it is placed or one finds no start. */
+function sittings(ctx: Ctx, st: State, p: Piece, q: Piece, k: number, back: number | null, tier: Tier, pack: boolean): State {
   const trial = st.copy();
-  while (trial.left(p.id)) {
-    const len = Math.min(m, trial.left(p.id));
+  for (let left = k; trial.left(p.id); left--) {
+    const len = Math.min(per(p, trial.left(p.id), Math.max(1, left)), trial.left(p.id));
     const cell = pick(ctx, trial, q, len, p.deadlineMs, { back, tier, pack });
     if (cell == null) break;
     place(trial, p, cell * GRID_MS, len);
@@ -201,15 +231,23 @@ function fill(ctx: Ctx, st: State, p: Piece, back: number | null = null, most: n
   const days = spanDays(ctx, p);
   for (let k = ceil(rem, p.maxSit); k <= top; k++) {
     if (ceil(rem, k) > p.maxSit) continue;
-    const m = per(p, rem, k), ts = tiers(k, own, days);
+    const ts = tiers(k, own, days, ctx.awake);
     // a range that packing from the earliest start fails under the loosest tier is skipped
-    const live = qs.filter((q) => ts[0] === null || !sittings(ctx, st, p, q, m, back, ts[ts.length - 1], true).left(p.id));
-    for (const tier of ts)
+    const live = qs.filter((q) => ts[0] === null || !sittings(ctx, st, p, q, k, back, ts[ts.length - 1], true).left(p.id));
+    // the first tier that fits; when that takes night hours, the loosest one if it takes fewer
+    let best: State | null = null, least = Infinity;
+    for (const tier of ts) {
+      if (best && tier !== ts[ts.length - 1]) continue;
       for (const q of live)
         for (const pack of tier && back == null ? [false, true] : [false]) {
-          const trial = sittings(ctx, st, p, q, m, back, tier, pack);
-          if (!trial.left(p.id)) return trial;
+          const trial = sittings(ctx, st, p, q, k, back, tier, pack);
+          if (trial.left(p.id)) continue;
+          const night = ctx.awake || ranges(p).length ? 0 : nightCells(ctx, p, trial.own(p.id).slice(st.own(p.id).length));
+          if (night < least) { best = trial; least = night; }
+          if (!night) return trial;
         }
+    }
+    if (best) return best;
   }
   return null;
 }
@@ -325,7 +363,11 @@ function late(ctx: Ctx, st0: State, p: Piece): State {
   while (st.left(p.id)) {
     const len = Math.min(m, st.left(p.id));
     let cell: number | null = null;
-    for (const [e, t] of steps) if ((cell = pick(ctx, st, p, len, e, { late: true, tier: t })) != null) break;
+    // it misses its deadline either way, so it waits for the day
+    for (const c of [{ ...ctx, awake: true }, ctx]) {
+      for (const [e, t] of steps) if ((cell = pick(c, st, p, len, e, { late: true, tier: t })) != null) break;
+      if (cell != null) break;
+    }
     if (cell == null) { cell = Math.max(fallback, ...st.own(p.id).map(([a, l]) => ceil(a + l * MIN_MS, GRID_MS))); st.late.add(p.id); }
     place(st, p, cell * GRID_MS, len);
   }
@@ -364,10 +406,11 @@ function urgent(ctx: Ctx, st: State, p: Piece): State | null {
 }
 
 /** Slots stay where they are; started ones even on an open piece. Each piece with work left is placed by earliest deadline,
- *  bounded before unbounded: free time, a shrunk guess, now when urgent, a swap, relaxed hours, then late. */
+ *  bounded before unbounded. Waking hours first: free time in whole sittings, a shrunk guess, a swap, then shorter sittings.
+ *  Then any hour: free time, a shrunk guess, now when urgent, a swap, relaxed hours, then late. */
 export function plan(req: PlanRequest): PlanResponse {
   const { a, b } = stateOf(req.learned);
-  const ctx: Ctx = { now: req.nowMs, tz: req.timezone, c0: ceil(req.nowMs, GRID_MS), fit: priorFit(a, b), pieces: new Map(req.pieces.map((p) => [p.id, p])) };
+  const ctx: Ctx = { now: req.nowMs, tz: req.timezone, c0: ceil(req.nowMs, GRID_MS), fit: priorFit(a, b), pieces: new Map(req.pieces.map((p) => [p.id, p])), up: new Map() };
   let st = new State(req.fixed.map((i): Span => [i.startMs, i.endMs]), new Map(), new Map());
   for (const p of req.pieces) {
     const keep = p.slots.filter((s) => !p.open || s.startMs <= ctx.now).map((s): Sit => [s.startMs, s.durationMinutes]);
@@ -380,13 +423,20 @@ export function plan(req: PlanRequest): PlanResponse {
   for (const p of queue) {
     if (!st.left(p.id)) continue;
     // stated hours take whole sittings, moving a task without hours, before they split
-    const ranged = ranges(p).length > 0;
-    st = (ranged ? fill(ctx, st, p, null, ceil(st.left(p.id), p.maxSit)) : null)
-      ?? (ranged ? swap(ctx, st, p) : null)
+    const ranged = ranges(p).length > 0, rem = st.left(p.id), fewest = ceil(rem, p.maxSit);
+    const day = { ...ctx, awake: true };
+    const atLeast = Math.max(p.minSit, Math.min(WHOLE_MIN, rem, p.maxSit));
+    const whole = { ...p, minSit: atLeast, minWorkMinutes: p.minWorkMinutes == null ? undefined : Math.max(p.minWorkMinutes, Math.min(WHOLE_MIN, p.workMinutes)) };
+    st = (ranged ? fill(day, st, p, null, fewest) ?? fill(ctx, st, p, null, fewest) ?? swap(ctx, st, p) : null)
+      ?? fill(day, st, whole, null, Math.max(fewest, fdiv(rem, atLeast)))
+      ?? shrink(day, st, whole)
+      ?? (!ranged ? swap(day, st, whole) : null)
+      ?? (whole.minSit > p.minSit || whole.minWorkMinutes !== p.minWorkMinutes ? fill(day, st, p) : null)
       ?? fill(ctx, st, p)
       ?? shrink(ctx, st, p)
       ?? urgent(ctx, st, p)
       ?? (!ranged ? swap(ctx, st, p) : null)
+      ?? relax(day, st, p)
       ?? relax(ctx, st, p)
       ?? late(ctx, st, p);
   }

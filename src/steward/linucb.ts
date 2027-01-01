@@ -1,5 +1,4 @@
-/** M*: LinUCB over x = [local hour, kind group, pace] with zenflow's v9 settings and cold prior.
- *  Port of zenflow `services/bandit/src/linucb.py`; parity: `parity.test.ts`. */
+/** M*: LinUCB over x = [local hour, kind group, pace] with zenflow's v9 settings (`services/bandit/src/linucb.py`) and zen's own cold prior. */
 import type { Learned, TaskKind } from "./types";
 
 // Kind group: study is the base; social and personal add 1, cos and sin of the time of day.
@@ -45,9 +44,16 @@ export const KERNEL: number[][] = centre.map((ci) => {
 });
 
 // Cold value of each local hour: day 08:00-21:59 high, meals 11:00-12:59 and 17:00-18:59 lower
-// (the first free gaps after DLU lectures), night below an hour the student dragged a task off once.
-const TARGET = [...Array(8).fill(-1), ...Array(14).fill(0.4), ...Array(2).fill(-1)] as number[];
+// (the first free gaps after DLU lectures), night below an hour the student dragged a task off once. Sleep is
+// worst: work that has to go outside the day takes 7:00 or 22:00 before 2:00.
+const TARGET = [...Array(6).fill(-1.5), -1, -0.6, ...Array(14).fill(0.4), -0.6, -1] as number[];
 for (const h of [11, 12, 17, 18]) TARGET[h] = 0.2;
+/** At least half of these local half hours are day hours of the cold prior: 21:00 to 22:30 and 7:00 to 9:00 are. */
+export const inDay = (halves: ArrayLike<number>) => {
+  let day = 0;
+  for (let i = 0; i < halves.length; i++) day += TARGET[halves[i] >> 1] > 0 ? 1 : -1;
+  return day >= 0;
+};
 
 /** Hour weights theta with m @ theta near target, under a small ridge. */
 function priorHours(m: number[][], target: number[]): number[] {
