@@ -34,7 +34,7 @@ A gate failure ends the review: verdict "changes requested".
 
 ## ARCH: architecture
 - ARCH1. The app talks to its server only through `api/*` and `localAdapter`. No screen imports `src/server` directly, except settings reading telemetry opt-out.
-- ARCH2. `src/steward` stays equal to zenflow's Python v9: `CI=1 pnpm vitest run src/steward` passes its 395 recorded plans. A steward change is a port from zenflow with re-recorded fixtures, never a local tweak.
+- ARCH2. `src/steward` is zen's own, no longer equal to zenflow's Python. `CI=1 pnpm vitest run src/steward` passes its 390 recorded plans. A change that re-records them says which cases moved and why, and has a test of its own in `plan.test.ts`.
 - ARCH3. `src/server` keeps zenflow's service shapes, so a zenflow change ports file for file. zen-only code is marked `zen:` in a one-line comment.
 - ARCH4. Starts and lengths sit on the 30 minute grid; synced fixed times snap to 15.
 - ARCH5. A repeat is rows, one per occurrence.

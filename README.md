@@ -54,7 +54,7 @@ zen checks for new versions itself and shows you what changed.
 
 ## For the curious
 
-zen is [zenflow](https://github.com/usezenflow/zenflow) running entirely on the phone. zenflow's backend services run in-process over a local SQLite store. Its v9 steward, a contextual bandit (LinUCB), is ported to TypeScript and held to the Python by 395 recorded plans. Speech goes through the system recognizer, and a rule reader with tiny static embeddings turns words into tasks. Anonymous usage goes to a small Cloudflare worker ([sink/](sink/)) that shows zenflow's v9 measures. In a 30-day simulation the learned planner kept 58% of placements untouched, against 27% for a greedy scheduler ([ADR-0001](docs/adr/0001-local-first.md)). Those are simulated results, not field data.
+zen is [zenflow](https://github.com/usezenflow/zenflow) running entirely on the phone. zenflow's backend services run in-process over a local SQLite store. Its v9 steward, a contextual bandit (LinUCB), was ported to TypeScript and has been zen's own since 2027-01: it fills the day before it uses the night. Speech goes through the system recognizer, and a rule reader with tiny static embeddings turns words into tasks. Anonymous usage goes to a small Cloudflare worker ([sink/](sink/)) that shows zenflow's v9 measures. In a 30-day simulation the learned planner kept 58% of placements untouched, against 27% for a greedy scheduler ([ADR-0001](docs/adr/0001-local-first.md)). Those are simulated results, not field data.
 
 - [Architecture](docs/architecture/), with C4 diagrams
 - [Product](PRODUCT.md) · [Design](DESIGN.md) · [Mind and ears](docs/mind.md) · [Decisions](docs/adr/)

@@ -44,10 +44,10 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## What zen is
 
-zenflow running on the phone, with no server to host. `src/steward` is zenflow's v9 LinUCB steward in TypeScript, `src/server` its backend over an in-memory store saved to SQLite, and the screens are its mobile app. zen adds the DLU fetchers, the rule reader, widgets and local notifications. Anonymous usage goes to the Cloudflare worker in `sink/`.
+zenflow running on the phone, with no server to host. `src/steward` is the LinUCB steward, grown from zenflow's v9 and zen's own since 2027-01, `src/server` its backend over an in-memory store saved to SQLite, and the screens are its mobile app. zen adds the DLU fetchers, the rule reader, widgets and local notifications. Anonymous usage goes to the Cloudflare worker in `sink/`.
 
 Invariants:
-- `src/steward` places every recorded plan in `src/steward/fixtures/parity.json` exactly as zenflow's Python. Change it only by porting.
+- `src/steward` places every recorded request in `src/steward/fixtures/recorded.json` as before. A change that moves some is looked at case by case, then recorded again (`RECORD=1 pnpm vitest run src/steward`).
 - No text the student wrote leaves the phone. Telemetry rows pass `sink/src/metrics.ts` → `validateEv`.
 - Every DLU portal request sends `Origin: https://online.dlu.edu.vn`.
 - Route handlers hold `Server.serial`. Never take it again inside one.

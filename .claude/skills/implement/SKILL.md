@@ -23,7 +23,7 @@ A request, an issue number (`gh issue view <n>`), or a plan step.
 ## Rules
 - Lazy about the solution, never about the change: finish the callers, tests and fixtures it breaks.
 - Delete before adding. Reuse what zen or zenflow already has.
-- `src/steward` changes only by porting from zenflow (`port` skill).
+- A change in `src/steward` compares the recorded plans before and after, then records them again (`RECORD=1 pnpm vitest run src/steward`).
 - Never touch `ios/` or `android/`. Native behaviour goes in `app.json` and config plugins.
 - Install with `pnpm expo install <pkg>`. No `package-lock.json`.
 

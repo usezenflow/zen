@@ -1,4 +1,5 @@
-"""Records zenflow's steward answers for random requests, for src/steward/parity.test.ts.
+"""Made the random requests of src/steward/fixtures/recorded.json, with zenflow's answers.
+Not for recording again: zen's own answers replaced those in 2027-01 (RECORD=1 in src/steward/plan.test.ts), so never write over that file.
 Run from zenflow/services/bandit: .venv/bin/python <this file> <out.json> [n]"""
 import json, sys
 import numpy as np
