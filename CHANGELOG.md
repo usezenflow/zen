@@ -1,5 +1,15 @@
 # zen
 
+## 27.1.15
+
+### Patch Changes
+
+- Việc được xếp vào sớm hơn, không để tới sát hạn. Việc hôm qua chưa làm thì app tự dời sang giờ khác trước hạn
+- Gõ lịch thi thì chỉ có một kế hoạch ôn, thường bắt đầu khoảng 10 ngày trước buổi thi. Thi dời lên sớm thì giờ ôn cũng dời theo
+- Hạn xa tới 120 ngày giữ đúng ngày bạn gõ, không còn bị kéo về trong 30 ngày
+- Gõ “bơi” là một buổi, không tự lặp cả tháng. Gõ “học bơi 2 buổi t3 t6” là đúng 2 buổi vào hai ngày đó
+- Thời lượng đoán sát hơn và học theo thời lượng bạn sửa. Bài trên LMS không còn bài nào cũng 3 tiếng: điểm danh 30 phút, bài lớn chia nhiều buổi
+
 ## 27.1.14
 
 ### Patch Changes
