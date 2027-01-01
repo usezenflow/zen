@@ -16,6 +16,7 @@ beforeEach(() => reset());
 
 it("carries the student's own open work and leaves the rest", () => {
   expect(sessionOf(task({ deadline: NOW + 48 * H }), [], NOW)).toMatchObject({ type: "TASK", title: "Đọc sách", durationMinutes: 60, deadline: new Date(NOW + 48 * H).toISOString() });
+  expect(sessionOf(task({ deadline: NOW + 48 * H, effortGuessed: true }), [], NOW)).toMatchObject({ durationGuessed: true });
   expect(sessionOf(task({ doneAt: NOW - H }), [], NOW)).toBeNull();
   expect(sessionOf(task({ deletedAt: NOW - H }), [], NOW)).toBeNull();
   expect(sessionOf(task({ source: "dlu" }), [], NOW)).toBeNull(); // the sync brings these back
