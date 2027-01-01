@@ -860,6 +860,8 @@ const NUM_WORDS = ["một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám
 const numOf = (w: string) => (/^\d/.test(w) ? +w : NUM_WORDS.findIndex((x) => fold(x).text === fold(w).text.toLowerCase()) + 1);
 const unitOf = (w: string) => ({ ngay: "ngày", tuan: "tuần", thang: "tháng", nam: "năm" })[fold(w).text.toLowerCase()] ?? w;
 const EN_DAY: Record<string, string> = { monday: "thứ 2", tuesday: "thứ 3", wednesday: "thứ 4", thursday: "thứ 5", friday: "thứ 6", saturday: "thứ 7", sunday: "chủ nhật" };
+/** "trong tuần", "tuần này", "this week": the days left of it. "ngày trong tuần" is a weekday, "trong tuần tới" the next one. */
+export const THIS_WEEK = /(?<![\p{L}\d])(?<!(?:ngày|ngay|hôm|hom)\s+)(?:(?:trong\s+)?(?:tuần|tuan)\s+(?:này|nay)|trong\s+(?:tuần|tuan)(?!\s+(?:sau|tới|toi|trước|truoc|đầu|dau|một|mot|mỗi|moi)(?!\p{L}))|(?:(?:in|during)\s+)?this\s+week)(?![\p{L}\d])/giu;
 let REPEATS: [RegExp, (m: RegExpExecArray) => string][] | undefined;
 /** Every way of saying a repeat, rewritten to the one form the mentions and rules read: "tối nào cũng" is "mỗi tối", "2 tuần một lần" is "mỗi 2 tuần". */
 function repeats(): [RegExp, (m: RegExpExecArray) => string][] {
@@ -879,7 +881,13 @@ function repeats(): [RegExp, (m: RegExpExecArray) => string][] {
   // A number after these is a label, a weekday or a clock: "bài 3 buổi tối mai", "thứ 3 buổi tối", "lúc 8 buổi tối", "8h 30 buổi tối"
   const COUNT = `(?<![\\p{L}\\d:/.\\-])(?<!(?:${["bài", "chương", "phần", "câu", "mục", "đề", "tập", "tuần", "tiết", "lớp", "nhóm", "ngày", "tháng", "số", "thứ", "buổi", "lúc", "vào", "từ", "đến", "trước", "giờ"].map(P).join("|")}|lab|\\dh|(?:${P("thứ")}|t)\\s*\\d[\\d\\s,]*(?:${P("và")})?)\\s*)${NUM}\\s+${TIMES}`;
   const WEEK = `${P("tuần")}\\s+(?:sau|này|nay|tới|toi)`;
-  const PARTS = `${PART}(?:\\s*(?:,|${P("và")})\\s*${PART})*${R}`;
+  const PARTS = `${PART}(?:\\s*(?:,|/|${P("và")}|${P("hoặc")}|${P("hay")})\\s*(?:${P("buổi")}\\s+)?${PART})*${R}`;
+  // the pieces of "tuần này, 2 buổi, chiều hoặc tối", said in any order
+  const SAID_COUNT = `(?<![\\p{L}\\d:/.\\-])(?:\\d{1,2}|${[...NUM_WORDS.map(P), "one", "two", "three", "four", "five", "six", "seven"].join("|")})\\s+(?:${TIMES}|sessions?)${R}`;
+  const EN_PARTS = "(?:(?:in|on)\\s+)?(?:the\\s+)?(?:morning|afternoon|evening)s?(?:\\s+(?:or|and)\\s+(?:in\\s+)?(?:the\\s+)?(?:morning|afternoon|evening)s?)*(?!\\p{L})";
+  // a comma between two parts is a space by now: "sáng, chiều hoặc tối"
+  const SAID_PARTS = `${L}(?:${P("vào")}\\s+)?(?:${P("buổi")}\\s+)?${PARTS}(?:(?:\\s*,)?\\s+(?:${P("hoặc")}\\s+)?${PARTS})*|${L}${EN_PARTS}`;
+  const PIECE = `(?:${THIS_WEEK.source}|${SAID_COUNT}|${SAID_PARTS})`;
   // "3 buổi tới" is the next three, never evenings
   const evening = (m: RegExpExecArray, to: string) => (/\stới$/iu.test(m[0]) ? m[0] : to);
   const DAY = `(?:${["mỗi", "hàng", "hằng"].map(P).join("|")})\\s+${P("ngày")}`;
@@ -893,6 +901,34 @@ function repeats(): [RegExp, (m: RegExpExecArray) => string][] {
     [/(?<!\p{L})(?:a\s+(?:few|couple)(?:\s+of)?|several)\s+(?=(?:sessions|mornings|afternoons|evenings)(?!\p{L}))/giu, (m) => (/couple/i.test(m[0]) ? "2 " : "3 ")],
     // "vài buổi": three, there to change before it is saved
     [re(`${L}(?:${ONE}\\s+)?(?:${P("vài")}|${P("mấy")})\\s+(${TIMES})${R}(?!\\s+${P("nữa")})`), (m) => `3 ${m[1]}`],
+    // "tuần này học toán 3 buổi": the week beside its count
+    [re(`(?<=^|\\n)\\s*(${THIS_WEEK.source})\\s*,?\\s+([^\\n,;\\d]*?\\p{L})\\s*,?\\s+(${SAID_COUNT}(?:\\s*,?\\s*(?:${SAID_PARTS}))?)(?=\\s*(?:\\n|$))`), (m) => `${m[2]} ${m[3]} ${m[1]}`],
+    // "tuần này 2 buổi chiều hoặc tối", "2 buổi, tuần này, chiều hoặc tối": one order, the part, the count, then this week. The count may be unsaid.
+    [
+      re(`(?:\\s*,)?\\s*${PIECE}(?:\\s*,?\\s*${PIECE}){1,2}`),
+      (m) => {
+        const all = (s: string) => [...m[0].matchAll(re(s))].map((x) => x[0]);
+        const [weeks, counts] = [all(THIS_WEEK.source), all(SAID_COUNT)];
+        const parts = all(SAID_PARTS);
+        // "3 buổi tối tới" is no evening of this week, "mỗi ngày 2 buổi" no count of it
+        if (re(`${P("ngày")}\\s*$`).test(m.input.slice(0, m.index)) || weeks.length !== 1 || counts.length > 1 || parts.length > 1 || /\stới$/iu.test(parts[0] ?? "")) return m[0];
+        // with no count, only a choice of parts: "tuần này buổi tối" already reads as one task, and "sáng, tối dọn phòng" opens another
+        const ends = /^\s*(?:\n|$)/.test(m.input.slice(m.index + m[0].length));
+        if (!counts.length && !re(`${P("hoặc")}|${P("hay")}|/|(?<!\\p{L})or(?!\\p{L})${ends ? "|," : ""}`).test(parts[0])) return m[0];
+        const said = counts[0]?.split(/\s+/)[0].toLowerCase() ?? "";
+        const n = counts.length ? `${numOf(said) || EN_NUM.indexOf(said) + 1} buổi ` : "";
+        // the count is the whole week's: "3 buổi sáng và tối" is three, not three of each
+        const part = [...(parts[0] ?? "").toLowerCase().replace(/(morning|afternoon|evening)s?/g, (_, w: string) => EN_PART[w]).matchAll(re(`${L}${PART}${R}`))].map((x) => x[0]).join(" hoặc ");
+        // ", tuần này 3 buổi gym": words after it make it a task of its own, so its comma stays
+        const own = /^\s*,/.test(m[0]) && /^[ ]*\p{L}/u.test(m.input.slice(m.index + m[0].length));
+        return `${own ? "," : ""} ${part ? `buổi ${part} ` : ""}${n}tuần này`;
+      },
+    ],
+    // "viết báo cáo, 3 buổi tuần này tập gym": the title first, or the count joins the task before the comma
+    [
+      re(`(?<=(?:^|[,;\\n])\\s*)((?:${P("buổi")}\\s+${PARTS}\\s+)?${SAID_COUNT}\\s+(?:${P("trong")}\\s+)?${P("tuần")}\\s+(?:này|nay))\\s+(?!(?:${["lúc", "vào", "từ", "trước", "sau", "đến", "tới", "mỗi", "và", "hoặc", "ở", "tại", "cho", "với", "nhé", "nha", "ạ", "buổi"].map(P).join("|")}|${PART})${R})(\\p{L}[^,;.\\n]*?)(?=\\s*(?:[,;.\\n]|$))`),
+      (m) => `${m[2]} ${m[1]}`,
+    ],
     // "3 sessions next week", "three evenings a week", "2 sessions of math": as "3 buổi"
     [
       new RegExp(`(?<![\\p{L}\\d:/.])(\\d{1,2}|${EN_NUM.join("|")})\\s+(sessions?|mornings|afternoons|evenings)(?:\\s+of(?=\\s))?(?:\\s+(?:(?:on|in|over)\\s+)?(?:(this|next|a|per|each|every)\\s+(week|day))(?!\\p{L}))?(?!\\p{L})`, "giu"),
@@ -992,6 +1028,9 @@ function repeats(): [RegExp, (m: RegExpExecArray) => string][] {
       (m) => `${numOf(m[1])} buổi một tuần`,
     ],
     // weekdays: "các ngày trong tuần", "mỗi ngày trừ cuối tuần", "từ thứ hai tới thứ sáu" (a span "đến thứ 6 tuần sau" is dates, not a repeat)
+    // "mỗi ngày trong tuần này" names one week, all its days
+    [re(`${L}(?:${P("các")}|${P("mỗi")}|${P("hàng")}|${P("hằng")})\\s+${P("ngày")}\\s+${P("trong")}\\s+(${WEEK})${R}`), (m) => `mỗi ngày ${m[1]}`],
+    [/(?<![a-z])(?:every\s?day|daily)\s+(this|next)\s+week(?![a-z])/gi, (m) => `mỗi ngày tuần ${/this/i.test(m[1]) ? "này" : "sau"}`],
     [re(`${L}(?:${P("các")}|${P("mỗi")}|${P("hàng")}|${P("hằng")})\\s+${P("ngày trong tuần")}${R}`), () => "ngày thường"],
     [re(`${L}(?:${P("mỗi")}|${P("hàng")}|${P("hằng")})\\s+${P("ngày trừ cuối tuần")}${R}`), () => "ngày thường"],
     [
@@ -1932,6 +1971,8 @@ export function repair(raw: string, source: ReaderSource): Repaired {
   if (DAY_TASK_LINE.test(r.text)) r = sub(r, DAY_TASK, (m) => `, ${m[0].trimStart()}`);
   // "học toán 2 tiếng mai, tối": the only part of the day, after a comma, is that task's
   r = sub(r, /^([^,;\n]*),\s*((?:buổi\s+)?(?:sáng|trưa|chiều|tối))\s*$/giu, (m) => (/(?<!\p{L})(?:sáng|trưa|chiều|tối|đêm)(?!\p{L})|\d\s*h(?!\p{L})/iu.test(m[1]) ? m[0] : `${m[1]} ${m[2]}`));
+  // "học guitar, chiều hoặc tối": either part of that task, never two named "Chiều" and "Tối"
+  r = sub(r, /(?<=^[^,;\n]*\p{L}[^,;\n]*)\s*,\s*((?:buổi\s+|buoi\s+)?(?:sáng|trưa|chiều|tối|sang|trua|chieu|toi)(?:(?:\s*\/\s*|\s+(?:hoặc|hoac|hay|or)\s+)(?:buổi\s+|buoi\s+)?(?:sáng|trưa|chiều|tối|sang|trua|chieu|toi))+)\s*$/gimu, (m) => ` ${m[1]}`);
   // "mỗi ngày 21h, 30p": the length after the comma is that task's
   r = sub(r, /(?<![\p{L}\d:.,-])(1[3-9]|2[0-3])\s*h\s*,\s*(\d{1,3})\s*(?:p|phút|phut|mins?)(?!\p{L})/giu, (m) => `lúc ${m[1]}h trong ${m[2]} phút`);
   // "18h 22h": a second bare clock right after the first is its end ("18h-22h"), never a length

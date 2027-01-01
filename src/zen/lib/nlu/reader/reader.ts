@@ -22,6 +22,7 @@ import {
   type Prior,
   firstUrl,
   resolveDate,
+  WEEK_KEY,
 } from "./assemble";
 import { applyDayPick, hidePick, joinFragments, type CalDay } from "./daypick";
 import { applyImplied } from "./implied";
@@ -405,7 +406,8 @@ function readLine(raw: string, opts: ReadOpts): ReaderResult {
       const undated = !findMentions(p.text).some((x) => x.kind === "date" || x.kind === "time");
       for (const it of per[k]) {
         if (!it.windows?.length && undated && !it.startsAt && !it.rrule && (it.type === "PLAN" || it.type === "ASSIGNMENT")) it.windows = [spec.window];
-        if (it.windows?.length) partDue.set(it, end);
+        // "sáng hoặc tối": any of its parts, so the day's end
+        if (it.windows?.length) partDue.set(it, it.windows.length > 1 ? "23:59" : end);
       }
     });
     const dayOf =(it: ReaderItem) =>
@@ -439,6 +441,11 @@ function readLine(raw: string, opts: ReadOpts): ReaderResult {
       if (s.deadline) it.inferred.push("deadline");
     };
     const dates = mentions.filter((m) => m.kind === "date");
+    // "A, B 3 buổi tuần này": A has the week its sessions are spread over, never one session's day or its part
+    const spanFor = (it: ReaderItem): Span => {
+      const rows = it.planKey?.startsWith(WEEK_KEY) ? own.filter((x) => x.planKey === it.planKey && x.deadline) : [];
+      return rows.length ? { notBefore: rows.map((x) => x.notBefore!).sort()[0], deadline: rows.map((x) => x.deadline!).sort().at(-1) } : it;
+    };
     // "tháng này" is a span from today to the month's end; "hết tháng này" stays a deadline alone
     if (
       dates.length === 1 &&
@@ -482,7 +489,7 @@ function readLine(raw: string, opts: ReadOpts): ReaderResult {
         carry =
           // a date that follows an item of its line is that item's own: "học toán, sáng mai dọn phòng, gọi mẹ" gives it to "dọn phòng" only
           leadDate && lineItems.length === 0 && src && (src.notBefore || src.deadline)
-            ? { notBefore: src.notBefore, deadline: src.deadline, windows: src.windows }
+            ? { ...spanFor(src), windows: src.windows }
             : undefined;
     }
     // a trailing date ends the line: "học toán, viết báo cáo tuần sau" gives its span to the items before it
@@ -496,7 +503,7 @@ function readLine(raw: string, opts: ReadOpts): ReaderResult {
       const src = [...own].reverse().find((it) => it.notBefore || it.deadline);
       if (src)
         for (const it of [...lineItems, ...own])
-          if (flexible(it) && !it.deadline) apply(src, it);
+          if (flexible(it) && !it.deadline) apply(spanFor(src), it);
     }
     lineItems.push(...own);
     if (mentions.some((m) => m.kind === "date" || m.kind === "time"))

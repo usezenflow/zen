@@ -151,17 +151,37 @@ const SIT_COUNT = /(?<![\d/.:a-z])(?<!(?<![a-z])(?<!(?:hoc|on|lam|tap|doc) )(?:b
 
 const PART_WINDOW: Record<string, ReaderWindow> = { sang: "MORNING", trua: "NOON", chieu: "AFTERNOON", toi: "NIGHT" };
 const countOf = (it: ReaderItem) => {
-  const m = SIT_COUNT.exec(fold(it.evidence).text);
-  return m ? (SPOKEN_N[m[1]] ?? +m[1]) : 0;
+  const f = fold(it.evidence).text;
+  const m = SIT_COUNT.exec(f);
+  if (!m) return 0;
+  // "học guitar 4 buổi": the count left at the end of the title; the 3 of "bài 3 3 buổi" is the title's own
+  const last = f.slice(0, m.index).trim().split(/\s+/).at(-1);
+  if (last && fold(it.title).text.toLowerCase().endsWith(`${last} ${m[1]}`)) it.title = it.title.slice(0, -m[1].length).trimEnd();
+  return SPOKEN_N[m[1]] ?? +m[1];
 };
+
+/** One counted session of a guessed length: the class's own, an hour of a chore, else 90 minutes as all deep work (size.ts). */
+export const sittingOf = (it: Pick<ReaderItem, "sittingMinutes" | "sized" | "guessMin" | "durationMinutes">): number =>
+  // sized with no guessMin: a practice, its length is one session's
+  it.sittingMinutes ?? (it.sized ? (it.guessMin ? 60 : it.durationMinutes!) : 90);
+
+/** "3 buổi/tuần", "3 buổi tuần sau": the sessions of a repeat. Folded. */
+const RATE = /(?<![\d/.:a-z])(?:\d{1,2}|hai|ba|bon|nam|sau|bay|tam|chin|muoi) buoi(?![a-z])/;
 
 /**
  * "ôn thi 5 buổi trước 25/11": one task in that many sittings, each the said length ("mỗi buổi 2 tiếng" reads as one
- * sitting's length) or the class's sitting, 60 minutes when it has none. A repeat counts its own sessions.
+ * sitting's length) or `sittingOf` its class. A repeat's session, or a day's of "mỗi ngày", is one sitting, never the whole project again.
  */
 function sittings(it: ReaderItem, days: ReaderItem[]): ReaderItem {
+  const n = it.rrule ? 0 : countOf(it);
+  const counted = it.rrule ? RATE.test(fold(it.evidence).text) : n === 1;
+  const daily = /FREQ=DAILY/.test(it.rrule ?? "") || it.planKey?.startsWith("recur");
+  if (!said(it) && (counted || (it.sittingMinutes && daily))) {
+    it.durationMinutes = counted ? sittingOf(it) : Math.min(it.durationMinutes!, it.sittingMinutes!);
+    delete it.sittingMinutes;
+    it.guessMin = undefined;
+  }
   if (it.rrule) return it;
-  const n = countOf(it);
   // "3 buổi tối trước t2": the part is the sessions', never the hour they are due
   const f = fold(it.evidence).text;
   const part = /(?<![a-z])buoi (sang|trua|chieu|toi) \d{1,2} buoi(?![a-z])/.exec(f)?.[1];
@@ -172,7 +192,7 @@ function sittings(it: ReaderItem, days: ReaderItem[]): ReaderItem {
   if (n < 2 || n > 30) return it;
   // "tổng cộng 6 tiếng": a said total is shared out
   const total = /(?<![a-z])tong(?: cong)?(?![a-z])/.test(fold(it.evidence).text);
-  const per = said(it) ? (total ? Math.max(15, Math.round(it.durationMinutes! / n / 15) * 15) : it.durationMinutes!) : (it.sittingMinutes ?? (it.sized && !it.guessMin ? it.durationMinutes! : 60)); // sized with no guessMin: a practice, its length is one session's
+  const per = said(it) ? (total ? Math.max(15, Math.round(it.durationMinutes! / n / 15) * 15) : it.durationMinutes!) : sittingOf(it);
   // "2 buổi t3 t5": the count is all the days', the first ones taking what is over
   const mine = Math.max(1, Math.floor(n / days.length) + (days.indexOf(it) < n % days.length ? 1 : 0));
   if (mine > 1) it.sittingMinutes = per;

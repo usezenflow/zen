@@ -181,14 +181,16 @@ const PARTS: [ReaderWindow, number][] = [["MORNING", 660], ["AFTERNOON", 1080], 
  * else several a day, each in its own part, spread over the parts left. A day offset from today and the part.
  * shortcut: past three a day (or the parts left today) the rest are dropped, since two rows of one day and part are one row.
  */
-export function weekSessions(n: number, ref: ReaderWC, minutes = 60, said?: ReaderWindow[]) {
+export function weekSessions(n: number, ref: ReaderWC, minutes = 90, said?: ReaderWindow[]) {
   const now = (ref.h ?? 0) * 60 + (ref.mi ?? 0);
   const left = (7 - dowOf(ref.y, ref.m, ref.d)) % 7;
-  // the parts each day still has: today only those with an hour of room left
-  const days = Array.from({ length: left + 1 }, (_, off) => ({
+  // the parts each day still has: today only those with `room` left
+  const open = (room: number) => Array.from({ length: left + 1 }, (_, off) => ({
     off,
-    parts: PARTS.filter(([w, end]) => (!said || said.includes(w)) && (off > 0 || end - now >= minutes)).map(([w]) => w),
+    parts: PARTS.filter(([w, end]) => (!said || said.includes(w)) && (off > 0 || end - now >= room)).map(([w]) => w),
   })).filter((d) => d.parts.length);
+  // today needs room for a whole session, or an hour when the other days cannot give each session its own
+  const whole = open(minutes), days = whole.length < n ? open(Math.min(60, minutes)) : whole;
   // nothing left of the week: one session today, as the plain day reads
   if (!days.length) return [{ off: 0, window: undefined as ReaderWindow | undefined }];
   if (n <= days.length)

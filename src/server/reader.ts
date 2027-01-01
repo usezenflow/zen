@@ -9,7 +9,7 @@ import { fold } from "@/zen/lib/nlu/reader/fold";
 import { findMentions } from "@/zen/lib/nlu/reader/mentions";
 import { read } from "@/zen/lib/nlu/reader/reader";
 import { addDaysTo, repeatDaysOf, repeatEnd, spanEnd, weekdayOfDay } from "@/zen/lib/nlu/reader/repeat";
-import { repair } from "@/zen/lib/nlu/reader/repair";
+import { repair, THIS_WEEK } from "@/zen/lib/nlu/reader/repair";
 import { MINUTES, unshort } from "@/zen/lib/nlu/reader/short";
 import { BETWEEN, type SaidSittings, sittingsIn } from "@/zen/lib/nlu/reader/sittings";
 import type { CalDay } from "@/zen/lib/nlu/reader/daypick";
@@ -315,13 +315,15 @@ function requestOf<T extends { text?: unknown; ref?: unknown; note?: unknown; so
   return { ...rest, text: typeof text === "string" ? text : "", source: SOURCES.find((x) => x === source) ?? "typed", ref: validRef(ref) ? ref : undefined, note: typeof note === "string" || note === null ? note : undefined };
 }
 
+const thisWeek = (text: string) => text.replace(THIS_WEEK, "tuần này");
+
 /** One edit line as the fields it changes: an amount ("lùi 30 phút", "thêm 15 phút"), a new name, or a phrase the reader reads ("mai 3h chiều 90 phút"). */
 export function editFields(req: EditRequest, now = Date.now()): EditFields {
   const out: EditFields = {};
   let text = MINUTES.reduce((t, [rule, to]) => t.replace(rule, (...m) => to(m as unknown as RegExpExecArray)), String(req.text ?? "").slice(0, 300).normalize("NFC").trim());
   const own = wholeEdit(req, text);
   if (own) return own;
-  const sittings = sittingEdits(req, text, now);
+  const sittings = sittingEdits(req, thisWeek(text), now);
   if (sittings) return sittings;
   // "nghỉ tết", "skip dec 25": a skip never moves the item to that day
   if (/^(?:nghi|skip|bo qua)(?![a-z])/.test(fold(text).text)) return {};
@@ -339,6 +341,7 @@ export function editFields(req: EditRequest, now = Date.now()): EditFields {
   const renamed = renamedTo(req, text, now);
   if (renamed) return renamed;
   text = spellEnd(text);
+  text = thisWeek(text);
   text = text.replace(/(?:\s+(?:đi|nhé|nha|giúp|với|luôn|please))+[.!]*$/iu, "").replace(/[.!]+$/, "");
   // "nhắc trước 1 tiếng và 10 phút": read and cut out, so its minutes are never the length
   const f0 = fold(text);

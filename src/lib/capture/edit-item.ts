@@ -5,6 +5,7 @@ import { fold } from "@/lib/fold";
 import { clock, clockFor, DAY1, dayFor, endAt, titled } from "@/lib/home/edit";
 import { type SeriesWords, seriesWords } from "@/lib/series";
 import { addDaysTo, boundRule, codesOf, daysOfCodes, weekdayOfDay } from "@/zen/lib/nlu/reader/repeat";
+import { sittingOf } from "@/zen/lib/nlu/reader/sizing";
 
 const stamp = (day: string, m: number) => (m >= DAY1 ? `${addDaysTo(day, 1)} ${clock(m - DAY1)}` : `${day} ${clock(m)}`);
 const minutesOf = (s: string) => Number(s.slice(11, 13)) * 60 + Number(s.slice(14, 16));
@@ -169,8 +170,9 @@ export function editItem(item: ReaderItem, words: SeriesWords, fields: EditField
 		if (w !== words || ruled) next = repeated(item, w, sittings, today);
 		if (item.rrule && f.shift?.days) next = { ...next, rrule: movedRule(next.rrule as string, f.shift.days) };
 	} else if (words.count !== undefined && item.durationMinutes && !item.startsAt) {
-		// "3 buổi": the same work in three sittings, each 30 minutes to 4 hours.
-		const sitting = Math.min(240, Math.max(30, Math.ceil(item.durationMinutes / words.count / 5) * 5));
+		// "3 buổi": a said length in three sittings; a guessed one is the length of each, as when the line is typed whole. 30 minutes to 4 hours.
+		const each = item.inferred.includes("durationMinutes") ? sittingOf(item) : item.durationMinutes / words.count;
+		const sitting = Math.min(240, Math.max(30, Math.ceil(each / 5) * 5));
 		next = { ...item, sittingMinutes: sitting, durationMinutes: sitting * words.count, inferred: item.inferred.filter((k) => k !== "durationMinutes") };
 	} else if (words.scope === "following" && f.len !== undefined && !item.startsAt && (item.durationMinutes ?? 0) > f.len) {
 		// "mỗi buổi 1 tiếng": the same work in sittings of that length.

@@ -295,9 +295,11 @@ function phraseCueSpans(text: string): [number, number][] {
     ]),
   ];
 }
+/** Opens the `planKey` of the rows of "3 buổi tuần này". */
+export const WEEK_KEY = "week";
 /** Folded words that open a task with no date and no clock: "mua sữa", "nộp bài". */
 export const TASK_VERB =
-  /^(mua|di|nop|lam|hoc|goi|viet|doc|don|rua|giat|nau|tap|gui|chay|soan|on|tim|dat|dong|tra|lay|ghi|xem|sua|in|uong|ngu|an|quet|cat|ve)(?![a-z])/;
+  /^(mua|di|nop|lam|hoc|goi|viet|doc|don|rua|giat|nau|tap|gui|chay|soan|on|tim|dat|dong|tra|lay|ghi|xem|sua|in|uong|ngu|an|quet|cat|ve|plan)(?![a-z])/;
 /** Task words anywhere in a piece: "nhớ", "chuẩn bị", "mua quà", "nộp bài". A holiday or birthday with one is a task. */
 const TASK_WORD = /\b(nho|nhac|chuan bi|mua|nop|lam|viet|gui|soan|on bai)\b/;
 
@@ -2819,7 +2821,8 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
           // "cafe cn này": a task with no due cue happens on its day, not any time before
           // "ngày 20/11", "vào thứ 6": the at-words name the day the same way
           if (kind === "PLAN" && !due && (!cue || (cue.role === "at" && cue.days === undefined)))
-            item.notBefore = stamp(date, 0, 0);
+            // "tuần này" is any day left of it, not the Sunday that ends it
+            item.notBefore = stamp(!recur && sorted.length === 1 && sorted[0].v.k === "week" && sorted[0].v.off === 0 ? ctx.ref : date, 0, 0);
           if (partSpec) {
             // a due cue makes the part of the day a deadline clock only
             if (!due) item.windows = partWindows;
@@ -2901,15 +2904,17 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
             ctx.affinity,
           ),
         );
-      else
-        produced.push(
-          emit(
-            officeHours && type === "BUSY" ? "PLAN" : type,
-            range.from.wc,
-            range.from.how,
-            range.to.wc,
-          ),
+      else {
+        const it = emit(
+          officeHours && type === "BUSY" ? "PLAN" : type,
+          range.from.wc,
+          range.from.how,
+          range.to.wc,
         );
+        // "mỗi ngày tuần sau" ends with that week; "từ tuần sau" has no end
+        if (span && it.rrule && !fromDate && sorted[0].v.k === "week" && !/;(?:UNTIL|COUNT)=/.test(it.rrule)) it.rrule = withBounds(it.rrule, "", span.to);
+        produced.push(it);
+      }
     } else if (recur && (type === "PLAN" || type === "ASSIGNMENT") && !fixed) {
       // a recurring task is one row per day to its deadline; with no date it is one daily rrule row
       const last = listed.at(-1)?.res.wc;
@@ -2918,15 +2923,17 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
       const planKey = `recur${produced.length}`;
       const monthly = recur.v.k === "recur" && recur.v.freq === "MONTHLY";
       const inWeek = thisWeekCount(fpiece);
-      const parts = inWeek ? emit("PLAN", ctx.ref, "rel").windows : undefined;
-      const sessions = inWeek ? weekSessions(inWeek, ctx.ref, 60, parts) : [];
+      const one = inWeek ? emit("PLAN", ctx.ref, "rel") : undefined;
+      const parts = one?.windows;
+      // shortcut: an unsaid length needs 90 minutes of room tonight, a 30-minute yoga too, since sizing.ts runs later; size the class here if that skips evenings
+      const sessions = inWeek ? weekSessions(inWeek, ctx.ref, one!.inferred.includes("durationMinutes") ? undefined : one!.durationMinutes, parts) : [];
       if (sessions.length) {
         // "3 buổi trong tuần này": one row a session in the days left, a day with several keeps them in different parts
-        const key = `week${produced.length}`;
+        const key = `${WEEK_KEY}${produced.length}`;
         for (const { off, window } of sessions) {
           const it = emit("PLAN", addDays(ctx.ref, off), "rel");
           const day = stamp(addDays(ctx.ref, off), 0, 0).slice(0, 10);
-          it.notBefore = `${day} 00:00`;
+          it.notBefore = `${day} ${(fromCue && it.notBefore?.slice(11)) || "00:00"}`;
           it.deadline = `${day} 23:59`;
           if (window) it.windows = [window];
           else if (!parts) delete it.windows;
@@ -2955,12 +2962,14 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
       } else if (count > MAX_SESSION_DAYS && last)
         // a long run to a far deadline is one bounded row, not a row a day ("mỗi ngày trước 20/11/2031" was 1832 rows)
         produced.push({ ...emit("PLAN", ctx.ref, "rel"), rrule: withBounds(rrule ?? "FREQ=DAILY", "", last) });
-      else if (count > 0)
-        for (let k = 0; k < count; k++)
-          produced.push({
-            ...emit("PLAN", addDays(ctx.ref, k), "rel"),
-            planKey,
-          });
+      else if (count > 0) {
+        // "mỗi ngày tuần này", "mỗi ngày trước t3": each row is one of those days, on its day and never a repeat. "mỗi ngày từ hôm nay" goes on.
+        const ends = due || cue?.role === "before" || sorted.some((d) => d.v.k === "week");
+        for (let k = 0; k < count; k++) {
+          const { rrule: every, ...it } = emit("PLAN", addDays(ctx.ref, k), "rel");
+          produced.push({ ...it, ...(ends ? { notBefore: it.notBefore ?? stamp(addDays(ctx.ref, k), 0, 0) } : { rrule: every }), planKey });
+        }
+      }
       else
         for (const { res } of listed)
           produced.push(emit(type, res.wc, res.how, undefined, res.clock));
@@ -2998,6 +3007,18 @@ function clauseItemsOne(c: Clause, ctx: Ctx): Out {
           ...emit("BUSY", d, resolved[0].res.how, undefined, dayBlock.start),
           durationMinutes: dayBlock.min,
         });
+    } else if (recur && fixed && timeFound?.v.k === "time" && thisWeekCount(fpiece)) {
+      // "3 buổi tuần này lúc 8h tối": that clock on that many of the days left, never every week
+      const gone = timeFound.v.h * 60 + timeFound.v.mi <= (ctx.ref.h ?? 0) * 60 + (ctx.ref.mi ?? 0) ? 1 : 0;
+      const days = Math.max(1, ((7 - dowOf(ctx.ref.y, ctx.ref.m, ctx.ref.d)) % 7) + 1 - gone);
+      const n = Math.min(thisWeekCount(fpiece)!, days);
+      const key = `${WEEK_KEY}${produced.length}`;
+      for (let k = 0; k < n; k++) {
+        const it = emit(type === "PLAN" || type === "ASSIGNMENT" ? "BUSY" : type, ctx.ref, "rel");
+        it.startsAt = stamp(addDays(ctx.ref, gone + Math.floor((k * days) / n)), 0, 0).slice(0, 10) + it.startsAt!.slice(10);
+        delete it.rrule;
+        produced.push(n > 1 ? { ...it, planKey: key } : it);
+      }
     } else
       for (const { res, f } of rrule ? listed.slice(0, 1) : listed) {
         // a busy block of two or more days starts at its first midnight; a single day is never a whole-day block
