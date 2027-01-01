@@ -5,13 +5,13 @@ import type { User } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
 import { type Job, PREP_QUEUE, QueueService } from "../queue/queue";
 import type { PrepJobData } from "../queue/types";
-import { PREP_DAILY_CAP } from "../scheduler/constants";
+import { SCAN_CAP_DAYS, SIT_MIN } from "../scheduler/constants";
 import { SchedulerService } from "../scheduler/scheduler.service";
 import { DAY_MS, MS_PER_MINUTE } from "../scheduler/time";
 import { fitSize, prepSize } from "./sizing";
 import { prepTitles } from "./titles";
 
-/** An exam or assignment row, or an LMS assignment plan (`id` null, keyed by `externalKey`). */
+/** An exam or assignment row, or an LMS assignment plan (`id` null, keyed by `externalKey`). A synced row's key tells an LMS quiz. */
 export interface PrepParent {
   id: string | null;
   externalKey?: string;
@@ -37,10 +37,7 @@ export type PrepPlanOutcome =
   /** A moved exam's open sittings were planned again. */
   | { status: "REPLANNED" }
   /** A plan for this parent exists, or was deleted by the student. */
-  | { status: "SKIPPED_EXISTS" }
-  | { status: "SKIPPED_CAP" };
-
-const SHORT_MINUTES = 30;
+  | { status: "SKIPPED_EXISTS" };
 
 const isUniqueViolation = (err: unknown) =>
   (err as { code?: string }).code === "P2002";
@@ -79,21 +76,6 @@ export class PrepService {
     });
     if (existing) return { status: "SKIPPED_EXISTS" };
 
-    // Counts plans, not sittings: one plan may be several rows.
-    if (parent.kind === "EXAM") {
-      const made = await this.prisma.session.findMany({
-        where: {
-          userId: user.id,
-          source: "AUTO",
-          prepForSessionId: { not: null },
-          createdAt: { gte: new Date(now.getTime() - DAY_MS) },
-        },
-        select: { prepForSessionId: true },
-        distinct: ["prepForSessionId"],
-      });
-      if (made.length >= PREP_DAILY_CAP) return { status: "SKIPPED_CAP" };
-    }
-
     return this.write(user, parent, now, {
       planGroupId: randomUUID(),
       anchorKey: parent.id === null ? parent.externalKey : undefined,
@@ -102,8 +84,8 @@ export class PrepService {
 
   /**
    * Re-plans an assignment after its LMS deadline moved: future sittings the student has not
-   * moved are deleted, then the plan is written again under the same planGroupId. A plan with a
-   * moved sitting, or one the student deleted, is left alone.
+   * done or edited are deleted, then the work the others do not cover is written again under the
+   * same planGroupId. A plan with a moved sitting, or one the student deleted, is left alone.
    */
   async replanPlan(
     user: User,
@@ -132,25 +114,45 @@ export class PrepService {
         planGroupId: anchor.planGroupId,
         deleted: false,
       },
-      select: { id: true, lastMovedAt: true, scheduledStartTime: true },
+      select: {
+        id: true,
+        source: true,
+        lastMovedAt: true,
+        scheduledStartTime: true,
+        completedAt: true,
+        detached: true,
+        durationMinutes: true,
+      },
     });
     // zen: sittings that stay take the new due date too, or every sync would read the old one as moved again.
-    await this.prisma.session.updateMany({
-      where: { id: { in: group.map((s) => s.id) } },
-      data: { deadline: newDeadline },
-    });
-    if (group.some((s) => s.lastMovedAt)) return { status: "SKIPPED_EXISTS" };
+    const redate = (ids: string[]) =>
+      this.prisma.session.updateMany({
+        where: { id: { in: ids } },
+        data: { deadline: newDeadline },
+      });
+    if (group.some((s) => s.lastMovedAt)) {
+      await redate(group.map((s) => s.id));
+      return { status: "SKIPPED_EXISTS" };
+    }
 
-    const replaced = group
-      .filter((s) => s.scheduledStartTime && s.scheduledStartTime > now)
-      .map((s) => s.id);
-    // The anchor gives up the key only when it is replaced; a started anchor keeps it.
-    const dropsAnchor = replaced.includes(anchor.id);
+    // Done, begun, hand-placed and hand-added sittings stay, and count toward the work.
+    const replaced = group.filter(
+      (s) =>
+        s.source === "LMS" &&
+        !s.completedAt &&
+        !s.detached &&
+        s.scheduledStartTime &&
+        s.scheduledStartTime > now,
+    );
+    const ids = replaced.map((s) => s.id);
+    const kept = group.filter((s) => !ids.includes(s.id));
     await this.prisma.session.updateMany({
-      where: { id: { in: replaced } },
-      data: { deleted: true, externalKey: null },
+      where: { id: { in: ids } },
+      data: { deleted: true },
     });
-    return this.write(
+    const heir = kept.find((s) => s.source === "LMS") ?? kept[0];
+    if (ids.includes(anchor.id)) await this.handKey(externalKey, anchor.id, heir?.id);
+    const outcome = await this.write(
       user,
       {
         id: null,
@@ -165,9 +167,29 @@ export class PrepService {
       now,
       {
         planGroupId: anchor.planGroupId,
-        anchorKey: dropsAnchor ? externalKey : undefined,
+        anchorKey: heir ? undefined : externalKey,
+        done: {
+          sittings: kept.length,
+          minutes: kept.reduce((n, s) => n + s.durationMinutes, 0),
+        },
       },
     );
+    // Last: until the plan is written, the old date on the keyed row makes the next sync try again.
+    await redate(kept.map((s) => s.id));
+    return outcome;
+  }
+
+  /** zen: the key moves to a sitting that stays, so a run killed here or one with nothing to write still finds the plan. */
+  private async handKey(externalKey: string, from: string, to?: string) {
+    await this.prisma.session.updateMany({
+      where: { id: from },
+      data: { externalKey: null },
+    });
+    if (to)
+      await this.prisma.session.update({
+        where: { id: to },
+        data: { externalKey },
+      });
   }
 
   /**
@@ -236,16 +258,26 @@ export class PrepService {
     user: User,
     parent: PrepParent,
     now: Date,
-    opts: { planGroupId: string; anchorKey?: string },
+    opts: {
+      planGroupId: string;
+      anchorKey?: string;
+      /** The plan's sittings that stay through a replan. */
+      done?: { sittings: number; minutes: number };
+    },
   ): Promise<PrepPlanOutcome> {
     const deadline = pieceDue(parent.kind, parent.deadline, now);
     const leftMin = Math.floor(
       (deadline.getTime() - now.getTime()) / MS_PER_MINUTE,
     );
-    const size = fitSize(prepSize(parent), leftMin);
+    const full = prepSize(parent);
+    // A finished sitting may be cut to an odd length; what is left rounds back to the grid.
+    const work =
+      Math.round((full.workMinutes - (opts.done?.minutes ?? 0)) / SIT_MIN) * SIT_MIN;
+    if (work <= 0) return { status: "REPLANNED" };
+    const size = fitSize({ ...full, workMinutes: work }, leftMin);
     const notBefore = earliestOf(parent.deadline, size.startDays);
     // Under 30 min left: one block from now, not placed.
-    const short = leftMin < SHORT_MINUTES;
+    const short = leftMin < SIT_MIN;
     const lms = parent.kind === "ASSIGNMENT";
 
     // The plan is one piece of work: the planner sizes its sittings and gives each a start.
@@ -256,7 +288,7 @@ export class PrepService {
     );
     const groupId = randomUUID();
     let sittings: { start: Date; durationMinutes: number }[] = [
-      { start: now, durationMinutes: SHORT_MINUTES },
+      { start: now, durationMinutes: SIT_MIN },
     ];
     if (!short) {
       const res = await this.scheduler.plan(user, now, {
@@ -280,7 +312,7 @@ export class PrepService {
         durationMinutes: s.durationMinutes,
       }));
     }
-    const titles = prepTitles(user.lang, parent, sittings.length);
+    const titles = prepTitles(user.lang, parent, sittings.length, opts.done?.sittings);
     let rows: { id: string }[];
     try {
       rows = await this.prisma.$transaction(
@@ -383,6 +415,7 @@ export class PrepProcessor {
         note: true,
         lmsCourseId: true,
         scheduleStudyUnitId: true,
+        externalKey: true,
       },
     });
     if (!parent) return null;
@@ -390,13 +423,16 @@ export class PrepProcessor {
     const due =
       parent.type === "EXAM" ? parent.scheduledStartTime : parent.deadline;
     // zen: nor does an exam sooner than the shortest sitting, which would run into it.
-    const least = parent.type === "EXAM" ? SHORT_MINUTES * MS_PER_MINUTE : 0;
+    const least = parent.type === "EXAM" ? SIT_MIN * MS_PER_MINUTE : 0;
     if (!due || due <= new Date() || due.getTime() - Date.now() < least) return null;
+    // zen: an exam past the planner's span waits: each app open asks again for the exams with no prep.
+    if (parent.type === "EXAM" && !job.data.replan && due.getTime() - Date.now() > SCAN_CAP_DAYS * DAY_MS) return null;
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) return null;
 
     const prep: PrepParent = {
       id: parent.id,
+      externalKey: parent.externalKey ?? undefined,
       title: parent.title,
       kind: parent.type as PrepKind,
       deadline: due,

@@ -1,7 +1,8 @@
 import type { PrepKind } from "@/shared";
 import type { User } from "../generated/prisma";
 import type { ExamFormat } from "../nlu/types";
-import { prepFormat, prepSize } from "./sizing";
+import { SIT_MIN } from "../scheduler/constants";
+import { isWeeklyQuiz, prepFormat, prepSize } from "./sizing";
 
 type Stages = Record<User["lang"], string[]>;
 
@@ -38,6 +39,8 @@ const EXAM_STAGES: Record<ExamFormat, Stages> = {
     ],
   },
 };
+// zen: a weekly LMS quiz is one short review.
+const QUIZ_STAGES: Stages = { VI_VN: ["Ôn {t}"], EN_US: ["Review {t}"] };
 const REPORT_STAGES: Stages = {
   VI_VN: ["Lập dàn ý {t}", "Viết {t}", "Viết {t}", "Hoàn thiện {t}"],
   EN_US: ["Outline {t}", "Write {t}", "Write {t}", "Polish {t}"],
@@ -49,7 +52,7 @@ const ASSIGNMENT_STAGES: Stages = {
 
 /**
  * One title per sitting, in the student's language: the stages of the parent's format, spread evenly
- * over `count`. Work squeezed into one sitting is a speedrun.
+ * over `count` after the `done` sittings already worked. A whole piece squeezed into one sitting is a speedrun.
  */
 export function prepTitles(
   lang: User["lang"],
@@ -58,12 +61,16 @@ export function prepTitles(
     title: string;
     examFormat?: string | null;
     credits?: number | null;
+    externalKey?: string | null;
   },
   count: number,
+  done = 0,
 ): string[] {
   const format = prepFormat(parent);
   const stages = (
-    !format
+    isWeeklyQuiz(parent)
+      ? QUIZ_STAGES
+      : !format
       ? ASSIGNMENT_STAGES
       : parent.kind === "EXAM"
         ? EXAM_STAGES[format]
@@ -72,9 +79,12 @@ export function prepTitles(
   // "Nộp báo cáo" is written, not "viết nộp báo cáo".
   const title = parent.title.replace(/^(nộp|submit)\s+/i, "");
   const size = prepSize(parent);
-  if (count === 1 && size.workMinutes > size.maxSit)
-    return [`Speedrun ${title}`];
-  return spreadSteps(stages, count).map((s) => s.replace("{t}", () => title));
+  if (count === 1 && !done) {
+    if (size.workMinutes > size.maxSit) return [`Speedrun ${title}`];
+    // A chore has no stages: "Làm điểm danh" says less than its own title.
+    if (size.workMinutes === SIT_MIN) return [parent.title];
+  }
+  return spreadSteps(stages, done + count).slice(done).map((s) => s.replace("{t}", () => title));
 }
 
 /** `count` titles from `steps`, spread evenly in order: a lone sitting takes the first step. */

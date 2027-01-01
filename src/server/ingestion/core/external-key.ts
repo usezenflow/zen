@@ -64,6 +64,8 @@ const PORTAL_LECTURE_PREFIX = "portal:lecture";
 
 const LEGACY_PORTAL_MEETING_PREFIX = "portal:meeting";
 
+const LMS_QUIZ_PREFIX = "lms:quiz";
+
 /**
  * `portal:lecture:<ScheduleStudyUnitID>:<YYYY-MM-DD>:<PeriodID>` — one meeting
  * of one class section, identical for every student in it.
@@ -128,8 +130,12 @@ export function lmsAssignKey(instance: number): string {
  * one `instance`, which is the other reason the LMS half keys on `instance`.
  */
 export function lmsQuizKey(instance: number): string {
-  return `lms:quiz:${instance}`;
+  return `${LMS_QUIZ_PREFIX}:${instance}`;
 }
+
+/** zen: whether a synced row is a quiz on the LMS. */
+export const isLmsQuizKey = (key: string | null | undefined) =>
+  !!key?.startsWith(`${LMS_QUIZ_PREFIX}:`);
 
 /**
  * The `ref` a parser puts on a {@link SkippedItem} for a timetable row it
