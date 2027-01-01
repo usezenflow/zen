@@ -16,3 +16,22 @@ it("numbers without a cue and a leading zero stay text", () => {
   expect(title("họp nhóm phòng 1430")).toContain("1430");
   expect(title("gọi 0912345678")).toContain("0912345678");
 });
+
+const first = (s: string) => { const i = read(s, { ref: REF, source: "typed" }).items[0]; return [i.title, i.deadline, i.notBefore, i.startsAt, i.days]; };
+
+it("a date stuck to the time word before it reads as with the space", () => {
+  for (const cue of ["trước", "truoc", "hạn", "ngày", "hết", "sau", "từ", "sáng", "chiều", "tối", "đến", "before", "by"])
+    for (const date of ["20/11", "3/12", "20-11", "20/11/2026"])
+      expect(first(`viết kịch bản ${cue}${date}`), cue + date).toEqual(first(`viết kịch bản ${cue} ${date}`));
+});
+
+it("a room or chapter stuck to numbers stays as typed", () => {
+  for (const code of ["phòng12/11", "bài12/11", "A12/11"]) expect(first(`dọn ${code}`)[0]).toContain(code);
+});
+
+it("a count or length word with a stray space in it reads whole", () => {
+  for (const [split, whole] of [["bơi 3 buổi m ột tu ần", "bơi 3 buổi một tuần"], ["viết kịch bản 2 ti ếng", "viết kịch bản 2 tiếng"], ["viết kịch bản 45 ph út", "viết kịch bản 45 phút"], ["viết kịch bản tr ước 20/11", "viết kịch bản trước 20/11"], ["viết kịch bản h ạn 20/11", "viết kịch bản hạn 20/11"]]) {
+    const of = (t: string) => { const i = read(t, { ref: REF, source: "typed" }).items[0]; return [i.title, i.durationMinutes, i.deadline, i.rrule, i.days]; };
+    expect(of(split), split).toEqual(of(whole));
+  }
+});

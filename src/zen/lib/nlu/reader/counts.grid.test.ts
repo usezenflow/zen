@@ -151,3 +151,28 @@ describe("vài buổi is three", () => {
     expect(items("study math a couple of sessions next week")).toMatchObject([{ title: "Study math", rrule: "FREQ=WEEKLY;BYDAY=MO,TH;COUNT=2" }]);
   });
 });
+
+it.each(["học hóa 2 buổi t5 t7", "học hóa 2 buổi thứ 5 thứ 7", "học hóa 2 buổi t5, t7"])("%s is one session on each day", (text) => {
+  expect(items(text).map((x) => [x.title.toLowerCase(), x.durationMinutes, x.deadline?.slice(0, 10), x.rrule])).toEqual([
+    ["học hóa", 90, "2026-12-24", undefined], ["học hóa", 90, "2026-12-26", undefined],
+  ]);
+});
+it("more sessions than days are shared out", () => {
+  expect(items("học hóa 4 buổi thứ 5 thứ 7").map((x) => [x.title, x.durationMinutes, x.sittingMinutes])).toEqual([["Học hóa", 180, 90], ["Học hóa", 180, 90]]);
+});
+
+it.each<[string, string, number, number]>([
+  ["yoga 4 buổi", "Yoga", 120, 30],
+  ["bơi 3 buổi 45 phút", "Bơi", 135, 45],
+  ["học piano 5 buổi", "Học piano", 300, 60],
+  ["luyện tiếng nhật 3 buổi 1 tiếng", "Luyện tiếng nhật", 180, 60],
+  ["thiền 12 buổi trong tháng này", "Thiền", 360, 30],
+])("%s is exactly that many sessions", (text, title, durationMinutes, sittingMinutes) => {
+  const got = items(text);
+  expect(got).toMatchObject([{ title, durationMinutes, sittingMinutes }]);
+  expect(got).toHaveLength(1);
+  expect(got[0].rrule).toBeUndefined();
+});
+it.each(["yoga 3 buổi một tuần", "3 buổi yoga một tuần", "yoga 3 lần/tuần"])("%s is a rate, so a repeat", (text) => {
+  expect(items(text)[0].rrule).toMatch(/^FREQ=WEEKLY/);
+});

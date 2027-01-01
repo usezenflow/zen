@@ -44,7 +44,7 @@ const EVENTS: Row[] = [
   { titles: ["họp nhóm đồ án", "hop nhom do an", "đồ án họp nhóm"], total: 90 },
   { titles: ["khám răng", "kham rang", "đi khám răng"], total: 120 },
 ];
-/** Practices: a session's length, and the weekdays it repeats on. */
+/** Practices: a session's length, and the weekdays it repeats on over a said span. */
 const PRACTICES: [string[], number, string][] = [
   [["học tiếng anh", "hoc tieng anh", "tiếng anh học"], 30, "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"],
   [["tập gym", "tap gym", "gym"], 60, "FREQ=WEEKLY;BYDAY=MO,WE,FR"],
@@ -75,14 +75,15 @@ describe("sizer: each class, typed", () => {
     expect(misses).toEqual([]);
   });
 
-  it("a practice repeats on its weekdays, one session a day, with no deadline", () => {
+  it.each([["a bare practice is one session", ""], ["a practice over a span repeats on its weekdays", " trong năm nay"]])("%s, with no deadline", (_, span) => {
     const misses: string[] = [];
     for (const [titles, per, rule] of PRACTICES)
       for (const title of titles) {
-        const all = acts(title);
+        const all = acts(title + span);
         if (all.length !== 1) { misses.push(`count | ${title} | ${all.length}`); continue; }
         const a = all[0];
-        if (a.repeat !== rule) misses.push(`rule | ${title} | ${a.repeat}`);
+        const want = span ? `${rule};UNTIL=20261231` : undefined;
+        if (a.repeat !== want) misses.push(`rule | ${title} | ${a.repeat}`);
         if (a.effortMinutes !== per) misses.push(`session | ${title} | ${a.effortMinutes}`);
         if (a.deadline) misses.push(`deadline | ${title} | ${a.deadline}`);
         if (a.fixed) misses.push(`fixed | ${title}`);

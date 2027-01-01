@@ -22,6 +22,12 @@ describe("class multiplier", () => {
     expect(d % 30).toBe(0);
   });
 
+  it("scales a practice session too, on the 30 minute grid and 15 below it", () => {
+    const yoga = (m: number) => readFull("yoga", new Date(NOW), "typed", { classMult: { workout_yoga: m } }).items[0].durationMinutes;
+    expect([yoga(0.5), yoga(1), yoga(2)]).toEqual([15, 30, 60]);
+    expect(readFull("học piano", new Date(NOW), "typed", { classMult: { skill: 1.5 } }).items[0].durationMinutes).toBe(90);
+  });
+
   it("clamped to 0.5..2 and shrunk toward 1 with few samples", () => {
     expect(classMult([Math.log(0.01)])).toBe(0.5);
     expect(classMult([Math.log(100)])).toBe(2);

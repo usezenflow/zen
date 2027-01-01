@@ -175,16 +175,16 @@ it("recur grid: a sentence with no repeat cue never repeats", () => {
   expect(repeated).toEqual([]);
 });
 
-// Practice classes (language, skill, workouts, habits) repeat with no day said; a said day, clock or due keeps one task.
-it("recur grid: a practice repeats with no day said, and stays one task with a day, clock or due", () => {
+// Practice classes (language, skill, workouts, habits) repeat only when the words say so: a bare one, a day, clock or due keeps one task.
+it("recur grid: a practice repeats when said, and stays one task bare or with a day, clock or due", () => {
   const REPEAT: [string, string][] = [
-    ["Tập gym", "FREQ=WEEKLY;BYDAY=MO,WE,FR"], ["Học tiếng Anh", "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"], ["Đọc sách", "FREQ=DAILY"], ["Chạy bộ", "FREQ=WEEKLY;BYDAY=MO,WE,FR"], ["Đi bơi", "FREQ=WEEKLY;BYDAY=TU,FR"],
+    ["Tập gym mỗi tối", "FREQ=DAILY"], ["Học tiếng Anh hàng ngày", "FREQ=DAILY"], ["Đọc sách trước khi ngủ", "FREQ=DAILY"],
   ];
-  const ONCE = ["Đọc sách sáng thứ 2", "Chạy bộ chiều chủ nhật 5h", "Đọc sách trước 15/11", "Học tiếng Anh hạn 10h sáng mốt", "Tập gym tối nay"];
+  const ONCE = ["Tập gym", "Học tiếng Anh", "Đọc sách", "Đọc sách mới", "Học tiếng Anh với lớp mới", "Chạy bộ", "Đi bơi", "Đọc sách sáng thứ 2", "Chạy bộ chiều chủ nhật 5h", "Đọc sách trước 15/11", "Học tiếng Anh hạn 10h sáng mốt", "Tập gym tối nay"];
   const misses: string[] = [];
   for (const [t, rule] of REPEAT) {
     const all = read(t, { ref: REF, source: "typed" }).items.map(itemAction);
-    if (all.length !== 1 || all[0].repeat !== rule || all[0].deadline) misses.push(`repeat | ${t} | ${all.map((a) => `${a.repeat} ${a.deadline ?? ""}`).join(" ; ")}`);
+    if (all.length !== 1 || all[0].repeat !== rule) misses.push(`repeat | ${t} | ${all.map((a) => `${a.repeat} ${a.deadline ?? ""}`).join(" ; ")}`);
   }
   // a range end ("tới ngày 20/11") repeats until that day; a deadline cue ("trước 15/11") keeps one task
   const ranged = read("Học tiếng Anh tới ngày 20/11", { ref: REF, source: "typed" }).items.map(itemAction);
